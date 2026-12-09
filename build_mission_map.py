@@ -114,8 +114,10 @@ def brand_js():
     return 'window.MM_BRAND = Object.freeze({ picto: %s });\n' % json.dumps('data:image/svg+xml;base64,' + base64.b64encode(raw).decode('ascii'))
 
 
-def build_page(mp, tmp, brand):
-    """The page, as text, built by the clone's build_route_planner.py in the temporary folder tmp: mm_version.js and mm_brand.js (the pictogram, already read: brand) come before the files of mm/."""
+def build_page(mp, tmp, brand=None):
+    """The page, as text, built by the clone's build_route_planner.py in the temporary folder tmp: mm_version.js and mm_brand.js (the pictogram, read here unless main() has already read it: brand) come before the files of mm/."""
+    if brand is None:
+        brand = brand_js()
     vjs = os.path.join(tmp, 'mm_version.js')
     with open(vjs, 'w', encoding='utf-8', newline='\n') as f:
         f.write(version_js())

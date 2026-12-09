@@ -16,7 +16,7 @@ import pytest
 import _banc
 from _banc import DIST, ROOT, mp_clone, tmp_copy
 
-SOURCES = ['build_mission_map.py', 'version_block.py', 'mission_plan_base.json', 'mm', 'dist']
+SOURCES = ['build_mission_map.py', 'version_block.py', 'mission_plan_base.json', 'mm', 'dist', 'assets']
 COMMIT = json.loads((ROOT / 'mission_plan_base.json').read_text(encoding='utf-8'))['commit']     # the pinned commit, read where it is pinned
 
 
@@ -156,6 +156,15 @@ def test_a_name_removed_from_the_clone_fails_the_build(mp, clone_copy, name, fil
 
 # ---------------------------------------------------------------- the dev mark
 
+def test_the_build_stops_without_the_pictogram_and_writes_nothing(mp):
+    work = tmp_copy(SOURCES)
+    (work / 'assets' / 'brand' / 'pictogramme.svg').unlink()
+    before = sha(work / 'dist' / 'dcs_mission_map.html')
+    r = build(work, mp)
+    assert r.returncode != 0 and '[ERROR]' in (r.stdout + r.stderr) and 'assets/brand/pictogramme.svg' in (r.stdout + r.stderr), r.stdout + r.stderr
+    assert sha(work / 'dist' / 'dcs_mission_map.html') == before                 # dist/ of the copy unchanged
+
+
 @pytest.mark.parametrize('dev', [1, 0], ids=['DEV_BUILD=1', 'DEV_BUILD=0'])
 def test_dev_mark_only_with_a_dev_build(mp, dev):
     work = tmp_copy(SOURCES)
@@ -287,7 +296,9 @@ def test_tracked_files_are_the_expected_ones():
     files = [f for f in files if f]
     top = {'.gitignore', 'CHANGELOG.md', 'LICENSE', 'README.md', 'build_mission_map.py', 'mission_plan_base.json', 'version_block.py', 'dist/dcs_mission_map.html',
            '.github/workflows/tests.yml',
-           '.github/workflows/release.yml', '.github/workflows/menage-branches.yml', 'tools/release.py', 'tools/menage_branches.py'}
+           '.github/workflows/release.yml', '.github/workflows/menage-branches.yml', 'tools/release.py', 'tools/menage_branches.py',
+           'assets/brand/pictogramme.svg', 'assets/brand/banniere-mission-map.png', 'assets/brand/apercu-github-mission-map.png', 'assets/brand/OFL-Oswald.txt',
+           'docs/index.html', 'docs/screenshots/landing.jpg'}
     extra = [f for f in files if f not in top and not f.startswith(('mm/', 'tests/', 'samples/'))]
     assert extra == [], extra
     missing = [f for f in top if f not in files and f != 'dist/dcs_mission_map.html']
