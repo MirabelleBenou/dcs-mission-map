@@ -175,3 +175,161 @@ def tmp_copy(files):
         else:
             shutil.copy2(src, dst)
     return d
+
+
+def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', path='/outils/mission-map/', query='', state=None, seed=None, init=None, wait=True, clock=False, setup=None):
+    """A page of the built file served by a fake Ready Room: the page itself by route.fulfill under host + path, /api/* by a state kept in Python (the routes and the codes of the server),
+    the stream by an EventSource replaced before the page's scripts run. Every other request is aborted and counted (page.mm_blocked).
+    setup(srv) runs before the page loads. page.mm_srv is the state and its tools: me, missions, depots[(event, occ)] (the most recent first), lecteur, force[key] = (status, detail), down = {keys} (network failure), log (every /api/ request:
+    {m, path, q, body}), add(...), sse(msg) / sse_fail() / sse_open() (what the page's EventSource receives), invalidate(event, occ); keys: me, missions, list, get, post, put, delete."""
+    import hashlib
+    import types
+    from urllib.parse import urlsplit, parse_qs
+    EV, OC = 'e1000000-0000-4000-8000-000000000001', '2026-12-12'
+    srv = state or types.SimpleNamespace()
+    srv.__dict__.setdefault('me', {'id': '1', 'name': '[P1] GROM', 'name_prefixes': ['P1', 'P2', 'P3'], 'invite': None})
+    srv.__dict__.setdefault('missions', [{'event_id': EV, 'occ_date': OC, 'titre': 'Op. Karavostasi', 'debut': '2026-12-12T20:00:00+00:00', 'map_name': 'Syria', 'paquets': 0, 'calques': 0}])
+    srv.__dict__.setdefault('depots', {})
+    srv.__dict__.setdefault('lecteur', True)
+    srv.__dict__.setdefault('force', {})
+    srv.__dict__.setdefault('down', set())
+    srv.__dict__.setdefault('log', [])
+    srv.__dict__.setdefault('seq', 0)
+    srv.EV, srv.OC = EV, OC
+    srv.path = path
+
+    def add(kind, nom, body, who='GROM', mien=False, peut_retirer=None, event=EV, occ=OC, le='2026-12-12T19:30:00+00:00'):
+        """A deposit put into the state, as the last one (the list is the most recent first: it goes at the head). body: bytes, str or a JSON-able object."""
+        import json as _j
+        if not isinstance(body, (bytes, str)):
+            body = _j.dumps(body)
+        raw = body.encode('utf-8') if isinstance(body, str) else body
+        srv.seq += 1
+        d = {'id': 'd0000000-0000-4000-8000-%012d' % srv.seq, 'kind': kind, 'nom': nom, 'format': (_j.loads(raw).get('format') if raw[:1] == b'{' else ''), 'par': {'profile_id': str(900 + srv.seq), 'nom': who},
+             'le': le, 'taille': len(raw), 'sha256': hashlib.sha256(raw).hexdigest(), 'mien': mien, 'peut_retirer': mien if peut_retirer is None else peut_retirer, '_raw': raw}
+        srv.depots.setdefault((event, occ), []).insert(0, d)
+        return d
+    srv.add = add
+
+    def public(d):
+        return {k: v for k, v in d.items() if not k.startswith('_')}
+
+    def respond(route, status, obj=None, raw=None):
+        if raw is not None:
+            route.fulfill(status=status, body=raw, content_type='application/json')
+        elif obj is None:
+            route.fulfill(status=status, body='')
+        else:
+            route.fulfill(status=status, body=_json.dumps(obj), content_type='application/json')
+    import json as _json
+    html = DIST.read_bytes()
+    ctx = browser.new_context(viewport={'width': w, 'height': h}, has_touch=touch, is_mobile=touch, locale=lang, device_scale_factor=1, timezone_id='Europe/Paris')
+    if clock:        # timers under the test's hand: page.clock.fast_forward(ms)
+        ctx.clock.install()
+    blocked = []
+
+    def api(route, req):
+        u = urlsplit(req.url)
+        q = {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}
+        body = req.post_data_buffer or b''
+        srv.log.append({'m': req.method, 'path': u.path, 'q': q, 'body': body})
+        parts = [x for x in u.path.split('/') if x]
+        key = None
+        if u.path == '/api/me':
+            key = 'me'
+        elif u.path == '/api/missions/miennes':
+            key = 'missions'
+        elif len(parts) == 6 and parts[1] == 'events' and parts[3] == 'occurrences' and parts[5] == 'depots':
+            key = {'GET': 'list', 'POST': 'post'}.get(req.method)
+        elif len(parts) == 3 and parts[1] == 'depots':
+            key = {'GET': 'get', 'PUT': 'put', 'DELETE': 'delete'}.get(req.method)
+        if key is None:
+            return respond(route, 404, {'detail': 'Introuvable'})
+        if key in srv.down:
+            return route.abort('failed')
+        if key in srv.force:
+            st, detail = srv.force[key]
+            return respond(route, st, {'detail': detail})
+        if key == 'me':
+            return respond(route, 200, srv.me) if srv.me is not None else respond(route, 401, {'detail': 'Non connecté'})
+        if key == 'missions':
+            return respond(route, 200, {'missions': srv.missions})
+        if key == 'list':
+            ev, oc = parts[2], parts[4]
+            if not srv.lecteur:
+                return respond(route, 200, {'depots': [], 'lecteur': False})
+            return respond(route, 200, {'depots': [public(d) for d in srv.depots.get((ev, oc), [])], 'lecteur': True})
+        if key == 'post':
+            ev, oc = parts[2], parts[4]
+            try:
+                _json.loads(body)
+            except ValueError:
+                return respond(route, 422, {'detail': "Le fichier n'est pas du JSON valide"})
+            if len(body) > 10 * 1024 * 1024:
+                return respond(route, 413, {'detail': 'Fichier de plus de 10 Mio'})
+            if len(srv.depots.get((ev, oc), [])) >= 30:
+                return respond(route, 409, {'detail': 'La mission a déjà 30 paquets et calques'})
+            d = add(q.get('kind', ''), q.get('nom', ''), body, who=srv.me['name'], mien=True, event=ev, occ=oc)
+            return respond(route, 201, {'id': d['id'], 'sha256': d['sha256']})
+        found = next((d for L in srv.depots.values() for d in L if d['id'] == parts[2]), None)
+        if found is None:
+            return respond(route, 404, {'detail': 'Dépôt introuvable'})
+        if key == 'get':
+            return respond(route, 200, raw=found['_raw'])
+        if key == 'put':
+            found['_raw'] = body
+            found['sha256'] = hashlib.sha256(body).hexdigest()
+            found['taille'] = len(body)
+            if 'nom' in q:
+                found['nom'] = q['nom']
+            return respond(route, 200, {'id': found['id'], 'sha256': found['sha256']})
+        for L in srv.depots.values():
+            if found in L:
+                L.remove(found)
+        return respond(route, 204)
+
+    def route(r):
+        req = r.request
+        u = urlsplit(req.url)
+        if req.resource_type == 'document' and u.path.startswith('/outils/') or (req.resource_type == 'document' and u.path == '/autre/'):
+            return r.fulfill(status=200, body=html, content_type='text/html; charset=utf-8')
+        if u.path.startswith('/api/') and ('%s://%s' % (u.scheme, u.netloc)) == host:
+            return api(r, req)
+        blocked.append(req.url)
+        r.abort()
+    ctx.route('**/*', route)
+    ctx.add_init_script("try { window.__realLS = window.localStorage; } catch (e) { window.__realLS = null; }")
+    ctx.add_init_script("""(function () {
+      const all = [], log = [];
+      function FES(url) { this.url = url; this.readyState = 0; this.onopen = this.onmessage = this.onerror = null; all.push(this); log.push(url); }
+      FES.prototype.close = function () { this.readyState = 2; };
+      const live = () => all.filter(e => e.readyState !== 2);
+      window.__sse = { all: all, log: log,
+        emit: m => live().forEach(e => e.onmessage && e.onmessage({ data: JSON.stringify(m) })),
+        fail: () => live().forEach(e => { e.readyState = 0; e.onerror && e.onerror({}); }),
+        open: () => live().forEach(e => { e.readyState = 1; e.onopen && e.onopen({}); }) };
+      window.EventSource = FES;
+    })();""")
+    if seed:
+        ctx.add_init_script("Object.entries(%s).forEach(([k, v]) => window.__realLS.setItem(k, v));" % json.dumps(seed))
+    if init:
+        ctx.add_init_script(init)
+    page = ctx.new_page()
+    _attach(page, [], blocked, touch)
+    page.mm_opts = dict(w=w, h=h, touch=touch, lang=lang, url=None, init=init, mm=True)
+    page.mm_srv = srv
+    srv.ctx = ctx
+    srv.page = page
+    srv.sse = lambda m: page.evaluate('m => __sse.emit(m)', m)
+    srv.sse_fail = lambda: page.evaluate('__sse.fail()')
+    srv.sse_open = lambda: page.evaluate('__sse.open()')
+    srv.invalidate = lambda ev=EV, oc=OC: srv.sse({'type': 'invalidate', 'scope': 'depots', 'event_id': ev, 'occ_date': oc})
+    srv.api = lambda *kinds: [e for e in srv.log if not kinds or e['m'] in kinds]
+    if setup:        # the state of the server, put in place before the page loads
+        setup(srv)
+    page.goto(host + path + (query.replace('EV', EV).replace('OC', OC) if query else ''))
+    page.evaluate('RPMM.ready')
+    page.wait_for_selector('#mm-panel', state='attached')
+    if wait:
+        page.wait_for_function("() => document.querySelector('#mm-body').children.length > 0 && !document.documentElement.hasAttribute('data-mm-sync')")
+    return page

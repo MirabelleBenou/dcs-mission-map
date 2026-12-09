@@ -1,4 +1,4 @@
-/* Mission Map: the mission map, read-only, on local files.
+/* Mission Map: the mission map, read-only, on local files (or, opened from a mission of the Squadron Ready Room, on what the pilots present at it share).
    It runs after the script of the Route Planner (the "Mission Map" profile of DCS Mission Plan), in the same page. It calls only window.RPMM and the closed list
    of names fixed by build_mission_map.py (dcsToLl, rtmCompute, dissTheatreOk, dissRot, impZipText, zipFindEntry, cfRead, cfMerge, persistLayers, layersChanged, drawLayers,
    showToast, setLang, CF_LAYERS, THEATRES, CURRENT_LANG, map, L). Everything else here is its own. */
@@ -11,6 +11,15 @@
   const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', col: 'mm_colors_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1' };
   const FLINES = ['mgrs', 'geo', 'leg', 'diss', 'alt'];        // the lines of the point card, as the data-f of fiche()
   const FORMATS = ['dcs-flight-package-v2', 'dcs-flight-package-v1'];
+  /* the sharing through the Squadron Ready Room: where the page is served, the timings, the theatre of a mission (map_name -> the Route Planner's theatre; a closed table) */
+  const SHARE_PATH = '/outils/mission-map/';
+  const DRAW_MS = 3000;                 // a drawing goes this long after its last change
+  const RETRY_MS = 15000;               // while the sharing is interrupted, a list this often
+  const ME_MS = 8000;                   // /api/me must answer within this, or the page stays local
+  const LAYERS_FORMAT = 'dcs-layers-v1';
+  const THEATRE_OF = { 'Syria': 'Syria', 'Germany (Cold War)': 'GermanyCW', 'Caucasus': 'Caucasus', 'Marianas': 'MarianaIslands', 'Normandy': 'Normandy', 'Afghanistan': 'Afghanistan',
+    'Persian Gulf': 'PersianGulf', 'Sinai': 'SinaiMap', 'Iraq': 'Iraq', 'Kola': 'Kola', 'South Atlantic': 'Falklands', 'Nevada': 'Nevada', 'The Channel': 'TheChannel', 'Marianas WWII': 'MarianaIslandsWWII' };
+  const MONTHS = { fr: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
 
   /* ---------- texts (French and English, by CURRENT_LANG) ---------- */
   const TX = {
@@ -42,7 +51,17 @@
       'err.max': 'Trente paquets et calques au plus : retirez-en un d\'abord.',
       'err.replaceKind': 'Remplacer attend un paquet de vol.',
       'err.cf': '⚠ Fichier CombatFlite non reconnu.', 'err.cfBrowser': '⚠ Ce navigateur ne sait pas lire les fichiers CombatFlite.',
-      'err.store': 'Stockage plein ou absent : ce que vous ouvrez ne sera pas gardé après un rechargement.'
+      'err.store': 'Stockage plein ou absent : ce que vous ouvrez ne sera pas gardé après un rechargement.',
+      'share.pill': 'Partagé · {title}', 'share.pill.off': 'Partage interrompu', 'share.title': 'MISSION DE LA READY ROOM',
+      'share.band': 'Partagé par la Ready Room · {p} paquet(s), {c} calque(s)', 'share.all': 'Tout ce qu\'un présent importe est visible de tous.',
+      'share.choose': 'Changer de mission', 'share.local': 'Mes fichiers locaux', 'share.mine.h': 'Mes missions de la semaine', 'share.next': 'PROCHAINE',
+      'share.counts': '{p} paquet(s), {c} calque(s)', 'share.none': 'Aucune mission où tu es présent d\'ici 7 jours.', 'share.you': 'Toi', 'share.mine': 'À MOI',
+      'share.drawing': 'Dessin de {name}', 'share.rename': 'Renommer', 'share.other': 'Autre théâtre : {theatre} — non tracé.',
+      'share.import': '+ Importer un paquet ou un calque',
+      'share.maybe': 'Inscrit « peut-être » : tu vois les dépôts, tu n\'en fais pas ; ton dessin reste sur cet écran.',
+      'share.denied': 'Réservé aux inscrits de la mission.', 'share.big': 'Fichier trop gros : 10 Mio au plus.',
+      'share.later': 'Partage interrompu : réessaie à son retour.', 'share.lost': 'Partage interrompu : la carte garde ce qu\'elle a.',
+      'share.back': 'Partage rétabli.', 'share.session': 'Session expirée : recharge la page.'
     },
     en: {
       'brand.main': 'MISSION MAP', 'brand.short': 'M·M', 'brand.sub': '░ THE MISSION MAP',
@@ -72,7 +91,17 @@
       'err.max': 'At most thirty packages and layers: remove one first.',
       'err.replaceKind': 'Replace expects a flight package.',
       'err.cf': '⚠ Unrecognised CombatFlite file.', 'err.cfBrowser': '⚠ This browser cannot read CombatFlite files.',
-      'err.store': 'Storage full or missing: what you open will not be kept after a reload.'
+      'err.store': 'Storage full or missing: what you open will not be kept after a reload.',
+      'share.pill': 'Shared · {title}', 'share.pill.off': 'Sharing interrupted', 'share.title': 'READY ROOM MISSION',
+      'share.band': 'Shared through the Ready Room · {p} package(s), {c} layer(s)', 'share.all': 'Whatever a pilot present imports, everyone sees.',
+      'share.choose': 'Change mission', 'share.local': 'My local files', 'share.mine.h': 'My missions this week', 'share.next': 'NEXT',
+      'share.counts': '{p} package(s), {c} layer(s)', 'share.none': 'No mission where you are present in the next 7 days.', 'share.you': 'You', 'share.mine': 'MINE',
+      'share.drawing': 'Drawing by {name}', 'share.rename': 'Rename', 'share.other': 'Another theatre: {theatre} — not drawn.',
+      'share.import': '+ Import a package or a layer',
+      'share.maybe': 'Signed up as "maybe": you see what is shared, you cannot share; your drawing stays on this screen.',
+      'share.denied': 'For the pilots signed up for the mission.', 'share.big': 'File too large: 10 MiB at most.',
+      'share.later': 'Sharing interrupted: try again when it is back.', 'share.lost': 'Sharing interrupted: the map keeps what it has.',
+      'share.back': 'Sharing back.', 'share.session': 'Session expired: reload the page.'
     }
   };
   function tr(k, a) {
@@ -136,7 +165,29 @@
     lyr: [],               // the Leaflet groups drawn for the flights
     leg: null,             // the highlighted leg and the ring on the next point
     wake: null, wakeOn: false, wakeBusy: false,
+    ready: false,          // what the page keeps may be written: the device settings have been read (in the shared mode, once the first list is in)
     lsig: '', storeWarned: false, storePending: false, busy: false, pick: null, armTimer: 0, rt: 0
+  };
+
+  /* ---------- the sharing through the Squadron Ready Room: its state ---------- */
+  const SH = {
+    mode: 'local',         // 'local' (the page of today) | 'choose' (my missions of the week) | 'shared' (the packages and layers of one mission)
+    decided: false,        // the mode is known: until then the panel shows neither package nor layer
+    event: '', occ: '',    // the mission shown (shared)
+    me: null, re: null,    // /api/me, and the rule of the callsign made from its name_prefixes
+    mission: null, missions: [], theatre: '',
+    init: false,           // the mission has been read (shared) or the list of missions (choose)
+    present: false,        // I am present at the mission (it is in my missions); otherwise a reader
+    denied: '',            // the text of the refusal: the mission shows nothing
+    deps: [],              // the deposits of the last list (the most recent first), `paquet` and `calque` only
+    cache: new Map(),      // deposit id -> what its content gave ({ sha, text, red, sig, layers, drawn, ro }); in memory only, never in the storage
+    layerDep: new Map(),   // layer id (as in CF_LAYERS) -> the deposit it comes from
+    rawIds: new Set(),     // the ids layers have in the deposits (the duplicate check of an import)
+    sig: '', applied: false, restored: false,
+    off: false, toldSession: false, retry: 0, es: null, busy: false, again: false,
+    ren: null,             // { value }: the name of my drawing being edited
+    kept: { mines: {}, hidden: [], colors: {} },       // what the device settings hold for flights this session does not know (a shared session writes them back as they were)
+    dr: { id: null, nom: '', sha: '', body: '', fp: '[]', dirty: false, timer: 0, busy: 0 }       // my drawing deposit
   };
 
   /* ---------- the storage: what the page keeps (the profile prefixes every key with "mm.") ---------- */
@@ -154,15 +205,18 @@
     showToast(tr('err.store'), { type: 'err' });
   }
   function persist() {
-    lsSet(KEYS.pk, { format: 'mm-packages-v1', packages: ST.pk.map(function (p) {
+    if (!ST.ready) return;
+    const local = SH.mode === 'local';
+    if (local) lsSet(KEYS.pk, { format: 'mm-packages-v1', packages: ST.pk.map(function (p) {
       return { id: p.id, file: p.file, openedAt: p.openedAt, theatre: p.theatre, missionDate: p.missionDate, flights: p.flights };
     }) });
-    lsSet(KEYS.mine, ST.mines);
-    lsSet(KEYS.hidden, { format: 'mm-hidden-v1', keys: Array.from(ST.hidden) });
-    lsSet(KEYS.col, { format: 'mm-colors-v1', n: ST.colorN, colors: ST.colors });
+    /* the device settings: those of the flights of a shared mission are added to the ones the device holds for other flights, which stay as they were */
+    lsSet(KEYS.mine, local ? ST.mines : Object.assign({}, SH.kept.mines, ST.mines));
+    lsSet(KEYS.hidden, { format: 'mm-hidden-v1', keys: local ? Array.from(ST.hidden) : Array.from(ST.hidden).concat(SH.kept.hidden.filter(function (k) { return !ST.hidden.has(k); })) });
+    lsSet(KEYS.col, { format: 'mm-colors-v1', n: ST.colorN, colors: local ? ST.colors : Object.assign({}, SH.kept.colors, ST.colors) });
     persistVol();
   }
-  function persistVol() { lsSet(KEYS.vol, { format: 'mm-vol-v1', on: ST.vol, key: ST.mine, i: ST.next }); }
+  function persistVol() { if (!ST.ready) return; lsSet(KEYS.vol, { format: 'mm-vol-v1', on: ST.vol, key: ST.mine, i: ST.next }); }
 
   /* ---------- reading a package ---------- */
   function routePoints(route, theatre) {
@@ -357,6 +411,7 @@
   }
 
   async function openFiles(files, replaceId) {
+    if (SH.mode === 'shared') return shareFiles(files, replaceId);       // importing is depositing
     if (ST.busy || !files.length) return;
     ST.busy = true;
     document.documentElement.setAttribute('data-mm-busy', '1');       // the files are being read: the tests wait for it to go
@@ -461,16 +516,28 @@
     }));
   }
   function panel() {
+    if (!SH.decided) return;
     ST.lsig = layersSig();
-    const here = pkHere(), nFl = shownFlights().length, one = CURRENT_LANG === 'fr' ? nFl < 2 : nFl === 1;
-    let h = '<p class="mm-local">' + mmEsc(tr('local')) + '</p>';
+    if (SH.mode === 'choose') { $('mm-body').innerHTML = chooseHtml(); return; }
+    if (SH.mode === 'shared' && SH.denied) { $('mm-body').innerHTML = deniedHtml(); return; }
+    const shared = SH.mode === 'shared', here = shared ? ST.pk : pkHere(), nFl = shownFlights().length, one = CURRENT_LANG === 'fr' ? nFl < 2 : nFl === 1;
+    let h = shared ? bandHtml() : '<p class="mm-local">' + mmEsc(tr('local')) + '</p>';
     h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(tr(one ? 'n.fl.1' : 'n.fl.n', { n: nFl })) + '</small></div>';
     here.forEach(function (p) {
-      const arm = armed('pk:' + p.id);
-      h += '<div class="mm-pk" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(p.file) + '</b><span>' + mmEsc(p.openedAt) + '</span><span class="mm-pk-act">' +
+      const arm = armed('pk:' + p.id), other = shared && !p.bad && p.theatre !== curTh();
+      if (shared) {
+        const d = p.dep;
+        h += '<div class="mm-pk' + (other ? ' mm-autre' : '') + '" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(d.mien ? tr('share.you') : callsign(d.par && d.par.nom)) + '</b><span class="mm-pk-t">' + mmEsc(p.openedAt) +
+          '</span><span class="mm-pk-n">' + mmEsc(p.file) + '</span>' + (d.mien ? '<span class="mm-mien">' + mmEsc(tr('share.mine')) + '</span>' : '') +
+          (d.mien || d.peut_retirer ? '<span class="mm-pk-act">' +
+            (d.mien ? '<button type="button" data-mm="replace" data-id="' + mmEsc(p.id) + '">' + mmEsc(tr('act.replace')) + '</button>' : '') +
+            (d.peut_retirer ? '<button type="button" data-mm="remove" data-id="' + mmEsc(p.id) + '" class="' + (arm ? 'arm' : '') + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '') + '</span>' : '') + '</div>';
+        if (p.bad) h += '<p class="mm-pk-bad">' + mmEsc(p.bad) + '</p>';
+        if (other) h += '<p class="mm-pk-o">' + mmEsc(tr('share.other', { theatre: thLabel(p.theatre) })) + '</p>';
+      } else h += '<div class="mm-pk" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(p.file) + '</b><span>' + mmEsc(p.openedAt) + '</span><span class="mm-pk-act">' +
         '<button type="button" data-mm="replace" data-id="' + mmEsc(p.id) + '">' + mmEsc(tr('act.replace')) + '</button>' +
         '<button type="button" data-mm="remove" data-id="' + mmEsc(p.id) + '" class="' + (arm ? 'arm' : '') + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button></span></div>';
-      p.fl.forEach(function (f) {
+      (other ? [] : p.fl).forEach(function (f) {
         const off = ST.hidden.has(f.key), mine = f.key === ST.mine, open = ST.open.has(f.key);
         h += '<div class="mm-fl" data-mm-fl="' + mmEsc(f.key) + '"><span class="mm-sw" style="background:' + colorOf(f) + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(f.name) + '</span><br><span class="mm-fl-t">' +
           mmEsc(f.type ? f.n + '× ' + f.type : f.n + '×') + ' · ' + mmEsc(f.noRoute ? tr('fl.noroute') : f.tp[0] + ' → ' + f.tp[f.tp.length - 1]) + '</span></span>';
@@ -491,20 +558,30 @@
       const n = ST.pk.filter(function (p) { return p.theatre === o.value; }).length;
       return o.value !== curTh() && n ? '<button type="button" data-mm="th" data-id="' + mmEsc(o.value) + '">' + mmEsc(o.textContent + ' (' + n + ')') + '</button>' : '';
     }).filter(Boolean);
-    if (oth.length) h += '<p class="mm-oth">' + mmEsc(tr('th.other')) + ' ' + oth.join(' · ') + '</p>';
+    if (oth.length && !shared) h += '<p class="mm-oth">' + mmEsc(tr('th.other')) + ' ' + oth.join(' · ') + '</p>';
     h += '</div>';
     h += '<div class="mm-sec" id="mm-sec-ly"><div class="mm-sec-h">' + mmEsc(tr('sec.ly')) + '<small>' + CF_LAYERS.length + '</small></div>';
+    const mineL = shared && SH.dr.id && SH.present ? drawnLayers()[0] : null;       // the row of my drawing: the first of my layers
     CF_LAYERS.forEach(function (l) {
       const drawn = l.source && l.source.kind === 'drawn', arm = armed('ly:' + l.id);
       const it = l.items.find(function (x) { return typeof x.color === 'string'; });
-      h += '<div class="mm-pk" data-mm-ly="' + mmEsc(l.id) + '"><div class="mm-fl"><span class="mm-sw" style="background:' + mmEsc(it ? it.color : '#8a1c12') + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(l.name) +
-        '</span><br><span class="mm-fl-t">' + mmEsc(drawn ? tr('src.drawn') : l.source.file) + '</span></span><span class="mm-fl-b">' +
-        '<button type="button" data-mm="lyeye" data-id="' + mmEsc(l.id) + '" class="' + (l.visible ? '' : 'off') + '" aria-pressed="' + !!l.visible + '" title="' + mmEsc(tr('fl.eye')) + '">' + (l.visible ? '●' : '◌') + '</button>' +
-        (drawn ? '' : '<button type="button" class="mm-ly-rm ' + (arm ? 'arm' : '') + '" data-mm="lyrm" data-id="' + mmEsc(l.id) + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>') +
+      const dep = shared ? SH.layerDep.get(l.id) : null, ren = SH.ren && l === mineL;
+      const eye = '<button type="button" data-mm="lyeye" data-id="' + mmEsc(l.id) + '" class="' + (l.visible ? '' : 'off') + '" aria-pressed="' + !!l.visible + '" title="' + mmEsc(tr('fl.eye')) + '">' + (l.visible ? '●' : '◌') + '</button>';
+      const rm = shared ? (!drawn && dep && dep.peut_retirer) : !drawn;
+      h += '<div class="mm-pk" data-mm-ly="' + mmEsc(l.id) + '"><div class="mm-fl"><span class="mm-sw" style="background:' + mmEsc(it ? it.color : '#8a1c12') + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(l.name) + '</span><br>' +
+        (ren ? '<input type="text" id="mm-ren" class="mm-ren-in" maxlength="120" autocomplete="off" spellcheck="false" aria-label="' + mmEsc(tr('share.rename')) + '" value="' + mmEsc(SH.ren.value) + '">'
+          : '<span class="mm-fl-t">' + mmEsc(drawn ? (l === mineL ? SH.dr.nom : tr('src.drawn')) : l.source.file) + '</span>') +
+        '</span><span class="mm-fl-b">' +
+        (ren ? '<button type="button" data-mm="ren-ok" title="OK" aria-label="OK">✓</button><button type="button" data-mm="ren-no" title="' + mmEsc(tr('f.close')) + '" aria-label="' + mmEsc(tr('f.close')) + '">✕</button>'
+          : eye + (l === mineL ? '<button type="button" class="mm-ren-bt" data-mm="rename">' + mmEsc(tr('share.rename')) + '</button>' : '') +
+            (rm ? '<button type="button" class="mm-ly-rm ' + (arm ? 'arm' : '') + '" data-mm="lyrm" data-id="' + mmEsc(l.id) + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '')) +
         '</span></div></div>';
     });
-    h += '</div><button type="button" class="mm-imp" data-mm="import">' + mmEsc(tr('import')) + '</button><p class="mm-note">' + mmEsc(tr('readonly')) + '</p>';
+    h += '</div>' + (shared && !SH.present ? '<p class="mm-note mm-maybe">' + mmEsc(tr('share.maybe')) + '</p>'
+      : '<button type="button" class="mm-imp" data-mm="import">' + mmEsc(tr(shared ? 'share.import' : 'import')) + '</button>') + '<p class="mm-note">' + mmEsc(tr('readonly')) + '</p>';
+    const hadFocus = document.activeElement && document.activeElement.id === 'mm-ren';
     $('mm-body').innerHTML = h;
+    if (hadFocus) { const i = $('mm-ren'); if (i) i.focus(); }
   }
   function scheduleRender() {
     if (ST.rt || layersSig() === ST.lsig) return;
@@ -701,6 +778,506 @@
     });
   }
 
+  /* ---------- the sharing through the Squadron Ready Room ----------
+     Three modes, decided once at the start (before restore()): local (the page of today: no request at all), choose (my missions of the week) and shared (one mission).
+     Outside the shared mode nothing here runs. In the shared mode the page neither reads nor writes the local files of the device (mm_packages_v1, the layers of the Route Planner):
+     what it shows are the deposits of the mission, read from the server, and its own drawing, which it deposits. */
+  function enc(x) { return encodeURIComponent(x); }
+  function listUrl() { return '/api/events/' + enc(SH.event) + '/occurrences/' + enc(SH.occ) + '/depots'; }
+  function api(method, url, body, keepalive) {
+    const o = { method: method, credentials: 'same-origin' };
+    if (body != null) { o.body = body; o.headers = { 'Content-Type': 'application/json' }; }
+    if (keepalive) o.keepalive = true;
+    return fetch(url, o);
+  }
+  async function detailOf(r) {
+    try { const j = await r.json(); return isObj(j) && typeof j.detail === 'string' ? j.detail : ''; } catch (e) { return ''; }
+  }
+  /* the text of a refusal of the server, or null (a 401: told by lost()) */
+  async function errText(r) {
+    if (r.status === 401) { lost('session'); return null; }
+    if (r.status === 409) return tr('err.max');
+    if (r.status === 413) return tr('share.big');
+    return (await detailOf(r)) || tr('share.later');
+  }
+  /* the mode: null (local, decided at once, no request) or the one the address asks for; /api/me decides the rest */
+  function shareCandidate() {
+    try {
+      if (!/^https?:$/.test(location.protocol) || location.pathname !== SHARE_PATH) return null;
+      const q = new URLSearchParams(location.search);
+      if (q.get('local') === '1') return null;
+      const ev = q.get('event') || '', oc = q.get('occ') || '';
+      const ok = /^[A-Za-z0-9-]{1,64}$/.test(ev) && /^\d{4}-\d{2}-\d{2}$/.test(oc);
+      return { event: ok ? ev.toLowerCase() : '', occ: ok ? oc : '' };
+    } catch (e) { return null; }
+  }
+  async function fetchMe() {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(function () { if (ctl) ctl.abort(); }, ME_MS);
+    try {
+      const r = await fetch('/api/me', { credentials: 'same-origin', signal: ctl ? ctl.signal : undefined });
+      if (r.status !== 200) return null;
+      const me = await r.json();
+      return isObj(me) ? me : null;
+    } catch (e) { return null; } finally { clearTimeout(timer); }
+  }
+  /* the callsign, as the Ready Room writes it (callsign() of its app.js): the prefixes of the squadron's roles taken off the front of a name, over and over */
+  function escTok(t) { return String(t).replace(/[.^$*+?{}()|[\]\\-]/g, '\\$&').replace(/\s+/g, '\\s*'); }
+  function setMe(me) {
+    SH.me = me;
+    const pf = Array.isArray(me.name_prefixes) ? me.name_prefixes.filter(function (x) { return typeof x === 'string'; }) : [];
+    SH.re = pf.length ? new RegExp('^\\s*\\[?\\s*(?:' + pf.map(escTok).join('|') + ')\\s*\\]?\\s*\\|?\\s*', 'i') : null;
+  }
+  function callsign(name) {
+    if (!name || !SH.re) return name || '';
+    let out = String(name), prev;
+    do { prev = out; out = out.replace(SH.re, ''); } while (out !== prev && out);
+    return out.trim() || String(name);
+  }
+  /* the dates of the server: ISO, in UTC (a string without a zone is UTC too) */
+  function parseIso(s) {
+    if (typeof s !== 'string') return null;
+    const d = new Date(/(?:Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : s + 'Z');
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function timeTxt(d) { return d ? pad2(d.getHours()) + ':' + pad2(d.getMinutes()) : ''; }
+  function dateTxt(d) { return d ? (d.getDate() + ' ' + (MONTHS[CURRENT_LANG] || MONTHS.fr)[d.getMonth()]).toUpperCase() : ''; }
+  /* the name of a theatre as the list of the Route Planner writes it */
+  function thLabel(id) {
+    const o = Array.from($('theatre').options).find(function (x) { return x.value === id; }), lbl = o ? o.textContent.trim() : '';
+    return lbl || id;
+  }
+
+  /* -- the pill of the bar -- */
+  function pillRender() {
+    if (SH.mode !== 'shared') return;
+    let e = $('mm-share');
+    if (!e) {
+      e = document.createElement('span');
+      e.id = 'mm-share'; e.className = 'mm-share'; e.setAttribute('role', 'status');
+      e.innerHTML = '<i></i><span></span>';
+      const vb = $('mm-vol');
+      vb.parentNode.insertBefore(e, vb);
+    }
+    const txt = SH.off ? tr('share.pill.off') : tr('share.pill', { title: SH.mission && SH.mission.titre ? SH.mission.titre : tr('share.title') });
+    e.hidden = !!SH.denied;
+    e.classList.toggle('off', SH.off);
+    e.querySelector('span').textContent = txt;
+    e.title = txt; e.setAttribute('aria-label', txt);
+  }
+
+  /* -- the connection: the stream, and what to do when it drops -- */
+  function lost(kind) {
+    if (SH.mode !== 'shared' || SH.denied) return;
+    const session = kind === 'session', was = SH.off;
+    SH.off = true;
+    pillRender();
+    if (!was || (session && !SH.toldSession)) {
+      showToast(tr(session ? 'share.session' : 'share.lost'), { type: 'err' });
+      if (session) SH.toldSession = true;
+    }
+    if (!SH.retry) retryLater();
+  }
+  /* until the stream is back (onopen), or a list succeeds: a list every RETRY_MS */
+  function retryLater() {
+    clearTimeout(SH.retry);
+    SH.retry = setTimeout(function () {
+      SH.retry = 0;
+      if (!SH.off || SH.denied) return;
+      syncList().then(function () { if (SH.off && !SH.retry && !SH.denied) retryLater(); });
+    }, RETRY_MS);
+  }
+  function restored(fromList) {
+    if (!SH.off) return;
+    SH.off = false; SH.toldSession = false;
+    clearTimeout(SH.retry); SH.retry = 0;
+    pillRender();
+    showToast(tr('share.back'), { type: 'ok' });
+    if (SH.es && SH.es.readyState === 2) { SH.es = null; openStream(); }       // a stream the browser gave up on (a 401) is opened again
+    if (!fromList) syncList();
+    flushDrawing(false);
+  }
+  function openStream() {
+    if (SH.es && SH.es.readyState !== 2) return;
+    try {
+      const es = new EventSource('/api/stream');
+      SH.es = es;
+      es.onmessage = function (e) {
+        if (SH.es !== es) return;
+        let m = null;
+        try { m = JSON.parse(e.data); } catch (x) { m = null; }
+        if (isObj(m) && m.type === 'invalidate' && m.scope === 'depots' && String(m.event_id).toLowerCase() === SH.event && m.occ_date === SH.occ) syncList();
+      };
+      es.onopen = function () { if (SH.es === es) restored(false); };
+      es.onerror = function () { if (SH.es === es) lost('net'); };
+    } catch (e) { lost('net'); }
+  }
+
+  /* -- the lists: one request at a time; a message that comes during one asks for one more after it, and only one -- */
+  async function syncList() {
+    if (SH.mode !== 'shared' || SH.denied) return;
+    if (SH.busy) { SH.again = true; return; }
+    SH.busy = true;
+    document.documentElement.setAttribute('data-mm-sync', '1');       // a list is being read: the tests wait for it to go
+    try {
+      do {
+        SH.again = false;
+        try {
+          if (!SH.init && !(await initMission())) continue;
+          await listOnce();
+        } catch (e) { lost('net'); }
+      } while (SH.again && !SH.denied);
+    } finally { SH.busy = false; document.documentElement.removeAttribute('data-mm-sync'); }
+  }
+  /* my missions: this one gives its title, its day and its theatre, and says that I am present */
+  async function initMission() {
+    const r = await api('GET', '/api/missions/miennes');
+    if (r.status === 401) { lost('session'); return false; }
+    let list = [];
+    if (r.status === 200) {
+      let j = null;
+      try { j = await r.json(); } catch (e) { j = null; }
+      if (!isObj(j) || !Array.isArray(j.missions)) { lost('net'); return false; }
+      list = j.missions;
+    } else if (r.status !== 403) { lost('net'); return false; }
+    SH.mission = list.find(function (m) { return isObj(m) && String(m.event_id).toLowerCase() === SH.event && m.occ_date === SH.occ; }) || null;
+    SH.present = !!SH.mission;
+    const name = SH.mission && typeof SH.mission.map_name === 'string' ? SH.mission.map_name : '';
+    const th = Object.prototype.hasOwnProperty.call(THEATRE_OF, name) ? THEATRE_OF[name] : '';
+    SH.theatre = th && theatreKnown(th) ? th : '';
+    SH.init = true;
+    if (SH.theatre && SH.theatre !== curTh()) goTheatre(SH.theatre);
+    pillRender();
+    return true;
+  }
+  async function listOnce() {
+    const r = await api('GET', listUrl());
+    if (r.status === 401) { lost('session'); return; }
+    if (r.status === 403 || r.status === 404) { deny(await detailOf(r)); return; }
+    if (r.status !== 200) { lost('net'); return; }
+    let j = null;
+    try { j = await r.json(); } catch (e) { j = null; }
+    if (!isObj(j) || !Array.isArray(j.depots)) { lost('net'); return; }
+    if (j.lecteur !== true) { deny(''); return; }
+    const deps = j.depots.filter(function (d) { return isObj(d) && typeof d.id === 'string' && (d.kind === 'paquet' || d.kind === 'calque'); });
+    /* the content of a deposit that is new, or whose sha256 has changed; the others are kept as they are */
+    for (let i = 0; i < deps.length; i++) {
+      const d = deps[i], c = SH.cache.get(d.id);
+      if (c && c.sha === d.sha256) continue;
+      const g = await api('GET', '/api/depots/' + enc(d.id));
+      if (g.status === 401) { lost('session'); return; }
+      if (g.status !== 200) { SH.cache.delete(d.id); continue; }
+      SH.cache.set(d.id, parseDeposit(d, await g.text()));
+    }
+    const live = new Set(deps.map(function (d) { return d.id; }));
+    Array.from(SH.cache.keys()).forEach(function (k) { if (!live.has(k)) SH.cache.delete(k); });
+    restored(true);
+    applyShared(deps);
+  }
+  /* what a deposit's content gives: a package reduced (or its refusal), the layers of a layers file */
+  function parseDeposit(dep, text) {
+    const c = { sha: dep.sha256, text: text, red: null, sig: '', layers: null, drawn: false, ro: null };
+    let d = null;
+    try { d = JSON.parse(text); } catch (e) { d = null; }
+    if (dep.kind === 'paquet') {
+      try { c.red = d === null ? { err: 'err.format', args: { file: dep.nom } } : reducePackage(d, dep.nom); } catch (e) { c.red = { err: 'err.read', args: { file: dep.nom } }; }
+      if (!c.red.err) c.sig = hash53(JSON.stringify([c.red.theatre, c.red.missionDate, c.red.flights]));
+    } else {
+      c.layers = [];
+      if (isObj(d) && d.format === LAYERS_FORMAT && Array.isArray(d.layers)) d.layers.forEach(function (x) {
+        let l = null;
+        try { l = cfLayer(x); } catch (e) { l = null; }
+        if (l) c.layers.push(l);
+      });
+      c.drawn = c.layers.length > 0 && c.layers.every(function (l) { return l.source.kind === 'drawn'; });
+    }
+    return c;
+  }
+  /* the mission shows nothing: the refusal, and the way out */
+  function deny(detail) {
+    SH.denied = detail || tr('share.denied');
+    SH.off = false; clearTimeout(SH.retry); SH.retry = 0;
+    clearTimeout(SH.dr.timer); SH.dr.timer = 0;
+    if (SH.es) { try { SH.es.close(); } catch (e) { /* closed */ } SH.es = null; }
+    ST.pk = []; SH.cache.clear(); SH.layerDep.clear(); SH.rawIds.clear(); SH.deps = []; SH.sig = '';
+    CF_LAYERS.splice(0, CF_LAYERS.length);
+    layersChanged();
+    pillRender();
+    renderAll();
+  }
+
+  /* -- the screen follows the list -- */
+  function applyShared(deps) {
+    const first = !SH.applied;
+    const sig = JSON.stringify(deps.map(function (d) { return [d.id, d.kind, d.nom, d.sha256, d.le, !!d.mien, !!d.peut_retirer, d.par && d.par.nom, SH.cache.has(d.id)]; }));
+    if (!first && sig === SH.sig) return;
+    SH.applied = true; SH.sig = sig; SH.deps = deps;
+    const ordered = deps.slice().reverse();       // the oldest first
+    const oldKeys = new Set(allFlights().map(function (f) { return f.key; }));
+    ST.pk = ordered.filter(function (d) { return d.kind === 'paquet'; }).map(function (d) {
+      const c = SH.cache.get(d.id);
+      const p = { id: 'd' + d.id, file: d.nom, openedAt: timeTxt(parseIso(d.le)), theatre: '', missionDate: '', flights: [], fl: [], sig: '', dep: d, bad: '' };
+      if (c && c.red && !c.red.err) {
+        p.theatre = c.red.theatre; p.missionDate = c.red.missionDate; p.flights = c.red.flights; p.sig = c.sig;
+        try { decorate(p); } catch (e) { p.flights = []; p.fl = []; p.bad = tr('err.read', { file: d.nom }); }
+      } else p.bad = c && c.red ? tr(c.red.err, c.red.args) : tr('err.read', { file: d.nom });
+      return p;
+    });
+    if (first && !SH.theatre) {          // no theatre for the mission: the map goes where the latest package is, as opening it would
+      const last = ST.pk.slice().reverse().find(function (p) { return !p.bad && p.fl.length; });
+      if (last && last.theatre !== curTh()) goTheatre(last.theatre);
+    }
+    applyLayers(ordered);
+    if (SH.restored) {
+      const keys = new Set(allFlights().map(function (f) { return f.key; }));
+      oldKeys.forEach(function (k) {
+        if (keys.has(k)) return;
+        delete ST.colors[k]; ST.hidden.delete(k); ST.open.delete(k);
+        Object.keys(ST.mines).forEach(function (th) { if (ST.mines[th] === k) delete ST.mines[th]; });
+        if (ST.sel && ST.sel.key === k) ST.sel = null;
+      });
+      if (!allFlights().length) ST.colorN = 0;
+    }
+    let wantVol = false;
+    if (!SH.restored) {                  // the device settings (★, hidden, colours, flight mode, day) are read once the flights are known
+      SH.restored = true;
+      wantVol = restore();
+      ST.ready = true;
+      document.body.classList.toggle('mm-jour', ST.day);
+      wakeText();
+    }
+    const nCol = Object.keys(ST.colors).length;
+    ST.pk.forEach(giveColors);
+    clampMine();
+    layersChanged();
+    pillRender();
+    if (Object.keys(ST.colors).length !== nCol) persist();
+    renderAll();
+    if (first && !ST.vol) fitAll();
+    if (wantVol) setVol(true);
+  }
+  /* CF_LAYERS holds the layers of the other deposits (read-only: the Route Planner's tools only change a layer whose source is `drawn`) and my drawing (`drawn`, as it was made) */
+  function applyLayers(ordered) {
+    const D = SH.dr, calques = ordered.filter(function (d) { return d.kind === 'calque'; });
+    const mineDep = SH.deps.find(function (d) { const c = SH.cache.get(d.id); return d.kind === 'calque' && d.mien && c && c.drawn; }) || null;
+    SH.layerDep.clear(); SH.rawIds.clear();
+    const others = [];
+    calques.forEach(function (d) {
+      const c = SH.cache.get(d.id);
+      if (!c || !c.layers) return;
+      c.layers.forEach(function (l) { SH.rawIds.add(l.id); });
+      if (d === mineDep) return;
+      if (!c.ro) c.ro = c.layers.map(function (l) { return Object.assign({}, l, { id: 'd' + d.id + ':' + l.id, source: { kind: 'combatflite', file: d.nom } }); });
+      c.ro.forEach(function (l) { l.source.file = d.nom; SH.layerDep.set(l.id, d); others.push(l); });
+    });
+    let drawn = drawnLayers(), adopted = false;
+    if (mineDep) {
+      D.id = mineDep.id; D.nom = mineDep.nom;
+      const c = SH.cache.get(mineDep.id);
+      if (mineDep.sha256 !== D.sha && !D.busy && !D.dirty && c.layers.length) {       // my drawing, changed somewhere else (another device) or found again after a reload
+        drawn = c.layers; adopted = true;
+        D.sha = mineDep.sha256; D.body = c.text;
+      }
+    } else if (D.id && !D.busy) { D.id = null; D.sha = ''; D.body = ''; D.nom = ''; }
+    CF_LAYERS.splice.apply(CF_LAYERS, [0, CF_LAYERS.length].concat(others, drawn));
+    if (adopted) D.fp = drawFp();
+  }
+
+  /* -- my drawing: one `calque` deposit per pilot and per occurrence -- */
+  function drawnLayers() { return CF_LAYERS.filter(function (l) { return l.source && l.source.kind === 'drawn'; }); }
+  function drawFp() { return JSON.stringify(drawnLayers()); }
+  let drChain = Promise.resolve();
+  function drExclusive(fn) {
+    SH.dr.busy++;
+    const p = drChain.then(fn, fn);
+    drChain = p.then(function () { SH.dr.busy--; }, function () { SH.dr.busy--; });
+    return p;
+  }
+  /* called by the envelope of persistLayers: the drawing goes 3 s after its last change */
+  function drawingChanged() {
+    const D = SH.dr;
+    if (SH.mode !== 'shared' || SH.denied || !SH.present) return;
+    clearTimeout(D.timer); D.timer = 0;
+    if (drawFp() === D.fp) { D.dirty = false; return; }
+    D.dirty = true;
+    D.timer = setTimeout(function () { D.timer = 0; drExclusive(function () { return sendDrawing(false); }); }, DRAW_MS);
+  }
+  function flushDrawing(keep) {
+    const D = SH.dr;
+    if (SH.mode !== 'shared' || SH.denied || !SH.present || !D.dirty || SH.off) return;
+    clearTimeout(D.timer); D.timer = 0;
+    drExclusive(function () { return sendDrawing(keep); });
+  }
+  async function sendDrawing(keep) {
+    const D = SH.dr;
+    if (SH.off || SH.denied || !SH.present) return;
+    const fp = drawFp();
+    if (fp === D.fp) { D.dirty = drawFp() !== D.fp; return; }
+    const layers = drawnLayers(), has = layers.some(function (l) { return l.items.length > 0; });
+    try {
+      if (!has) {                          // nothing drawn any more: the deposit goes
+        if (D.id) {
+          const r = await api('DELETE', '/api/depots/' + enc(D.id), null, keep);
+          if (r.status !== 204 && r.status !== 404) { const t = await errText(r); if (t) showToast(t, { type: 'err' }); return; }
+          SH.cache.delete(D.id);
+          D.id = null; D.sha = ''; D.body = ''; D.nom = '';
+        }
+        D.fp = fp; D.dirty = drawFp() !== D.fp;
+        return;
+      }
+      const body = JSON.stringify({ format: LAYERS_FORMAT, layers: layers }), ka = keep && body.length < 60000;
+      let r;
+      if (D.id) r = await api('PUT', '/api/depots/' + enc(D.id), body, ka);
+      else r = await api('POST', listUrl() + '?kind=calque&nom=' + enc(tr('share.drawing', { name: callsign(SH.me && SH.me.name) })), body, ka);
+      if (r.status === 404 && D.id) { D.id = null; D.sha = ''; D.body = ''; D.nom = ''; return sendDrawing(keep); }       // someone took the deposit away: a new one
+      if (r.status !== 200 && r.status !== 201) { const t = await errText(r); if (t) showToast(t, { type: 'err' }); return; }
+      const j = await r.json();
+      D.id = j.id; D.sha = j.sha256; D.body = body; D.fp = fp;
+      if (!D.nom) D.nom = tr('share.drawing', { name: callsign(SH.me && SH.me.name) });
+      SH.cache.set(D.id, { sha: D.sha, text: body, red: null, sig: '', layers: [], drawn: true, ro: null });
+      D.dirty = drawFp() !== D.fp;
+    } catch (e) { lost('net'); }
+  }
+  /* renaming my drawing: the name of the deposit, its content as it is */
+  function renameOpen() {
+    if (!SH.dr.id) return;
+    SH.ren = { value: SH.dr.nom };
+    panel();
+    const i = $('mm-ren');
+    if (i) { i.focus(); i.select(); }
+  }
+  function renameClose() { SH.ren = null; panel(); }
+  async function renameDrawing(raw) {
+    const D = SH.dr, name = String(raw).trim(), i = $('mm-ren');
+    if (!name || name.length > 120) { if (i) i.setAttribute('aria-invalid', 'true'); return; }
+    if (!D.id || name === D.nom) { renameClose(); return; }
+    await drExclusive(async function () {
+      if (!D.id) return;
+      try {
+        const r = await api('PUT', '/api/depots/' + enc(D.id) + '?nom=' + enc(name), D.body || JSON.stringify({ format: LAYERS_FORMAT, layers: drawnLayers() }));
+        if (r.status !== 200) { const t = await errText(r); if (t) showToast(t, { type: 'err' }); return; }
+        D.nom = name;
+        SH.ren = null;
+        panel();
+      } catch (e) { showToast(tr('share.later'), { type: 'err' }); }
+    });
+  }
+
+  /* -- importing is depositing -- */
+  async function shareFiles(files, replaceId) {
+    if (ST.busy || !files.length || !SH.present) return;
+    ST.busy = true;
+    document.documentElement.setAttribute('data-mm-busy', '1');
+    const msgs = [];
+    try {
+      if (SH.off) msgs.push(tr('share.later'));
+      else for (let i = 0; i < files.length; i++) {
+        let r;
+        try { r = await shareOne(files[i], replaceId); } catch (e) { r = { err: 'err.read', args: { file: files[i].name } }; }
+        if (r.err) msgs.push(tr(r.err, r.args)); else if (r.text) msgs.push(r.text);
+        if (SH.off) break;
+      }
+      if (msgs.length) showToast(msgs.join(' '), { type: 'err' });
+    } finally {
+      ST.busy = false;
+      document.documentElement.removeAttribute('data-mm-busy');
+    }
+  }
+  /* a file -> the local checks of today (nothing is sent on a refusal), then one request: { ok } | { err, args } | { text } (what to tell) */
+  async function shareOne(file, replaceId) {
+    let bytes;
+    try { bytes = new Uint8Array(await file.arrayBuffer()); } catch (e) { return { err: 'err.read', args: { file: file.name } }; }
+    const c = await classify(file, bytes);
+    if (c.err) return { err: c.err, args: { file: file.name } };
+    let kind, body, old = null;
+    if (c.cf) {
+      if (replaceId) return { err: 'err.replaceKind' };
+      let r;
+      try { r = await cfRead(bytes, file.name); } catch (e) { return { err: e && e.message === 'nods' ? 'err.cfBrowser' : 'err.cf' }; }
+      if (!r || !Array.isArray(r.layers) || !r.layers.length) return { err: 'err.cf' };
+      if (r.layers.every(function (l) { return SH.rawIds.has(l.id); })) return { err: 'err.dupLayer' };
+      kind = 'calque'; body = JSON.stringify({ format: LAYERS_FORMAT, layers: r.layers });
+    } else {
+      let d;
+      try { d = JSON.parse(c.text); } catch (e) { return { err: 'err.format', args: { file: file.name } }; }
+      const red = reducePackage(d, file.name);
+      if (red.err) return red;
+      const sig = hash53(JSON.stringify([red.theatre, red.missionDate, red.flights]));
+      if (replaceId) {
+        old = ST.pk.find(function (x) { return x.id === replaceId; }) || null;
+        if (!old || !old.dep) return { err: 'err.read', args: { file: file.name } };
+      }
+      if (ST.pk.some(function (x) { return x.sig === sig; })) return { err: 'err.dup' };
+      kind = 'paquet'; body = c.text;
+    }
+    let r;
+    try {
+      r = old ? await api('PUT', '/api/depots/' + enc(old.dep.id) + '?nom=' + enc(file.name), body)
+        : await api('POST', listUrl() + '?kind=' + kind + '&nom=' + enc(file.name), body);
+    } catch (e) { return { text: tr('share.later') }; }
+    if (r.ok) return { ok: true };
+    const t = await errText(r);
+    return t ? { text: t } : { ok: true };
+  }
+  async function shareRemove(dep) {
+    let r;
+    try { r = await api('DELETE', '/api/depots/' + enc(dep.id)); } catch (e) { showToast(tr('share.later'), { type: 'err' }); return; }
+    if (r.status === 204 || r.status === 404) return;       // the screen follows the next list
+    const t = await errText(r);
+    if (t) showToast(t, { type: 'err' });
+  }
+
+  /* -- the modes -- */
+  function chooseMission(ev, occ) { location.assign(SHARE_PATH + '?event=' + enc(ev) + '&occ=' + enc(occ)); }
+  async function startChoose() {
+    document.documentElement.setAttribute('data-mm-sync', '1');
+    try {
+      const r = await api('GET', '/api/missions/miennes');
+      if (r.status === 200) {
+        const j = await r.json();
+        SH.missions = isObj(j) && Array.isArray(j.missions) ? j.missions.filter(isObj) : [];
+      }
+    } catch (e) { SH.missions = []; }
+    SH.init = true;
+    panel();
+    document.documentElement.removeAttribute('data-mm-sync');
+  }
+  function startShared() {
+    SH.dr.fp = drawFp();
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushDrawing(true); });
+    pillRender();
+    openStream();
+    syncList();
+  }
+
+  /* -- what the panel writes in these modes -- */
+  function missionHead() {
+    const m = SH.mission;
+    if (!m) return tr('share.title');
+    const d = parseIso(m.debut);
+    return [typeof m.titre === 'string' && m.titre ? m.titre : tr('share.title'), dateTxt(d), timeTxt(d)].filter(Boolean).join(' · ');
+  }
+  function bandHtml() {
+    return '<div class="mm-mission"><b>' + mmEsc(missionHead()) + '</b>' + mmEsc(tr('share.band', { p: ST.pk.length, c: CF_LAYERS.length })) + '<br>' + mmEsc(tr('share.all')) +
+      '<span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.choose')) + '</button></span></div>';
+  }
+  function deniedHtml() {
+    return '<div class="mm-mission err"><b>' + mmEsc(SH.denied) + '</b><span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.choose')) +
+      '</button><button type="button" data-mm="local">' + mmEsc(tr('share.local')) + '</button></span></div>';
+  }
+  function chooseHtml() {
+    let h = '<div class="mm-mission mm-choix"><b>' + mmEsc(tr('share.mine.h')) + '</b></div>';
+    SH.missions.forEach(function (m, i) {
+      const d = parseIso(m.debut), when = [dateTxt(d), timeTxt(d)].filter(Boolean).join(' · ');
+      h += '<button type="button" class="mm-msn" data-mm="msn" data-ev="' + mmEsc(m.event_id) + '" data-occ="' + mmEsc(m.occ_date) + '">' +
+        '<span class="mm-msn-t">' + mmEsc(m.titre) + (i === 0 ? '<span class="mm-next">' + mmEsc(tr('share.next')) + '</span>' : '') + '</span>' +
+        '<span class="mm-msn-d">' + mmEsc([when, typeof m.map_name === 'string' ? m.map_name : ''].filter(Boolean).join(' · ')) + '</span>' +
+        '<span class="mm-msn-c">' + mmEsc(tr('share.counts', { p: m.paquets || 0, c: m.calques || 0 })) + '</span></button>';
+    });
+    if (SH.init && !SH.missions.length) h += '<p class="mm-note mm-none">' + mmEsc(tr('share.none')) + '</p>';
+    return h + '<button type="button" class="mm-imp mm-loc" data-mm="local">' + mmEsc(tr('share.local')) + '</button>';
+  }
+
   /* ---------- everything again, for a change of state or of language ---------- */
   function applyBrand() {
     const set = function (sel, k) { const e = document.querySelector(sel); if (e) { e.removeAttribute('data-i18n'); e.textContent = tr(k); } };
@@ -713,7 +1290,7 @@
   }
   function renderAll() { panel(); renderVol(false); }
   function onLang() {
-    applyBrand(); wakeText(); renderAll();
+    applyBrand(); wakeText(); renderAll(); pillRender();
   }
 
   /* ---------- the wiring ---------- */
@@ -723,6 +1300,12 @@
     const act = t.dataset.mm, key = t.dataset.key, id = t.dataset.id;
     if (act === 'import') { picker(null); return; }
     if (act === 'replace') { picker(id); return; }
+    if (act === 'choose') { location.assign(SHARE_PATH); return; }
+    if (act === 'local') { location.assign(SHARE_PATH + '?local=1'); return; }
+    if (act === 'msn') { chooseMission(t.dataset.ev, t.dataset.occ); return; }
+    if (act === 'rename') { renameOpen(); return; }
+    if (act === 'ren-ok') { renameDrawing($('mm-ren') ? $('mm-ren').value : ''); return; }
+    if (act === 'ren-no') { renameClose(); return; }
     if (act === 'remove' || act === 'lyrm') {
       const aid = (act === 'remove' ? 'pk:' : 'ly:') + id;
       if (!armed(aid)) {
@@ -733,6 +1316,12 @@
         return;
       }
       clearTimeout(ST.armTimer); ST.arm = null;
+      if (SH.mode === 'shared') {       // removing is removing the deposit: the screen follows the next list
+        const dep = act === 'remove' ? (ST.pk.find(function (x) { return x.id === id; }) || {}).dep : SH.layerDep.get(id);
+        if (dep) shareRemove(dep);
+        panel();
+        return;
+      }
       if (act === 'remove') { removePackage(id); persist(); renderAll(); if (!ST.vol) fitAll(); }
       else {
         const k = CF_LAYERS.findIndex(function (l) { return l.id === id; });
@@ -818,6 +1407,13 @@
       if (e.key === 'ArrowDown' && e.target && e.target.id === 'btn-open') { e.preventDefault(); e.stopImmediatePropagation(); }
     }, true);
     document.addEventListener('click', onClick);
+    /* the name of my drawing, edited in place: Enter confirms, Escape leaves it as it was */
+    document.addEventListener('keydown', function (e) {
+      if (!e.target || e.target.id !== 'mm-ren') return;
+      if (e.key === 'Enter') { e.preventDefault(); renameDrawing(e.target.value); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); renameClose(); }
+    });
+    document.addEventListener('input', function (e) { if (SH.ren && e.target && e.target.id === 'mm-ren') SH.ren.value = e.target.value; });
     document.addEventListener('change', function (e) {
       const t = e.target, k = t && t.dataset ? t.dataset.fl : null;
       if (!k) return;
@@ -836,8 +1432,15 @@
     if (rd) rd.click();
   }
 
+  /* in the shared mode, the device settings the session does not know (the flights of the local packages) are kept, to be written back as they were */
+  function keepUnclaimed() {
+    const c = lsGet(KEYS.col), h = lsGet(KEYS.hidden), m = lsGet(KEYS.mine), known = new Set(allFlights().map(function (f) { return f.key; }));
+    if (c && isObj(c.colors)) Object.keys(c.colors).forEach(function (k) { if (!known.has(k) && typeof c.colors[k] === 'string') SH.kept.colors[k] = c.colors[k]; });
+    if (h && Array.isArray(h.keys)) h.keys.forEach(function (k) { if (typeof k === 'string' && !known.has(k)) SH.kept.hidden.push(k); });
+    if (isObj(m)) Object.keys(m).forEach(function (th) { if (typeof m[th] === 'string' && !known.has(m[th])) SH.kept.mines[th] = m[th]; });
+  }
   function restore() {
-    const o = lsGet(KEYS.pk);
+    const o = SH.mode === 'local' ? lsGet(KEYS.pk) : null;       // the packages of the device are the local mode's: a shared mission shows its own
     if (o && o.format === 'mm-packages-v1' && Array.isArray(o.packages)) {
       o.packages.forEach(function (raw) {
         const p = cleanStored(raw);
@@ -846,6 +1449,7 @@
         ST.pk.push(p);
       });
     }
+    if (SH.mode !== 'local') keepUnclaimed();
     ST.th = curTh();
     const c = lsGet(KEYS.col);
     const known = new Set(allFlights().map(function (f) { return f.key; }));
@@ -892,14 +1496,19 @@
     const fb = document.querySelector('.rp-full-btn');
     if (fb) fb.addEventListener('click', function () { if (ST.syn) return; if (mapFull()) fsAsk(); else fsLeave(); });
     window.addEventListener('focus', onTheatre);
-    const wantVol = restore();
-    document.body.classList.toggle('mm-jour', ST.day);
+    /* the mode is decided once, here, before restore(): a page that is not served by the Ready Room at its address, or asked to stay local, is local at once (no request at all);
+       otherwise /api/me decides, and the panel shows neither package nor layer until it has */
+    const cand = shareCandidate();
+    if (!cand) { boot('local'); return; }
     applyBrand();
-    wakeText();
-    panel();
-    draw();
-    band();
-    fitAll();
+    fetchMe().then(function (me) {
+      if (!me) { boot('local'); return; }
+      setMe(me);
+      SH.event = cand.event; SH.occ = cand.occ;
+      boot(cand.event ? 'shared' : 'choose');
+    });
+  }
+  function installWrappers() {
     /* a change of language by the Route Planner redraws what Mission Map writes */
     const rpSetLang = window.setLang;
     window.setLang = function () {
@@ -907,11 +1516,42 @@
       try { onLang(); } catch (e) { /* the page keeps working */ }
       return r;
     };
-    /* the Route Planner draws on its layers (the drawing tool): the list of layers follows */
+    /* the Route Planner draws on its layers (the drawing tool): the list of layers follows. Outside the local mode its file (the layers of the device) is never written;
+       in the shared mode the envelope also sees the drawing change, to deposit it */
     const rpPersist = window.persistLayers, rpDraw = window.drawLayers;
-    window.persistLayers = function () { const r = rpPersist.apply(this, arguments); scheduleRender(); return r; };
+    window.persistLayers = function () {
+      if (SH.mode !== 'local') { scheduleRender(); drawingChanged(); return true; }
+      const r = rpPersist.apply(this, arguments); scheduleRender(); return r;
+    };
     window.drawLayers = function () { const r = rpDraw.apply(this, arguments); scheduleRender(); return r; };
-    if (wantVol) setVol(true);
+  }
+  function boot(mode) {
+    SH.mode = mode; SH.decided = true;
+    if (mode === 'local') {
+      const wantVol = restore();
+      ST.ready = true;
+      document.body.classList.toggle('mm-jour', ST.day);
+      applyBrand();
+      wakeText();
+      panel();
+      draw();
+      band();
+      fitAll();
+      installWrappers();
+      if (wantVol) setVol(true);
+      return;
+    }
+    /* choose or shared: nothing of the device's files is shown nor written; the layers of the device leave the page's list (in place), and only what the mission gives comes in */
+    installWrappers();
+    ST.th = curTh();
+    CF_LAYERS.splice(0, CF_LAYERS.length);
+    layersChanged();
+    applyBrand();
+    wakeText();
+    panel();
+    draw();
+    band();
+    if (mode === 'choose') startChoose(); else startShared();
   }
 
   if (window.RPMM && window.RPMM.ready) {

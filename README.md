@@ -26,6 +26,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 
 - **Flight packages.** Open one or more packages made by the Flight Configurator of DCS Mission Plan (`dcs-flight-package-v2`, and v1; a `.json`, or a `.zip` that holds `package.json`). Every flight is drawn in its own colour; mark your own flight with a star and it is drawn solid and thicker. Each point shows its time since departure (**T+**), computed from the speeds in the package. A package carries no clock time, so there is none.
 - **Layers.** Open CombatFlite layers (`.cf`) and show or hide them. The drawing tools, the ruler, the map backgrounds, the themes and the display options are those of the Route Planner.
+- **Shared through the Squadron Ready Room.** Opened from a mission of the [Squadron Ready Room](https://github.com/MirabelleBenou/dcs-squadron-ready-room), Mission Map shares the packages and layers that the pilots present at the mission open, and what they draw: everyone sees everyone's plan, live. Outside the Ready Room, your files stay on your device.
 - **Flight mode.** Night red theme, full-screen map, your current leg highlighted and the next point circled; a strip at the bottom shows the passed, next and following points. The card of a point gives its MGRS, latitude and longitude, the heading and distance of the leg, DISS-15 from the first point (Mi-24P, Mi-8), altitude, T+ and magnetic variation. The screen stays on while the mode is open, where the browser allows it.
 - French and English, with the language button of the bar.
 

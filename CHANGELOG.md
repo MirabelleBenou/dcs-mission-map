@@ -11,6 +11,17 @@ Each release is a GitHub release tagged `MM-V<major>.<minor>.<patch>`:
 
 Between two releases, the hosted version shows its build number at the bottom of the panel — `MM-V1.0.0+3` is the third update since 1.0.0. A released file shows none.
 
+## Unreleased
+
+**Shared through the Squadron Ready Room**
+- Opened from a mission of the Squadron Ready Room, Mission Map shares it: the flight packages and layers that the pilots present at the mission open are dropped into it, and everyone sees them, live, with who dropped each one.
+- Replace or remove your own packages; those in charge of the mission can also remove anyone's.
+- What you draw is shared too, as one layer per pilot, which you can rename.
+- Opened from the Ready Room's tile, Mission Map lists your missions of the coming week, the next one first; or keep to your own files.
+- A package made for another theatre than the mission's is listed, greyed, and not drawn.
+- If the connection drops, the map keeps what it has and says that sharing is interrupted; it comes back by itself.
+- Outside the Ready Room, nothing changes: your files stay on your device.
+
 ## MM-V1.0.0 — 2026-12-09
 
 **The mission map, read-only**

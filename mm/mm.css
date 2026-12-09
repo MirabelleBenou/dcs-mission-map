@@ -48,6 +48,45 @@
 .mm-attr { margin: 4px 16px 16px; font: 400 10px var(--f-ui); color: #8a8068; overflow-wrap: anywhere; }
 .mm-attr a { color: #b9ad92; }
 
+/* Shared through the Squadron Ready Room: the pill of the bar, the band of the mission, the packages one by one, the choice of a mission */
+.mm-share { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; margin: 0 6px; border: 1px solid #4f7a3a;
+  background: rgba(79,122,58,.18); color: #cfe3b8; font: 700 11px/1 var(--f-ui); letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; box-sizing: border-box; }
+.mm-share[hidden] { display: none; }
+.mm-share i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #7bd35a; box-shadow: 0 0 6px #7bd35a; }
+.mm-share span { max-width: 26ch; overflow: hidden; text-overflow: ellipsis; }
+.mm-share.off { border-color: #e8b04a; background: rgba(232,176,74,.12); color: #f3d9a0; }
+.mm-share.off i { background: #e8b04a; box-shadow: none; }
+body.mm-vol .mm-share { border-color: #5a1a12; background: transparent; color: #d4553f; }
+body.mm-vol .mm-share i { background: #d4553f; box-shadow: none; }
+body.mm-vol .mm-share.off { border-color: #e8b04a; }
+body.mm-vol .mm-share.off i { background: #e8b04a; }
+@media (max-width: 760px) {
+  .mm-share span { display: none; }
+  .mm-share { padding: 0 9px; margin: 0 2px; }
+}
+.mm-mission { margin: 14px 16px 0; padding: 10px 14px; border-left: 4px solid #7bd35a; background: rgba(79,122,58,.16); font-size: 12px; line-height: 1.5; color: #d8d0bc; }
+.mm-mission b { display: block; font: 700 14px var(--f-typewriter, monospace); color: #efe6d2; letter-spacing: .5px; overflow-wrap: anywhere; }
+.mm-mission.err { border-left-color: #d4553f; background: rgba(168,53,36,.18); }
+.mm-mission-bt { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mm-mission-bt button { min-height: 44px; padding: 0 12px; border: 1px solid rgba(200,150,60,.6); background: transparent; color: #e8b04a;
+  font: 700 10px var(--f-ui); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.mm-mien { padding: 2px 6px; border: 1px solid #e8b04a; color: #e8b04a; font: 700 10px var(--f-ui); letter-spacing: 1px; white-space: nowrap; }
+.mm-pk-t::after { content: ' ·'; }
+.mm-pk-n { min-width: 0; overflow-wrap: anywhere; }
+.mm-pk.mm-autre { opacity: .55; }
+.mm-pk-o, .mm-pk-bad { margin: 8px 0 0; font-size: 11px; line-height: 1.45; color: #b9ad92; }
+.mm-pk-bad { color: #e07a62; }
+.mm-ren-in { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 8px; border: 1px solid #e8b04a; background: rgba(0,0,0,.25); color: #efe6d2; font: 400 13px var(--f-typewriter, monospace); }
+.mm-ren-in[aria-invalid="true"] { border-color: #d4553f; }
+.mm-fl-b .mm-ren-bt { width: auto; padding: 0 10px; font: 700 10px var(--f-ui); letter-spacing: 1px; text-transform: uppercase; }
+.mm-msn { display: block; width: calc(100% - 32px); margin: 10px 16px 0; padding: 10px 14px; border: 1px solid rgba(200,150,60,.6); background: rgba(0,0,0,.12); color: #efe6d2;
+  text-align: left; cursor: pointer; min-height: 44px; font-family: var(--f-ui); }
+.mm-msn span { display: block; }
+.mm-msn-t { font: 700 14px var(--f-typewriter, monospace); letter-spacing: .5px; overflow-wrap: anywhere; }
+.mm-msn-d, .mm-msn-c { margin-top: 3px; font-size: 11px; color: #b9ad92; letter-spacing: .4px; }
+.mm-msn .mm-next { display: inline-block; margin-left: 10px; padding: 2px 6px; border: 1px solid #7bd35a; color: #cfe3b8; font: 700 10px var(--f-ui); letter-spacing: 1px; vertical-align: 2px; }
+.mm-none { margin-top: 14px; }
+
 /* The labels of the points on the map */
 .mm-lbl { background: rgba(240,232,214,.92) !important; border: 1px solid #222 !important; border-radius: 0 !important; box-shadow: none !important;
   padding: 1px 4px !important; font: 700 10px var(--f-typewriter, monospace) !important; color: #1a1a1a !important; white-space: nowrap; }
