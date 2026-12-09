@@ -23,12 +23,18 @@ python3 -B build_mission_map.py --mp mp            # writes dist/dcs_mission_map
 python3 -B build_mission_map.py --mp mp --check    # builds in a temporary folder and compares with dist/
 ```
 
-The build needs Python 3 (standard library only) and Node.js (the Route Planner build checks its syntax with it). It refuses a clone that is not at the pinned commit, and checks that the Route Planner still has every name Mission Map reads. Two builds give the same bytes.
+The build needs Python 3 (standard library only) and Node.js (the Route Planner build checks its syntax with it). It refuses a clone that is not at the pinned commit or that has changes of its own, and checks that the Route Planner still has every name Mission Map reads. Two builds give the same bytes.
 
-Tests (Python 3.13, `pytest`, `pytest-xdist`, `playwright` with Chromium): set `MM_MP` to the clone, then `python -m pytest -n 4 --dist loadfile tests/`.
+## Running the tests
+
+Python 3.13, `pytest`, `pytest-xdist` and `playwright` with Chromium. Set `MM_MP` to the clone of Mission Plan at the pinned commit, and `MM_CHROMIUM` to the Chromium executable if it is not the default one (`/opt/pw-browsers/chromium`), then:
+
+```
+python -m pytest -n 4 --dist loadfile tests/
+```
 
 ## License
 
-AGPL-3.0, like the Route Planner it is built on (see `LICENSE`). Aircraft, airfield and map data come from [pydcs](https://github.com/pydcs/dcs) (LGPL-3.0-or-later) through Mission Plan.
+AGPL-3.0, Mission Map (see `LICENSE`). Aircraft, airfield and map data come from [pydcs](https://github.com/pydcs/dcs) (LGPL-3.0-or-later) through Mission Plan.
 
 Part of the Squadron Ready Room family.

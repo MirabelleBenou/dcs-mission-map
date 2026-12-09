@@ -4,7 +4,7 @@
     python3 -B build_mission_map.py --mp <clone of dcs-mission-plan>          writes dist/dcs_mission_map.html
     python3 -B build_mission_map.py --mp <clone of dcs-mission-plan> --check  builds in a temporary folder and compares with dist/
 
-The clone must be at the commit pinned in mission_plan_base.json (otherwise nothing is written and the exit code is not zero).
+The clone must be at the commit pinned in mission_plan_base.json, and unmodified (otherwise nothing is written and the exit code is not zero).
 The Route Planner code is never copied nor patched here: it enters the page through the build of the clone. Standard library only.
 """
 import argparse
@@ -30,7 +30,7 @@ DEV_MARK = 'data-dev-build'      # only a build with DEV_BUILD > 0 carries it: t
 CLOSED_FUNCTIONS = ['dcsToLl', 'rtmCompute', 'dissTheatreOk', 'dissRot', 'impZipText', 'zipFindEntry', 'cfRead', 'cfLayer', 'cfMerge',
                     'persistLayers', 'layersChanged', 'drawLayers', 'showToast', 'setLang']
 CLOSED_VARIABLES = ['CF_LAYERS', 'THEATRES', 'CURRENT_LANG', 'map']
-RPMM_NAMES = ['setTheatre', 'toMGRS', 'toDMS', 'legInfo', 'declAt', 'navYear', 'rpDissD0', 'dissCells', 'dissKind', 'fmtDist', 'fmtVar', 'map', 'state', 'ready']
+RPMM_NAMES = ['setTheatre', 'toMGRS', 'toDMS', 'legInfo', 'declAt', 'navYear', 'rpDissD0', 'dissCells', 'dissKind', 'fmtDist', 'fmtVar', 'map', 'state', 'ready', 'version', 'contract']
 
 
 def die(msg):
@@ -58,6 +58,12 @@ def check_clone(mp):
     head = r.stdout.strip()
     if r.returncode != 0 or head != commit:
         die('the clone %s is at %s, not at %s (%s): nothing written' % (mp, head or '?', commit, tag))
+    try:
+        st = subprocess.run(['git', '-C', mp, 'status', '--porcelain'], capture_output=True, text=True)
+    except OSError as e:
+        die('git is needed to read the state of the clone (%s)' % e)
+    if st.returncode != 0 or st.stdout.strip():
+        die('the clone %s has changes of its own (git status is not clean): nothing written' % mp)
 
 
 def version_js():
@@ -92,7 +98,7 @@ def verify_names(html):
             if not re.search(r'(?<![\w$])%s(?![\w$])' % re.escape(n), body):
                 missing.append('RPMM.' + n)
     if missing:
-        die('the Route Planner of the clone no longer has what Mission Map reads: %s (the build stops; see CADRAGE, closed list)' % ', '.join(missing))
+        die('the Route Planner of the clone no longer has what Mission Map reads: %s (the build stops)' % ', '.join(missing))
 
 
 def build_page(mp, tmp):

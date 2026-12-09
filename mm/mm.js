@@ -116,12 +116,13 @@
     colors: {},            // flight key -> colour
     colorN: 0,             // how many colours were given since the last empty map
     open: new Set(),       // the flights whose points are listed
+    fixed: null,           // the theatre fixed by the first file opened on an empty map (a package, or a layer that names one)
     vol: false, next: 1, sel: null, fiche: true,
     arm: null,             // { id, until }: a Remove waiting for its second touch
     lyr: [],               // the Leaflet groups drawn for the flights
     leg: null,             // the highlighted leg and the ring on the next point
     wake: null, wakeOn: false, wakeBusy: false,
-    storeWarned: false, busy: false, pick: null, armTimer: 0, rt: 0
+    lsig: '', storeWarned: false, storePending: false, busy: false, pick: null, armTimer: 0, rt: 0
   };
 
   /* ---------- the storage: what the page keeps (the profile prefixes every key with "mm.") ---------- */
@@ -131,8 +132,10 @@
   function lsSet(k, v) {
     try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { warnStore(); return false; }
   }
+  /* the warning joins the messages of the opening in progress (never covered by another one); outside an opening it shows alone. It counts as said once it is shown. */
   function warnStore() {
     if (ST.storeWarned) return;
+    if (ST.busy) { ST.storePending = true; return; }
     ST.storeWarned = true;
     showToast(tr('err.store'), { type: 'err' });
   }
@@ -148,20 +151,24 @@
   function persistVol() { lsSet(KEYS.vol, { format: 'mm-vol-v1', on: ST.vol, key: ST.mine, i: ST.next }); }
 
   /* ---------- reading a package ---------- */
-  function routePoints(route) {
+  function routePoints(route, theatre) {
     const out = [];
     if (!isObj(route) || !isObj(route.points)) return out;
     Object.keys(route.points).map(Number).filter(function (n) { return isFinite(n); }).sort(function (a, b) { return a - b; }).forEach(function (n) {
       const p = route.points[String(n)];
-      if (!isObj(p) || !isNum(p.x) || !isNum(p.y)) return;
+      if (!isObj(p) || !isNum(p.x) || !isNum(p.y) || !projects(theatre, p)) return;
       out.push({ name: typeof p.name === 'string' ? p.name : '', x: p.x, y: p.y, alt: isNum(p.alt) ? p.alt : 0, altType: p.alt_type === 'RADIO' ? 'RADIO' : 'BARO', speed: isNum(p.speed) && p.speed > 0 ? p.speed : 0 });
     });
     return out;
   }
-  function unitType(f) {
-    const u = Array.isArray(f.units) && isObj(f.units[0]) && typeof f.units[0].type === 'string' ? f.units[0].type : '';
-    const a = typeof f.aircraftType === 'string' ? f.aircraftType : '';
-    return u || a;
+  /* v2: the type of units[0]; v1: aircraftType (each by its own format) */
+  function unitType(f, format) {
+    if (format === 'dcs-flight-package-v1') return typeof f.aircraftType === 'string' ? f.aircraftType : '';
+    return Array.isArray(f.units) && isObj(f.units[0]) && typeof f.units[0].type === 'string' ? f.units[0].type : '';
+  }
+  /* a point whose coordinates do not project (the latitude or the longitude is not a finite number) is unreadable: it is left out like a point without x/y */
+  function projects(theatre, q) {
+    try { const c = dcsToLl(theatre, q.x, q.y); return !!c && isFinite(c.lat) && isFinite(c.lon) && typeof c.lat === 'number' && typeof c.lon === 'number'; } catch (e) { return false; }
   }
   /* a package file's JSON -> { theatre, missionDate, flights } (the reduced form), or { err, args } */
   function reducePackage(d, file) {
@@ -170,8 +177,8 @@
     const flights = [];
     (Array.isArray(d.flights) ? d.flights : []).forEach(function (f) {
       if (!isObj(f) || typeof f.groupName !== 'string' || f.groupName.trim() === '') return;
-      flights.push({ name: f.groupName, type: unitType(f), n: Array.isArray(f.units) && f.units.length > 0 ? f.units.length : 1,
-        coalition: typeof f.coalition === 'string' ? f.coalition : '', points: routePoints(f.route) });
+      flights.push({ name: f.groupName, type: unitType(f, d.format), n: Array.isArray(f.units) && f.units.length > 0 ? f.units.length : 1,
+        coalition: typeof f.coalition === 'string' ? f.coalition : '', points: routePoints(f.route, d.theatre) });
     });
     if (!flights.some(function (f) { return f.points.length >= 2; })) return { err: 'err.noflight', args: { file: file } };
     return { theatre: d.theatre, missionDate: typeof d.missionDate === 'string' ? d.missionDate : '', flights: flights };
@@ -182,7 +189,7 @@
     const flights = [];
     p.flights.forEach(function (f) {
       if (!isObj(f) || typeof f.name !== 'string' || !Array.isArray(f.points)) return;
-      const pts = f.points.filter(function (q) { return isObj(q) && isNum(q.x) && isNum(q.y); }).map(function (q) {
+      const pts = f.points.filter(function (q) { return isObj(q) && isNum(q.x) && isNum(q.y) && projects(p.theatre, q); }).map(function (q) {
         return { name: typeof q.name === 'string' ? q.name : '', x: q.x, y: q.y, alt: isNum(q.alt) ? q.alt : 0, altType: q.altType === 'RADIO' ? 'RADIO' : 'BARO', speed: isNum(q.speed) && q.speed > 0 ? q.speed : 0 };
       });
       flights.push({ name: f.name, type: typeof f.type === 'string' ? f.type : '', n: isNum(f.n) && f.n >= 1 ? Math.floor(f.n) : 1, coalition: typeof f.coalition === 'string' ? f.coalition : '', points: pts });
@@ -215,7 +222,14 @@
   function allFlights() { const a = []; ST.pk.forEach(function (p) { p.fl.forEach(function (f) { a.push(f); }); }); return a; }
   function flightOf(key) { return allFlights().find(function (f) { return f.key === key; }) || null; }
   function total() { return ST.pk.length + CF_LAYERS.filter(function (l) { return l.source && l.source.kind === 'combatflite'; }).length; }
-  function mapTheatre() { return ST.pk.length ? ST.pk[0].theatre : null; }
+  function hasCf() { return CF_LAYERS.some(function (l) { return l.source && l.source.kind === 'combatflite'; }); }
+  /* the theatre the map is held on by what is open (the packages, else the layers), or null when nothing holds it */
+  function heldTheatre(without) {
+    const o = ST.pk.filter(function (x) { return x !== without; });
+    if (o.length) return o[0].theatre;
+    return hasCf() ? ST.fixed : null;
+  }
+  function emptied() { if (!ST.pk.length && !hasCf()) ST.fixed = null; }
 
   /* ---------- colours: in the order the flights are opened, then round again; a flight keeps its colour while it is open ---------- */
   function giveColors(p) {
@@ -262,9 +276,10 @@
   function addPackage(r, file) {
     const p = newPackage(r, file);
     if (ST.pk.some(function (x) { return x.id === p.id; })) return { err: 'err.dup' };
-    if (ST.pk.length && ST.pk[0].theatre !== p.theatre) return { err: 'err.mismatch', args: { theatre: p.theatre, map: ST.pk[0].theatre } };
+    const held = heldTheatre(null);
+    if (held && held !== p.theatre) return { err: 'err.mismatch', args: { theatre: p.theatre, map: held } };
     if (total() >= MAX_ITEMS) return { err: 'err.max' };
-    if (!ST.pk.length) RPMM.setTheatre(p.theatre);
+    if (!held) { RPMM.setTheatre(p.theatre); ST.fixed = p.theatre; }
     decorate(p);
     ST.pk.push(p);
     giveColors(p);
@@ -276,8 +291,9 @@
     const old = ST.pk[i], others = ST.pk.filter(function (x) { return x !== old; });
     const p = newPackage(r, file);
     if (p.id === old.id || others.some(function (x) { return x.id === p.id; })) return { err: 'err.dup' };
-    if (others.length && others[0].theatre !== p.theatre) return { err: 'err.mismatch', args: { theatre: p.theatre, map: others[0].theatre } };
-    if (!others.length) RPMM.setTheatre(p.theatre);
+    const held = heldTheatre(old);
+    if (held && held !== p.theatre) return { err: 'err.mismatch', args: { theatre: p.theatre, map: held } };
+    if (!held) { RPMM.setTheatre(p.theatre); ST.fixed = p.theatre; }
     decorate(p);
     /* what a flight of the same name keeps: colour, ★, hidden, points listed */
     const taken = new Set();
@@ -317,6 +333,7 @@
     forget(ST.pk[i]);
     ST.pk.splice(i, 1);
     if (!allFlights().length) ST.colorN = 0;
+    emptied();
     clampMine();
   }
 
@@ -328,9 +345,9 @@
     const raw = String(r.theatre == null ? '' : r.theatre).trim().toLowerCase();
     const th = THEATRES.find(function (x) { return x.id.toLowerCase() === raw; });
     if (th) {
-      const cur = mapTheatre() || (CF_LAYERS.some(function (l) { return l.source && l.source.kind === 'combatflite'; }) ? RPMM.state().theatre : null);
+      const cur = heldTheatre(null);
       if (cur && cur !== th.id) return { err: 'err.cfmismatch', args: { theatre: th.id, map: cur } };
-      if (!cur) RPMM.setTheatre(th.id);
+      if (!cur) { RPMM.setTheatre(th.id); ST.fixed = th.id; }
     }
     const fresh = r.layers.filter(function (l) { return !CF_LAYERS.some(function (x) { return x.id === l.id; }); });
     if (!fresh.length) return { err: 'err.dupLayer' };
@@ -353,7 +370,12 @@
         if (r.err) msgs.push(tr(r.err, r.args)); else if (r.ok) added = true;
       }
       if (added) { persist(); renderAll(); if (!ST.vol) fitAll(); }
-      if (msgs.length) showToast(msgs.join(' '), { type: 'err' });
+      if (ST.storePending && !ST.storeWarned) msgs.push(tr('err.store'));
+      if (msgs.length) {
+        showToast(msgs.join(' '), { type: 'err' });
+        if (ST.storePending) ST.storeWarned = true;
+      }
+      ST.storePending = false;
     } finally {
       ST.busy = false;
       document.documentElement.removeAttribute('data-mm-busy');
@@ -383,6 +405,9 @@
     if (i != null) el.setAttribute('data-mm-i', String(i));
   }
   function draw() {
+    try { drawFlights(); } catch (e) { /* a drawing error leaves the page working */ }
+  }
+  function drawFlights() {
     clearDraw();
     allFlights().forEach(function (f) {
       if (f.noRoute || isHidden(f)) return;
@@ -394,7 +419,7 @@
       f.points.forEach(function (q, i) {
         const k = q.x + ',' + q.y, first = f.points.findIndex(function (z) { return z.x === q.x && z.y === q.y; }) === i;
         const isSel = ST.vol && ST.sel && ST.sel.key === f.key && ST.sel.i === i;
-        const cm = L.circleMarker(f.ll[i], { radius: isSel ? 10 : (mine ? 7 : 5), color: isSel ? '#ffe08a' : '#111', weight: isSel ? 4 : 2, fillColor: col, fillOpacity: 1, bubblingMouseEvents: false, className: 'mm-pt' });
+        const cm = L.circleMarker(f.ll[i], { radius: isSel ? 10 : (mine ? 7 : 5), color: isSel ? '#ffe08a' : '#111', weight: isSel ? 4 : 2, fillColor: col, fillOpacity: 1, bubblingMouseEvents: false, interactive: ST.vol, className: 'mm-pt' });
         cm.on('click', function (ev) { if (!ST.vol) return; L.DomEvent.stop(ev); ST.sel = { key: f.key, i: i }; ST.fiche = true; renderVol(true); });
         cm.addTo(g);
         tagged.push([cm, i]);
@@ -423,7 +448,15 @@
 
   /* ---------- the panel ---------- */
   function armed(id) { return ST.arm && ST.arm.id === id && ST.arm.until > Date.now(); }
+  /* what the list of layers shows: the panel is drawn again only when this changes (never at each frame of a freehand stroke) */
+  function layersSig() {
+    return JSON.stringify(CF_LAYERS.map(function (l) {
+      const it = (l.items || []).find(function (x) { return typeof x.color === 'string'; });
+      return [l.id, l.name, !!l.visible, it ? it.color : null, l.source ? l.source.kind : null, l.source ? l.source.file : null];
+    }));
+  }
   function panel() {
+    ST.lsig = layersSig();
     const nFl = allFlights().length, one = CURRENT_LANG === 'fr' ? nFl < 2 : nFl === 1;
     let h = '<p class="mm-local">' + mmEsc(tr('local')) + '</p>';
     h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(tr(one ? 'n.fl.1' : 'n.fl.n', { n: nFl })) + '</small></div>';
@@ -464,7 +497,7 @@
     $('mm-body').innerHTML = h;
   }
   function scheduleRender() {
-    if (ST.rt) return;
+    if (ST.rt || layersSig() === ST.lsig) return;
     ST.rt = setTimeout(function () { ST.rt = 0; panel(); }, 0);
   }
 
@@ -491,7 +524,7 @@
     const i = sp.i, q = f.points[i], P = function (k) { return { lat: f.ll[k][0], lon: f.ll[k][1] }; }, p = P(i), fr = CURRENT_LANG === 'fr', th = f.pkg.theatre;
     let ys = null;
     try { ys = RPMM.navYear(); } catch (e) { ys = null; }
-    const mag = RPMM.state().navDisplay.ref === 'mag';
+    const dv = RPMM.declAt(p, ys), mag = dv != null;       /* magnetic heading and the variation only when the Route Planner really computes a variation */
     let h = '<div class="mf-h"><span class="mf-sw" style="background:' + colorOf(f) + '"></span><b>' + mmEsc(f.name) + ' · ' + i + ' · ' + mmEsc(q.name) + '</b>' +
       '<button type="button" data-mm="fx" title="' + mmEsc(tr('f.close')) + '" aria-label="' + mmEsc(tr('f.close')) + '">✕</button></div>';
     h += '<div class="mf-r big" data-f="mgrs"><small>MGRS</small><b>' + mmEsc(RPMM.toMGRS(p.lat, p.lon)) + '</b></div>';
@@ -505,7 +538,6 @@
       const o = P(0), d0 = RPMM.rpDissD0(o), c = RPMM.dissCells(th, o, p, dissRot(kind, d0), CURRENT_LANG);
       h += '<div class="mf-r big" data-f="diss"><small>' + mmEsc(tr('f.diss', { name: f.points[0].name }) + tr(kind === 'mag' ? 'f.north.m' : 'f.north.g')) + '</small><b>' + mmEsc(c.fwd + ' · ' + c.right) + '</b></div>';
     }
-    const dv = RPMM.declAt(p, ys);
     h += '<div class="mf-r three" data-f="alt"><span><small>' + mmEsc(tr('f.alt')) + '</small>' + mmEsc(altTxt(q)) + '</span><span><small>' + mmEsc(tr('f.t')) + '</small>' + mmEsc(f.tp[i]) + '</span>' +
       (dv != null ? '<span><small>' + mmEsc(tr('f.var')) + '</small>' + mmEsc(RPMM.fmtVar(dv)) + '°</span>' : '<span><small>' + mmEsc(tr('f.type')) + '</small>' + mmEsc(f.type) + '</span>') + '</div>';
     el.innerHTML = h;
@@ -605,7 +637,7 @@
       if (act === 'remove') { removePackage(id); persist(); renderAll(); if (!ST.vol) fitAll(); }
       else {
         const k = CF_LAYERS.findIndex(function (l) { return l.id === id; });
-        if (k >= 0) { CF_LAYERS.splice(k, 1); layersChanged(); }
+        if (k >= 0) { CF_LAYERS.splice(k, 1); layersChanged(); emptied(); }
         panel();
       }
       return;
@@ -640,7 +672,8 @@
     sp.parentNode.insertBefore(btn, sp);
     const panelEl = $('panel'), pn = document.createElement('div');
     pn.id = 'mm-panel';
-    pn.innerHTML = '<div id="mm-body"></div><p class="mm-foot" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>';
+    pn.innerHTML = '<div id="mm-body"></div><p class="mm-foot" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>' +
+      '<p class="mm-attr" id="mm-attr">Based on Mission Map by MirabelleBenou — <a href="https://github.com/MirabelleBenou/dcs-mission-map" target="_blank" rel="noopener">https://github.com/MirabelleBenou/dcs-mission-map</a></p>';
     panelEl.insertBefore(pn, panelEl.firstChild);
     $('mm-version').textContent = window.MM_BUILD.version;
     $('mm-rp').textContent = RPMM.version;
@@ -657,6 +690,9 @@
       ST.pick = null; inp.value = '';
       openFiles(files, rid);
     });
+    /* the button opens a file picker, not a menu */
+    const ob = $('btn-open');
+    if (ob) { ob.removeAttribute('aria-haspopup'); const ch = ob.querySelector('.dsp-chev'); if (ch) ch.style.display = 'none'; }
     /* Open (the Route Planner's button, kept in place and with its label) opens the file picker of Mission Map: its own menu never opens */
     document.addEventListener('click', function (e) {
       const b = e.target.closest ? e.target.closest('#btn-open') : null;
@@ -686,7 +722,8 @@
         ST.pk.push(p);
       });
     }
-    if (ST.pk.length) RPMM.setTheatre(ST.pk[0].theatre);
+    if (ST.pk.length) { RPMM.setTheatre(ST.pk[0].theatre); ST.fixed = ST.pk[0].theatre; }
+    else if (hasCf()) ST.fixed = RPMM.state().theatre;
     const c = lsGet(KEYS.col);
     const known = new Set(allFlights().map(function (f) { return f.key; }));
     if (c && c.format === 'mm-colors-v1' && isObj(c.colors)) {
@@ -730,5 +767,10 @@
     if (wantVol) setVol(true);
   }
 
-  if (window.RPMM && window.RPMM.ready) window.RPMM.ready.then(start);
+  if (window.RPMM && window.RPMM.ready) {
+    window.RPMM.ready.then(function () {
+      if (window.RPMM.contract !== 1) { showToast('Mission Map: unsupported Route Planner contract (' + window.RPMM.contract + ').', { type: 'err' }); return; }
+      start();
+    });
+  }
 })();

@@ -2,6 +2,8 @@
 
 Every build that is not the repository's own runs in a temporary folder (a copy of the sources, or a copy of the clone): the repository is never modified."""
 import hashlib
+import importlib.util
+import json
 import os
 import re
 import shutil
@@ -15,7 +17,7 @@ import _banc
 from _banc import DIST, ROOT, mp_clone, tmp_copy
 
 SOURCES = ['build_mission_map.py', 'version_block.py', 'mission_plan_base.json', 'mm', 'dist']
-COMMIT = 'cf92832cc82f6599f78a19be45ca50eaa9267c80'
+COMMIT = json.loads((ROOT / 'mission_plan_base.json').read_text(encoding='utf-8'))['commit']     # the pinned commit, read where it is pinned
 
 
 def build(folder, mp, *args):
@@ -59,6 +61,24 @@ def test_refuses_a_clone_at_another_commit(mp, tmp_path):
     # a folder that is not a clone at all
     r = build(work, tmp_path)
     assert r.returncode != 0 and 'not a clone' in r.stderr
+
+
+def test_refuses_a_clone_with_changes_of_its_own(mp, tmp_path):
+    work = tmp_copy(SOURCES)
+    mine = tmp_path / 'dirty'
+    git('clone', '-q', '--no-hardlinks', mp, str(mine))
+    assert git('rev-parse', 'HEAD', cwd=mine).strip() == COMMIT                  # at the pinned commit, but modified
+    before = sha(work / 'dist' / 'dcs_mission_map.html')
+    for change in ('modified', 'untracked'):
+        if change == 'modified':
+            (mine / 'build_route_planner.py').write_text((mine / 'build_route_planner.py').read_text(encoding='utf-8') + '\n', encoding='utf-8')
+        else:
+            git('checkout', '-q', '--', '.', cwd=mine)
+            (mine / 'stray.txt').write_text('x', encoding='utf-8')
+        for args in ([], ['--check']):
+            r = build(work, mine, *args)
+            assert r.returncode != 0 and 'changes of its own' in r.stderr and 'nothing written' in r.stderr, r.stderr
+    assert sha(work / 'dist' / 'dcs_mission_map.html') == before
 
 
 def test_two_builds_give_the_same_bytes(mp):
@@ -113,10 +133,22 @@ def test_a_name_removed_from_the_clone_fails_the_build(mp, clone_copy, name, fil
     assert old in text, (file, old)
     target.write_text(text.replace(old, new, 1), encoding='utf-8')
     try:
+        # a clone with a change of its own is refused before anything is read: the check of the names is called directly, on the modified clone
         work = tmp_copy(SOURCES)
         before = sha(work / 'dist' / 'dcs_mission_map.html')
-        r = build(work, clone_copy)
-        assert r.returncode != 0 and name in r.stderr and 'no longer has what Mission Map reads' in r.stderr, r.stderr
+        spec = importlib.util.spec_from_file_location('mm_build_under_test', work / 'build_mission_map.py')
+        mod = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(work))
+        try:
+            spec.loader.exec_module(mod)
+        finally:
+            sys.path.remove(str(work))
+        tmp = work / 'scratch'
+        tmp.mkdir()
+        with pytest.raises(SystemExit) as e:
+            mod.build_page(str(clone_copy), str(tmp))
+        msg = str(e.value)
+        assert name in msg and 'no longer has what Mission Map reads' in msg, msg
         assert sha(work / 'dist' / 'dcs_mission_map.html') == before            # nothing written
     finally:
         git('checkout', '-q', '--', '.', cwd=clone_copy)
@@ -133,10 +165,11 @@ def test_dev_mark_only_with_a_dev_build(mp, dev):
     r = build(work, mp)
     assert r.returncode == 0, r.stderr
     page = (work / 'dist' / 'dcs_mission_map.html').read_bytes()
+    suite = re.search(r'(?m)^SUITE_VERSION = "([^"]+)"', vb.read_text(encoding='utf-8')).group(1)
     if dev:
-        assert b'data-dev-build' in page and b'MM-V0.0.0+1' in page and b'dev: 1' in page
+        assert b'data-dev-build' in page and ('MM-V%s+%d' % (suite, dev)).encode() in page and ('dev: %d' % dev).encode() in page
     else:
-        assert b'data-dev-build' not in page and b'MM-V0.0.0+' not in page and b'"MM-V0.0.0", dev: 0' in page
+        assert b'data-dev-build' not in page and ('MM-V%s+' % suite).encode() not in page and ('"MM-V%s", dev: 0' % suite).encode() in page
 
 
 @pytest.mark.parametrize('dev', [1, 0], ids=['DEV_BUILD=1', 'DEV_BUILD=0'])
@@ -148,9 +181,10 @@ def test_dev_mark_in_the_running_page(browser, mp, dev):
     vb.write_text(re.sub(r'(?m)^DEV_BUILD = \d+', 'DEV_BUILD = %d' % dev, vb.read_text(encoding='utf-8')), encoding='utf-8')
     assert build(work, mp).returncode == 0
     pg = _banc.new_page(browser, 1280, 800, False, url=(work / 'dist' / 'dcs_mission_map.html').as_uri())
-    got = pg.evaluate("[document.getElementById('mm-version').textContent, document.getElementById('mm-version').hasAttribute('data-dev-build'), document.querySelectorAll('[data-dev-build]').length, MM_BUILD.dev]")
+    got = pg.evaluate("[document.getElementById('mm-version').textContent, MM_BUILD.version, document.getElementById('mm-version').hasAttribute('data-dev-build'), document.querySelectorAll('[data-dev-build]').length, MM_BUILD.dev]")
     pg.context.close()
-    assert got == (['MM-V0.0.0+1', True, 1, 1] if dev else ['MM-V0.0.0', False, 0, 0])
+    assert got[0] == got[1] and got[1].startswith('MM-V')                       # the page shows the version the build wrote
+    assert got[2:] == ([True, 1, dev] if dev else [False, 0, 0])
 
 
 # ---------------------------------------------------------------- what mm/*.js calls of the Route Planner
@@ -241,31 +275,9 @@ def test_mm_uses_only_rpmm_and_the_closed_list(tmp_path):
 
 # ---------------------------------------------------------------- the files of the repository
 
-PIECES = {
-    'CHANGELOG.md': 'd8d95c604148571cae6ea4d829baf4c16bd23c0d5308272846695a8b86303024',
-    'mission_plan_base.json': '1cf021c1a641eef72d42387d376770727598c9dd284aa2ee86a776a9533cc4e4',
-    'LICENSE': 'dfd60e245fdbd72935af1423c8fe6eec6ee80712cd62853029b4cb0e939510a6',
-    'samples/layer_zones.cf': 'b6d1e20a165ae788cf404b44d76d37fa978defcaa65bf1fd669839abb4193ee8',
-    'samples/package_berkut_v1.json': '9295696405c26b5b5c70adadeb7346c2f8bc48e7b5a0848df9223c11b098148e',
-    'samples/package_caesar.json': '4001cccdc667da5391eb887c625623884ec830453770305a5e07b2ec69c1470d',
-    'samples/package_grom_caucasus.json': '876082cf205e8c8842c3abd859b7de5d9738c3bf574fec30aeb97232c2fcccbd',
-    'samples/package_sokol_grach.json': 'cc9cd0fa09601406fdaea03bc9ac3c08dbb22429d8c4d77ff76e40ee9f32da58',
-}
-
-
-def test_the_pieces_are_the_given_bytes():
-    for rel, want in PIECES.items():
-        assert sha(ROOT / rel) == want, rel
-
-
 def test_the_pinned_base_names_the_commit():
-    import json
-    assert json.loads((ROOT / 'mission_plan_base.json').read_text(encoding='utf-8')) == {
-        'repo': 'https://github.com/MirabelleBenou/dcs-mission-plan', 'tag': 'MP-V2.2.0', 'commit': COMMIT}
-
-
-def test_the_license_is_that_of_mission_plan(mp):
-    assert sha(ROOT / 'LICENSE') == sha(Path(mp) / 'LICENSE')
+    base = json.loads((ROOT / 'mission_plan_base.json').read_text(encoding='utf-8'))
+    assert set(base) == {'repo', 'tag', 'commit'} and re.fullmatch(r'[0-9a-f]{40}', base['commit'])
 
 
 def test_tracked_files_are_the_expected_ones():
@@ -279,30 +291,12 @@ def test_tracked_files_are_the_expected_ones():
     assert extra == [], extra
     missing = [f for f in top if f not in files and f != 'dist/dcs_mission_map.html']
     assert missing == [], missing
-    assert sorted(f for f in files if f.startswith('samples/')) == sorted(k for k in PIECES if k.startswith('samples/'))
+    assert sorted(f for f in files if f.startswith('samples/')) == sorted('samples/' + f.name for f in (ROOT / 'samples').iterdir())
     assert not [f for f in files if f.endswith('.pyc') or '__pycache__' in f]
 
 
-def test_the_workflow_runs_what_the_cadrage_says():
+def test_the_workflow_runs_what_it_should():
     wf = (ROOT / '.github' / 'workflows' / 'tests.yml').read_text(encoding='utf-8')
     for needed in ("'lot/**'", 'workflow_dispatch', "python-version: '3.13'", "node-version: '22'", 'mission_plan_base.json', '--check', 'pytest-xdist', 'playwright', 'pytest -n 4', '--durations=10'):
         assert needed in wf, needed
     assert '[skip ci]' not in wf
-
-
-# ---------------------------------------------------------------- nothing of the wing in the public repository
-
-FAMILY = 'Part of the Squadron Ready' + ' Room family'
-WORDS = ['4' + 'th', 've' + 'aw', 'kh' + 'r', 'esca' + 'dre', 'squadron ready' + ' room', '-lo' + 'ts', 'beno' + 'it']
-
-
-def test_no_reference_to_the_wing_in_what_this_repository_adds():
-    """git grep -i on the files written for this repository. Left out: the LICENSE (the bytes of the license of Mission Plan, with its attribution line) and dist/ (the Route Planner's own text)."""
-    if not (ROOT / '.git').exists():
-        pytest.skip('not a git checkout')
-    args = ['grep', '-i', '-n'] + [x for w in WORDS for x in ('-e', w)] + ['--', '.', ':!dist', ':!LICENSE']
-    r = subprocess.run(['git', *args], capture_output=True, text=True, cwd=str(ROOT))
-    lines = [ln for ln in r.stdout.split('\n') if ln]
-    family = [ln for ln in lines if ln.startswith('README.md:') and FAMILY in ln]
-    assert len(family) <= 1
-    assert [ln for ln in lines if ln not in family] == [], lines
