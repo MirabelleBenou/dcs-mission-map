@@ -2592,6 +2592,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 .mm-oth button { min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: #e8b04a; font: 700 11px var(--f-ui); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; text-decoration: underline; }
 .mm-imp { display: block; width: calc(100% - 32px); margin: 14px 16px 0; min-height: 44px; font-size: 11px; }
 .mm-note { margin: 6px 16px 0; font-size: 11px; color: #9c917a; line-height: 1.45; }
+.toolbar .mm-picto { flex: none; width: 24px; height: 24px; margin-right: -4px; }
+.mm-signature { margin: 18px 16px 0; text-align: center; font: 500 12px var(--f-ui); letter-spacing: 2.5px; text-transform: uppercase; color: #C9A64A; }
+.mm-signature img { vertical-align: -4px; margin-right: 8px; }
 .mm-foot { margin: 14px 16px 0; font: 600 10px var(--f-ui); letter-spacing: .8px; color: #8a8068; overflow-wrap: anywhere; }
 .mm-attr { margin: 4px 16px 16px; font: 400 10px var(--f-ui); color: #8a8068; overflow-wrap: anywhere; }
 .mm-attr a { color: #b9ad92; }
@@ -21187,8 +21190,10 @@ e)}finally{URL.revokeObjectURL(e)}}else globalThis.eval(n)}var dC=class{construc
 </script>
 
 <script data-profile-add="js">
-window.MM_BUILD = Object.freeze({ version: "MM-V0.0.0+3", dev: 3 });
+window.MM_BUILD = Object.freeze({ version: "MM-V0.0.0+4", dev: 4 });
 window.MM_BUILD_MARK = function (el) { el.setAttribute("data-dev-build", ""); };
+
+window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMzYwIiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjM2MCI+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTc4IiBmaWxsPSIjQzlBNjRBIi8+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTUyIiBmaWxsPSIjMjYzODVGIi8+CjxnIGZpbGw9IiNDOUE2NEEiPjxwYXRoIGQ9Ik0xMzQuMCwxNjkuMCBRODYuNywxNDMuNiAzOS41LDE3MS4zIFE4Ni43LDE4OS4yIDEzNC4wLDE5OS40IFoiLz48cGF0aCBkPSJNMTM0LjAsMTk1LjAgUTEwMS4xLDE4My44IDY4LjIsMjE0LjYgUTEwMS4xLDIxOS44IDEzNC4wLDIxOS4wIFoiLz48cGF0aCBkPSJNMjI2LjAsMTY5LjAgUTI3My4zLDE0My42IDMyMC41LDE3MS4zIFEyNzMuMywxODkuMiAyMjYuMCwxOTkuNCBaIi8+PHBhdGggZD0iTTIyNi4wLDE5NS4wIFEyNTguOSwxODMuOCAyOTEuOCwyMTQuNiBRMjU4LjksMjE5LjggMjI2LjAsMjE5LjAgWiIvPjwvZz4KPHBhdGggZD0iTTE4MC4wMCw5Ni4wMCBMMTk4LjgxLDE1MC4xMSBMMjU2LjA4LDE1MS4yOCBMMjEwLjQzLDE4NS44OSBMMjI3LjAyLDI0MC43MiBMMTgwLjAwLDIwOC4wMCBMMTMyLjk4LDI0MC43MiBMMTQ5LjU3LDE4NS44OSBMMTAzLjkyLDE1MS4yOCBMMTYxLjE5LDE1MC4xMSBaIiBmaWxsPSIjQzlBNjRBIiBzdHJva2U9IiMyNjM4NUYiIHN0cm9rZS13aWR0aD0iMTAiIHBhaW50LW9yZGVyPSJzdHJva2UiLz4KPC9zdmc+Cg==" });
 
 /* Mission Map: the mission map, read-only, on local files.
    It runs after the script of the Route Planner (the "Mission Map" profile of DCS Mission Plan), in the same page. It calls only window.RPMM and the closed list
@@ -21967,9 +21972,18 @@ window.MM_BUILD_MARK = function (el) { el.setAttribute("data-dev-build", ""); };
     const wrap = document.createElement('span');
     wrap.className = 'mm-volw'; wrap.appendChild(btn);
     sp.parentNode.insertBefore(wrap, sp);
+    /* the pictogram of the Squadron Ready Room family, right before the title of the bar (same parent as .tb-brand) */
+    const tbBrand = document.querySelector('.toolbar .tb-brand');
+    if (tbBrand) {
+      const picto = document.createElement('img');
+      picto.className = 'mm-picto'; picto.src = window.MM_BRAND.picto; picto.alt = ''; picto.width = 24; picto.height = 24;
+      tbBrand.parentNode.insertBefore(picto, tbBrand);
+    }
     const panelEl = $('panel'), pn = document.createElement('div');
     pn.id = 'mm-panel';
-    pn.innerHTML = '<div id="mm-body"></div><p class="mm-foot" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>' +
+    pn.innerHTML = '<div id="mm-body"></div>' +
+      '<p class="mm-signature" id="mm-signature"><img src="' + window.MM_BRAND.picto + '" alt="" width="18" height="18">Squadron Ready Room family</p>' +
+      '<p class="mm-foot" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>' +
       '<p class="mm-attr" id="mm-attr">Based on Mission Map by MirabelleBenou — <a href="https://github.com/MirabelleBenou/dcs-mission-map" target="_blank" rel="noopener">https://github.com/MirabelleBenou/dcs-mission-map</a></p>';
     panelEl.insertBefore(pn, panelEl.firstChild);
     $('mm-version').textContent = window.MM_BUILD.version;
