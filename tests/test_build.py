@@ -286,7 +286,8 @@ def test_tracked_files_are_the_expected_ones():
     files = git('ls-files', cwd=ROOT).split('\n')
     files = [f for f in files if f]
     top = {'.gitignore', 'CHANGELOG.md', 'LICENSE', 'README.md', 'build_mission_map.py', 'mission_plan_base.json', 'version_block.py', 'dist/dcs_mission_map.html',
-           '.github/workflows/tests.yml'}
+           '.github/workflows/tests.yml',
+           '.github/workflows/release.yml', '.github/workflows/menage-branches.yml', 'tools/release.py', 'tools/menage_branches.py'}
     extra = [f for f in files if f not in top and not f.startswith(('mm/', 'tests/', 'samples/'))]
     assert extra == [], extra
     missing = [f for f in top if f not in files and f != 'dist/dcs_mission_map.html']

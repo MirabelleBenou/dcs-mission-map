@@ -106,7 +106,7 @@ def two_tabs_one_storage(pages, size, tries=8):
         if pg.evaluate("__realLS.getItem('mm.mm_packages_v1')") is not None and pg2.evaluate("__realLS.getItem('mm.mm_packages_v1')") is not None:
             return pg, pg2
         pg.context.close()                                                  # a context of its own: it takes both tabs
-    pytest.fail('no pair of tabs on one storage after %d tries' % tries)
+    pytest.fail('second tab never shared the storage of the first in %d tries' % tries)
 
 
 def test_theatre_changes_from_everywhere(pages, size):
