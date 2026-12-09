@@ -1,0 +1,12 @@
+{
+  "tag": "MM-V1.0.0",
+  "title": "DCS Mission Map MM-V1.0.0",
+  "commit": "66c8a528e605a31187ebc66c30984a6c35f547bb",
+  "assets": [
+    {
+      "name": "dcs_mission_map.html",
+      "size": 4255594,
+      "sha256": "25f84a31c124154e416ac7b470479fa3e0d0cd7b94e71333b6e9b65432115450"
+    }
+  ]
+}
