@@ -29,6 +29,7 @@
 .mm-fl-b button.on { background: #e8b04a; color: #1d2416; }
 .mm-fl-b button.off { color: #6d6655; border-color: #4a463c; }
 .mm-fl-b button:disabled { opacity: .35; cursor: default; }
+.mm-fl-b .mm-ly-rm { width: auto; height: auto; min-height: 44px; min-width: 44px; padding: 0 10px; border-color: rgba(200,150,60,.6); font: 700 10px var(--f-ui); letter-spacing: 1px; }
 .mm-pts { width: 100%; margin-top: 6px; border-collapse: collapse; font: 400 12px var(--f-typewriter, monospace); color: #d8d0bc; }
 .mm-pts th { text-align: left; font: 700 10px var(--f-ui); letter-spacing: 1px; color: #b9ad92; padding: 4px 4px; border-bottom: 1px solid rgba(200,150,60,.35); }
 .mm-pts th.r { text-align: right; }

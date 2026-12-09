@@ -891,3 +891,25 @@ def test_a_package_that_throws_when_drawn_does_not_break_the_page(pages):
     tap(pg, row('CAESAR') + ' [data-mm=eye]')
     tap(pg, row('CAESAR') + ' [data-mm=eye]')
     assert len(traces(pg)) == 1 and len(flights(pg)) == 1
+
+
+def test_the_layer_remove_button_looks_like_the_package_one(pages, size):
+    """Remove of an open layer, at rest and armed: inside its row, its text inside the button, the font of Remove of a package."""
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, ['package_caesar.json', 'layer_zones.cf'])
+    measure = """() => { const b = document.querySelector('.mm-ly-rm'), row = b.closest('.mm-pk'), r = b.getBoundingClientRect(), q = row.getBoundingClientRect(), pn = document.getElementById('mm-panel').getBoundingClientRect();
+      const ref = document.querySelector('.mm-pk-act button'), cs = getComputedStyle(b), cr = getComputedStyle(ref);
+      return { text: b.textContent.trim(), left: r.left, right: r.right, width: r.width, height: r.height, rowLeft: q.left, rowRight: q.right, panelRight: pn.right,
+        scroll: b.scrollWidth, client: b.clientWidth, font: cs.fontSize, refFont: cr.fontSize, weight: cs.fontWeight, refWeight: cr.fontWeight, refHeight: ref.getBoundingClientRect().height }; }"""
+    got = {}
+    for state in ('rest', 'armed'):
+        if state == 'armed':
+            tap(pg, '.mm-ly-rm')
+        m = pg.evaluate(measure)
+        got[state] = m
+        assert m['text'] == ('Confirmer' if state == 'armed' else 'Retirer'), m
+        assert m['left'] >= m['rowLeft'] - 0.5 and m['right'] <= m['rowRight'] + 0.5 and m['right'] <= m['panelRight'] + 0.5, m
+        assert m['scroll'] <= m['client'] and m['height'] >= 44 and m['width'] >= 44, m
+        assert m['font'] == m['refFont'] and m['weight'] == m['refWeight'], m
+    record('layer_remove_%dx%d' % (w, h), got)
