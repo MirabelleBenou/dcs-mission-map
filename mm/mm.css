@@ -41,6 +41,9 @@
 .mm-oth button { min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: #e8b04a; font: 700 11px var(--f-ui); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; text-decoration: underline; }
 .mm-imp { display: block; width: calc(100% - 32px); margin: 14px 16px 0; min-height: 44px; font-size: 11px; }
 .mm-note { margin: 6px 16px 0; font-size: 11px; color: #9c917a; line-height: 1.45; }
+.toolbar .mm-picto { flex: none; width: 24px; height: 24px; margin-right: -4px; }
+.mm-signature { margin: 18px 16px 0; text-align: center; font: 500 12px var(--f-ui); letter-spacing: 2.5px; text-transform: uppercase; color: #C9A64A; }
+.mm-signature img { vertical-align: -4px; margin-right: 8px; }
 .mm-foot { margin: 14px 16px 0; font: 600 10px var(--f-ui); letter-spacing: .8px; color: #8a8068; overflow-wrap: anywhere; }
 .mm-attr { margin: 4px 16px 16px; font: 400 10px var(--f-ui); color: #8a8068; overflow-wrap: anywhere; }
 .mm-attr a { color: #b9ad92; }

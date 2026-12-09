@@ -33,5 +33,9 @@ Between two releases, the hosted version shows its build number at the bottom of
 - Mission Map is built from the Route Planner of DCS Mission Plan `MP-V2.2.0` (its "Mission Map" profile): same map backgrounds, themes, display options, ruler and drawing tools.
 - The full-map button of the Route Planner also puts the browser in full screen, where it allows it.
 
+**The Squadron Ready Room family**
+- The top bar carries the family's pictogram before the Mission Map title, and a *Squadron Ready Room family* line sits at the foot of the panel.
+- Mission Map can also be used online, with nothing to download: the hosted version follows the latest update and shows its build number.
+
 **Repository**
 - Releases are published by a workflow: pushing a branch `release/MM-V<x.y.z>` with the release text, the file and a manifest creates the release and its tag; finished branches are deleted after 7 days. Nothing changes in the map itself.

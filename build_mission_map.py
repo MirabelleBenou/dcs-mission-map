@@ -5,9 +5,11 @@
     python3 -B build_mission_map.py --mp <clone of dcs-mission-plan> --check  builds in a temporary folder and compares with dist/
 
 The clone must be at the commit pinned in mission_plan_base.json, and unmodified (otherwise nothing is written and the exit code is not zero).
+The pictogram of the Squadron Ready Room family is read from assets/brand/pictogramme.svg (the build stops, before writing anything, if it is missing) and enters the page as window.MM_BRAND (mm_brand.js).
 The Route Planner code is never copied nor patched here: it enters the page through the build of the clone. Standard library only.
 """
 import argparse
+import base64
 import glob
 import json
 import os
@@ -23,6 +25,7 @@ from version_block import SUITE_VERSION, DEV_BUILD  # noqa: E402
 
 DIST = os.path.join(HERE, 'dist', 'dcs_mission_map.html')
 BASE = os.path.join(HERE, 'mission_plan_base.json')
+PICTO = os.path.join(HERE, 'assets', 'brand', 'pictogramme.svg')
 TITLE = 'Mission Map'
 DEV_MARK = 'data-dev-build'      # only a build with DEV_BUILD > 0 carries it: the release action refuses a page that contains it
 
@@ -101,16 +104,29 @@ def verify_names(html):
         die('the Route Planner of the clone no longer has what Mission Map reads: %s (the build stops)' % ', '.join(missing))
 
 
-def build_page(mp, tmp):
-    """The page, as text, built by the clone's build_route_planner.py in the temporary folder tmp."""
+def brand_js():
+    """The pictogram of the family, as the page reads it: window.MM_BRAND.picto, a data: URL of assets/brand/pictogramme.svg (the bytes of the file, base64). One line."""
+    try:
+        with open(PICTO, 'rb') as f:
+            raw = f.read()
+    except OSError as e:
+        die('assets/brand/pictogramme.svg unreadable (%s)' % e)
+    return 'window.MM_BRAND = Object.freeze({ picto: %s });\n' % json.dumps('data:image/svg+xml;base64,' + base64.b64encode(raw).decode('ascii'))
+
+
+def build_page(mp, tmp, brand):
+    """The page, as text, built by the clone's build_route_planner.py in the temporary folder tmp: mm_version.js and mm_brand.js (the pictogram, already read: brand) come before the files of mm/."""
     vjs = os.path.join(tmp, 'mm_version.js')
     with open(vjs, 'w', encoding='utf-8', newline='\n') as f:
         f.write(version_js())
+    bjs = os.path.join(tmp, 'mm_brand.js')
+    with open(bjs, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(brand)
     out = os.path.join(tmp, 'page.html')
     cmd = [sys.executable, '-B', os.path.join(mp, 'build_route_planner.py'), '--profile', 'mission-map', '--out', out, '--title', TITLE]
     for css in sorted(glob.glob(os.path.join(HERE, 'mm', '*.css'))):
         cmd += ['--add-css', css]
-    cmd += ['--add-js', vjs]
+    cmd += ['--add-js', vjs, '--add-js', bjs]
     for js in sorted(glob.glob(os.path.join(HERE, 'mm', '*.js'))):
         cmd += ['--add-js', js]
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=tmp)
@@ -133,8 +149,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     mp = os.path.abspath(a.mp)
     check_clone(mp)
+    brand = brand_js()          # read before anything is written (no dist/, no temporary folder)
     with tempfile.TemporaryDirectory(prefix='mm_build_') as tmp:
-        data = build_page(mp, tmp)
+        data = build_page(mp, tmp, brand)
         if a.check:
             try:
                 with open(DIST, 'rb') as f:

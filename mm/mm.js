@@ -775,9 +775,18 @@
     const wrap = document.createElement('span');
     wrap.className = 'mm-volw'; wrap.appendChild(btn);
     sp.parentNode.insertBefore(wrap, sp);
+    /* the pictogram of the Squadron Ready Room family, right before the title of the bar (same parent as .tb-brand) */
+    const tbBrand = document.querySelector('.toolbar .tb-brand');
+    if (tbBrand) {
+      const picto = document.createElement('img');
+      picto.className = 'mm-picto'; picto.src = window.MM_BRAND.picto; picto.alt = ''; picto.width = 24; picto.height = 24;
+      tbBrand.parentNode.insertBefore(picto, tbBrand);
+    }
     const panelEl = $('panel'), pn = document.createElement('div');
     pn.id = 'mm-panel';
-    pn.innerHTML = '<div id="mm-body"></div><p class="mm-foot" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>' +
+    pn.innerHTML = '<div id="mm-body"></div>' +
+      '<p class="mm-signature" id="mm-signature"><img src="' + window.MM_BRAND.picto + '" alt="" width="18" height="18">Squadron Ready Room family</p>' +
+      '<p class="mm-foot" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>' +
       '<p class="mm-attr" id="mm-attr">Based on Mission Map by MirabelleBenou — <a href="https://github.com/MirabelleBenou/dcs-mission-map" target="_blank" rel="noopener">https://github.com/MirabelleBenou/dcs-mission-map</a></p>';
     panelEl.insertBefore(pn, panelEl.firstChild);
     $('mm-version').textContent = window.MM_BUILD.version;
