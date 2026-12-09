@@ -128,14 +128,14 @@ def test_d_a_message_of_another_occurrence_asks_nothing_and_ours_reads_what_chan
     srv.depots[(srv.EV, srv.OC)][1]['_raw'] = SOKOL.replace(b'SOKOL', b'SOKOLX')           # the deposit of VOLK changes
     import hashlib
     srv.depots[(srv.EV, srv.OC)][1]['sha256'] = hashlib.sha256(srv.depots[(srv.EV, srv.OC)][1]['_raw']).hexdigest()
-    for _ in range(3):                                      # three messages while one list is read: one more list, and only one
-        srv.invalidate()
+    # three messages in the same instant, while the first one's list is on its way: one more list after it, and only one
+    pg.evaluate("([ev, oc]) => { for (let i = 0; i < 3; i++) __sse.emit({ type: 'invalidate', scope: 'depots', event_id: ev, occ_date: oc }); }", [srv.EV, srv.OC])
     pg.wait_for_timeout(200)
     settle(pg)
     new = srv.log[n:]
     lists = [e for e in new if re.search(r'/depots$', e['path'])]
     gets = [e['path'] for e in new if e['m'] == 'GET' and '/api/depots/' in e['path']]
-    assert 1 <= len(lists) <= 2 and gets == ['/api/depots/' + srv.depots[(srv.EV, srv.OC)][1]['id']]
+    assert len(lists) == 2 and gets == ['/api/depots/' + srv.depots[(srv.EV, srv.OC)][1]['id']]
     assert 'SOKOLX' in pg.text_content('#mm-sec-pk')
 
 

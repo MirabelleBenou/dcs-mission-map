@@ -188,7 +188,7 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
     EV, OC = 'e1000000-0000-4000-8000-000000000001', '2026-12-12'
     srv = state or types.SimpleNamespace()
     srv.__dict__.setdefault('me', {'id': '1', 'name': '[P1] GROM', 'name_prefixes': ['P1', 'P2', 'P3'], 'invite': None})
-    srv.__dict__.setdefault('missions', [{'event_id': EV, 'occ_date': OC, 'titre': 'Op. Karavostasi', 'debut': '2026-12-12T20:00:00+00:00', 'map_name': 'Syria', 'paquets': 0, 'calques': 0}])
+    srv.__dict__.setdefault('missions', [{'event_id': EV, 'occ_date': OC, 'titre': 'Op. Anchor', 'debut': '2026-12-12T20:00:00+00:00', 'map_name': 'Syria', 'paquets': 0, 'calques': 0}])
     srv.__dict__.setdefault('depots', {})
     srv.__dict__.setdefault('lecteur', True)
     srv.__dict__.setdefault('force', {})

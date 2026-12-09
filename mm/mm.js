@@ -183,7 +183,7 @@
     cache: new Map(),      // deposit id -> what its content gave ({ sha, text, red, sig, layers, drawn, ro }); in memory only, never in the storage
     layerDep: new Map(),   // layer id (as in CF_LAYERS) -> the deposit it comes from
     rawIds: new Set(),     // the ids layers have in the deposits (the duplicate check of an import)
-    sig: '', applied: false, restored: false,
+    sig: '', laySig: '', applied: false, restored: false,
     off: false, toldSession: false, retry: 0, es: null, busy: false, again: false,
     ren: null,             // { value }: the name of my drawing being edited
     kept: { mines: {}, hidden: [], colors: {} },       // what the device settings hold for flights this session does not know (a shared session writes them back as they were)
@@ -444,6 +444,8 @@
 
   /* ---------- the file picker ---------- */
   function picker(replaceId) {
+    if (SH.mode === 'choose' || SH.denied) return;                                                  // nothing is opened on a menu, nor on a refusal
+    if (SH.mode === 'shared' && !SH.present) { showToast(tr('share.maybe'), { type: 'err' }); return; }       // a reader sees what is shared, and shares nothing
     const inp = $('mm-file');
     inp.value = '';
     inp.multiple = !replaceId;
@@ -948,6 +950,7 @@
     SH.init = true;
     if (SH.theatre && SH.theatre !== curTh()) goTheatre(SH.theatre);
     pillRender();
+    drawingChanged();             // a drawing made before the mission was read goes now
     return true;
   }
   async function listOnce() {
@@ -959,6 +962,7 @@
     try { j = await r.json(); } catch (e) { j = null; }
     if (!isObj(j) || !Array.isArray(j.depots)) { lost('net'); return; }
     if (j.lecteur !== true) { deny(''); return; }
+    openStream();                 // the stream is opened for a mission that shows its deposits only (never after a refusal)
     const deps = j.depots.filter(function (d) { return isObj(d) && typeof d.id === 'string' && (d.kind === 'paquet' || d.kind === 'calque'); });
     /* the content of a deposit that is new, or whose sha256 has changed; the others are kept as they are */
     for (let i = 0; i < deps.length; i++) {
@@ -1027,7 +1031,7 @@
       const last = ST.pk.slice().reverse().find(function (p) { return !p.bad && p.fl.length; });
       if (last && last.theatre !== curTh()) goTheatre(last.theatre);
     }
-    applyLayers(ordered);
+    const layersNew = applyLayers(ordered) || first;
     if (SH.restored) {
       const keys = new Set(allFlights().map(function (f) { return f.key; }));
       oldKeys.forEach(function (k) {
@@ -1049,7 +1053,7 @@
     const nCol = Object.keys(ST.colors).length;
     ST.pk.forEach(giveColors);
     clampMine();
-    layersChanged();
+    if (layersNew) layersChanged();
     pillRender();
     if (Object.keys(ST.colors).length !== nCol) persist();
     renderAll();
@@ -1061,7 +1065,7 @@
     const D = SH.dr, calques = ordered.filter(function (d) { return d.kind === 'calque'; });
     const mineDep = SH.deps.find(function (d) { const c = SH.cache.get(d.id); return d.kind === 'calque' && d.mien && c && c.drawn; }) || null;
     SH.layerDep.clear(); SH.rawIds.clear();
-    const others = [];
+    const others = [], from = [];
     calques.forEach(function (d) {
       const c = SH.cache.get(d.id);
       if (!c || !c.layers) return;
@@ -1069,6 +1073,7 @@
       if (d === mineDep) return;
       if (!c.ro) c.ro = c.layers.map(function (l) { return Object.assign({}, l, { id: 'd' + d.id + ':' + l.id, source: { kind: 'combatflite', file: d.nom } }); });
       c.ro.forEach(function (l) { l.source.file = d.nom; SH.layerDep.set(l.id, d); others.push(l); });
+      from.push(d.id + ':' + d.sha256);
     });
     let drawn = drawnLayers(), adopted = false;
     if (mineDep) {
@@ -1081,6 +1086,10 @@
     } else if (D.id && !D.busy) { D.id = null; D.sha = ''; D.body = ''; D.nom = ''; }
     CF_LAYERS.splice.apply(CF_LAYERS, [0, CF_LAYERS.length].concat(others, drawn));
     if (adopted) D.fp = drawFp();
+    const sig = from.join('|');
+    const changed = adopted || sig !== SH.laySig;       // the layers are drawn again only when the deposits that give them changed: never under a hand that is drawing
+    SH.laySig = sig;
+    return changed;
   }
 
   /* -- my drawing: one `calque` deposit per pilot and per occurrence -- */
@@ -1246,7 +1255,6 @@
     SH.dr.fp = drawFp();
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushDrawing(true); });
     pillRender();
-    openStream();
     syncList();
   }
 
