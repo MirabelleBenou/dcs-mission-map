@@ -29,6 +29,12 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Flight mode.** Night red theme, full-screen map, your current leg highlighted and the next point circled; a strip at the bottom shows the passed, next and following points. The card of a point gives its MGRS, latitude and longitude, the heading and distance of the leg, DISS-15 from the first point (Mi-24P, Mi-8), altitude, T+ and magnetic variation. The screen stays on while the mode is open, where the browser allows it.
 - French and English, with the language button of the bar.
 
+## 📸 In flight
+
+<img src="docs/screenshots/flight_night.jpg" alt="Flight mode at night: several flights on the DCS map, the current leg highlighted and the card of the selected point" width="49%"> <img src="docs/screenshots/flight_day.jpg" alt="The same view in day mode" width="49%">
+
+Flight mode on a phone, at night and in day mode: several flight packages on the DCS map, your current leg highlighted, the next point circled, and the card of the point you touched (MGRS, DISS-15). The strip at the bottom shows the passed, next and following points.
+
 ## 📱 Built for the tablet (and your phone)
 
 Mission Map is designed to be used **where you actually fly** — on a tablet next to your stick, or on your phone.

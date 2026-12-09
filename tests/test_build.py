@@ -298,7 +298,8 @@ def test_tracked_files_are_the_expected_ones():
            '.github/workflows/tests.yml',
            '.github/workflows/release.yml', '.github/workflows/menage-branches.yml', 'tools/release.py', 'tools/menage_branches.py',
            'assets/brand/pictogramme.svg', 'assets/brand/banniere-mission-map.png', 'assets/brand/apercu-github-mission-map.png', 'assets/brand/OFL-Oswald.txt',
-           'docs/index.html', 'docs/screenshots/landing.jpg'}
+           'docs/index.html', 'docs/screenshots/landing.jpg',
+           'docs/screenshots/flight_night.jpg', 'docs/screenshots/flight_day.jpg'}
     extra = [f for f in files if f not in top and not f.startswith(('mm/', 'tests/', 'samples/'))]
     assert extra == [], extra
     missing = [f for f in top if f not in files and f != 'dist/dcs_mission_map.html']
