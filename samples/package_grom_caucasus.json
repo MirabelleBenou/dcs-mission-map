@@ -1,0 +1,106 @@
+{
+ "format": "dcs-flight-package-v2",
+ "createdAt": "2026-12-09T08:00:00Z",
+ "createdBy": "Flight Configurator",
+ "theatre": "Caucasus",
+ "missionDate": "2026-12-12",
+ "flights": [
+  {
+   "groupName": "GROM",
+   "coalition": "red",
+   "groupFrequency": null,
+   "route": {
+    "points": {
+     "1": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": -281770.78032163344,
+      "y": 648279.6052790749,
+      "alt": 0,
+      "alt_type": "BARO",
+      "speed": 60,
+      "name": "SENAKI",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "2": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": -269624.87371093314,
+      "y": 677024.5181435455,
+      "alt": 100,
+      "alt_type": "RADIO",
+      "speed": 60,
+      "name": "KHONI",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "3": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": -281770.78032163344,
+      "y": 648279.6052790749,
+      "alt": 0,
+      "alt_type": "BARO",
+      "speed": 60,
+      "name": "SENAKI",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     }
+    }
+   },
+   "departure": {
+    "start": "parking",
+    "airdromeId": null,
+    "airdrome": null,
+    "x": null,
+    "y": null,
+    "stands": []
+   },
+   "units": [
+    {
+     "name": "GROM 1-1",
+     "type": "Mi-24P",
+     "callsign": "GROM 1-1",
+     "liveryId": "",
+     "radios": {},
+     "payload": {},
+     "stand": null
+    },
+    {
+     "name": "GROM 1-2",
+     "type": "Mi-24P",
+     "callsign": "GROM 1-2",
+     "liveryId": "",
+     "radios": {},
+     "payload": {},
+     "stand": null
+    }
+   ]
+  }
+ ]
+}

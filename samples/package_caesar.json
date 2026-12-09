@@ -1,0 +1,166 @@
+{
+ "format": "dcs-flight-package-v2",
+ "createdAt": "2026-12-09T08:00:00Z",
+ "createdBy": "Flight Configurator",
+ "theatre": "Syria",
+ "missionDate": "2026-12-12",
+ "flights": [
+  {
+   "groupName": "CAESAR",
+   "coalition": "red",
+   "groupFrequency": null,
+   "route": {
+    "points": {
+     "1": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": -35775.77632523654,
+      "y": -268903.87007263256,
+      "alt": 0,
+      "alt_type": "BARO",
+      "speed": 61.11111111111111,
+      "name": "AKROTIRI",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "2": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": -26026.1698319884,
+      "y": -297606.20266498777,
+      "alt": 30,
+      "alt_type": "RADIO",
+      "speed": 61.11111111111111,
+      "name": "WP1",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "3": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 16978.18343529431,
+      "y": -317184.07753378013,
+      "alt": 30,
+      "alt_type": "RADIO",
+      "speed": 61.11111111111111,
+      "name": "POLIS",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "4": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 25251.662543797866,
+      "y": -300311.5214449599,
+      "alt": 50,
+      "alt_type": "RADIO",
+      "speed": 61.11111111111111,
+      "name": "IP",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "5": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 26440.530927442946,
+      "y": -280346.18701080116,
+      "alt": 50,
+      "alt_type": "RADIO",
+      "speed": 61.11111111111111,
+      "name": "KARAVOSTASI",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "6": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 16978.18343529431,
+      "y": -317184.07753378013,
+      "alt": 0,
+      "alt_type": "RADIO",
+      "speed": 61.11111111111111,
+      "name": "POLIS",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     }
+    }
+   },
+   "departure": {
+    "start": "parking",
+    "airdromeId": null,
+    "airdrome": null,
+    "x": null,
+    "y": null,
+    "stands": []
+   },
+   "units": [
+    {
+     "name": "CAESAR 1-1",
+     "type": "Mi-24P",
+     "callsign": "CAESAR 1-1",
+     "liveryId": "",
+     "radios": {},
+     "payload": {},
+     "stand": null
+    },
+    {
+     "name": "CAESAR 1-2",
+     "type": "Mi-24P",
+     "callsign": "CAESAR 1-2",
+     "liveryId": "",
+     "radios": {},
+     "payload": {},
+     "stand": null
+    }
+   ]
+  }
+ ]
+}

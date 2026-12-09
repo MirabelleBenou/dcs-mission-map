@@ -1,0 +1,109 @@
+/* Mission Map: what is specific to the page, on top of the "Mission Map" profile of the Route Planner (the profile already hides editing). */
+
+/* The title of the bar is text written by mm.js (it follows the language); only the toolbar button for flight mode lives here */
+.mm-vol-btn { gap: 6px; }
+.mm-vol-btn b { font-size: 15px; }
+.mm-vol-btn[aria-pressed="true"] { background: var(--amber, #e8b04a); color: #1d2416; }
+
+/* The panel */
+#mm-panel { padding: 0 0 18px; color: var(--paper-light, #efe6d2); font-family: var(--f-ui); }
+.mm-sec { border: 1px solid rgba(200,150,60,.45); margin: 14px 16px 0; background: rgba(0,0,0,.12); }
+.mm-sec-h { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px; font: 700 15px/1 var(--f-typewriter, monospace); color: #e8b04a; letter-spacing: 1px; }
+.mm-sec-h small { margin-left: auto; font: 600 11px var(--f-ui); color: #b9ad92; letter-spacing: .5px; }
+.mm-local { margin: 14px 16px 0; padding: 10px 14px; border-left: 4px solid #7bd35a; background: rgba(79,122,58,.16); font-size: 12px; line-height: 1.5; color: #d8d0bc; }
+.mm-pk { border-top: 1px dashed rgba(200,150,60,.35); padding: 10px 14px 12px; }
+.mm-pk-h { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 11px; color: #b9ad92; letter-spacing: .4px; }
+.mm-pk-h b { color: #efe6d2; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.mm-pk-act { margin-left: auto; display: flex; gap: 6px; }
+.mm-pk-act button, .mm-imp, .mm-ly-rm { min-height: 32px; padding: 0 10px; border: 1px solid rgba(200,150,60,.6); background: transparent; color: #e8b04a;
+  font: 700 10px var(--f-ui); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.mm-pk-act button, .mm-ly-rm { min-height: 44px; min-width: 44px; }
+.mm-pk-act button.arm, .mm-ly-rm.arm { background: #e8b04a; color: #1d2416; }
+.mm-fl { display: flex; align-items: center; gap: 10px; margin-top: 8px; min-height: 44px; }
+.mm-sw { width: 26px; height: 6px; border-radius: 3px; flex: none; }
+.mm-fl-x { min-width: 0; }
+.mm-fl-n { font: 700 14px var(--f-typewriter, monospace); color: #efe6d2; letter-spacing: 1px; overflow-wrap: anywhere; }
+.mm-fl-t { font-size: 11px; color: #b9ad92; }
+.mm-fl-b { margin-left: auto; display: flex; gap: 4px; flex: none; }
+.mm-fl-b button { width: 44px; height: 44px; border: 1px solid rgba(200,150,60,.5); background: transparent; color: #e8b04a; font-size: 16px; cursor: pointer; }
+.mm-fl-b button.on { background: #e8b04a; color: #1d2416; }
+.mm-fl-b button.off { color: #6d6655; border-color: #4a463c; }
+.mm-fl-b button:disabled { opacity: .35; cursor: default; }
+.mm-pts { width: 100%; margin-top: 6px; border-collapse: collapse; font: 400 12px var(--f-typewriter, monospace); color: #d8d0bc; }
+.mm-pts th { text-align: left; font: 700 10px var(--f-ui); letter-spacing: 1px; color: #b9ad92; padding: 4px 4px; border-bottom: 1px solid rgba(200,150,60,.35); }
+.mm-pts th.r { text-align: right; }
+.mm-pts td { padding: 5px 4px; border-bottom: 1px dotted rgba(200,150,60,.2); }
+.mm-pts td.r { text-align: right; white-space: nowrap; }
+.mm-imp { display: block; width: calc(100% - 32px); margin: 14px 16px 0; min-height: 44px; font-size: 11px; }
+.mm-note { margin: 6px 16px 0; font-size: 11px; color: #9c917a; line-height: 1.45; }
+.mm-foot { margin: 14px 16px 0; font: 600 10px var(--f-ui); letter-spacing: .8px; color: #8a8068; overflow-wrap: anywhere; }
+
+/* The labels of the points on the map */
+.mm-lbl { background: rgba(240,232,214,.92) !important; border: 1px solid #222 !important; border-radius: 0 !important; box-shadow: none !important;
+  padding: 1px 4px !important; font: 700 10px var(--f-typewriter, monospace) !important; color: #1a1a1a !important; white-space: nowrap; }
+.mm-lbl::before { display: none !important; }
+.mm-lbl em { font-style: normal; font-weight: 400; color: #444; margin-left: 4px; }
+
+/* ===== FLIGHT MODE ===== */
+.mm-band { display: none; }
+body.mm-vol .rp-split, body.mm-vol #panel { display: none !important; }
+body.mm-vol #map .leaflet-tile-pane { filter: brightness(.42) sepia(.6) hue-rotate(-25deg) saturate(1.6) contrast(1.1); }
+body.mm-vol #map { background: #120b08 !important; }
+body.mm-vol .toolbar { background: #140c0a !important; border-color: #5a1a12 !important; }
+body.mm-vol .toolbar .tb-btn, body.mm-vol .toolbar .tb-sel, body.mm-vol .tb-brand-main, body.mm-vol .tb-brand-sub, body.mm-vol .tb-label { color: #d4553f !important; border-color: #5a1a12 !important; background: transparent !important; }
+body.mm-vol .mm-vol-btn { background: #7a1e12 !important; color: #ffd9cc !important; }
+body.mm-vol .mm-lbl { background: rgba(20,10,8,.88) !important; border-color: #7a2a1c !important; color: #ffb9a6 !important; font-size: 12px !important; }
+body.mm-vol .mm-lbl em { color: #e07a62; }
+body.mm-vol .leaflet-control-zoom a, body.mm-vol .rp-search-btn { background: #1d100c !important; color: #d4553f !important; border-color: #5a1a12 !important; }
+body.mm-vol #tapmode { background: #1d100c; border-color: #5a1a12; }
+body.mm-vol #tapmode .tb-btn { color: #d4553f; }
+body.mm-vol #tapmode .tb-btn.on, body.mm-vol #tapmode .tb-btn[aria-pressed="true"] { background: #7a1e12; color: #ffd9cc; }
+body.mm-vol .leaflet-control-attribution { background: rgba(20,10,8,.7) !important; color: #7a4a3c !important; }
+body.mm-vol .mm-band { display: grid; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200; grid-template-columns: 64px 1fr 1fr 1fr 64px; gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(16,8,6,.94); border-top: 2px solid #5a1a12; color: #ffb9a6; font-family: var(--f-ui); }
+.mm-band button { border: 1px solid #5a1a12; background: #1d100c; color: #d4553f; font: 700 26px var(--f-ui); min-height: 64px; cursor: pointer; }
+.mm-band .c { border: 1px solid #3a1510; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.mm-band .c small { font: 700 10px var(--f-ui); letter-spacing: 1.5px; color: #8a4636; text-transform: uppercase; }
+.mm-band .c b { font: 700 22px var(--f-typewriter, monospace); letter-spacing: 1px; color: #ffcbbd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-band .c span { font: 400 14px var(--f-typewriter, monospace); color: #e07a62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-band .c.next { border-color: #d4553f; background: rgba(122,30,18,.25); }
+.mm-band .c.next b { font-size: 26px; color: #fff0ea; }
+.mm-band .c.prev { opacity: .55; }
+.mm-wake { position: fixed; right: 12px; bottom: 104px; z-index: 1200; display: none; padding: 6px 10px; border: 1px solid #5a1a12; background: rgba(16,8,6,.9);
+  color: #8a4636; font: 700 10px var(--f-ui); letter-spacing: 1.5px; }
+body.mm-vol .mm-wake { display: block; }
+body.mm-vol .mm-wake.ok { color: #d4553f; }
+@media (max-width: 599.98px) {
+  body.mm-vol .mm-band { grid-template-columns: 56px 1fr 56px; }
+  body.mm-vol .mm-band .c.prev, body.mm-vol .mm-band .c.after { display: none; }
+  body.mm-vol .mm-band .c.next b { font-size: 24px; }
+}
+body:not(.mm-vol) .app { bottom: 0 !important; }
+body.mm-vol .app { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important; }
+/* the Route Planner's wide layout puts the map in a third column behind a splitter: in flight mode the map takes the whole width */
+body.mm-vol .app.ui-cols { grid-template-columns: minmax(0, 1fr) !important; }
+body.mm-vol .app.ui-cols > .ui-cols-r { grid-column: 1 !important; grid-row: 1 !important; }
+body.mm-vol .ui-vsplit { display: none !important; }
+body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
+@media (max-width: 599.98px) { body.mm-vol .app { bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important; } }
+/* The card of the selected point (flight mode) */
+.mm-fiche { position: fixed; right: 12px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 1200; width: 400px; max-width: calc(100vw - 24px);
+  background: rgba(16,8,6,.95); border: 2px solid #d4553f; color: #ffb9a6; font-family: var(--f-ui); }
+.mm-fiche[hidden] { display: none; }
+.mf-h { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-bottom: 1px solid #5a1a12; }
+.mf-h b { font: 700 15px var(--f-typewriter, monospace); color: #fff0ea; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mf-sw { width: 18px; height: 6px; border-radius: 3px; flex: none; }
+.mf-h button { margin-left: auto; width: 44px; height: 44px; border: 1px solid #5a1a12; background: transparent; color: #d4553f; font: 700 18px var(--f-ui); cursor: pointer; }
+.mf-r { padding: 7px 12px; border-bottom: 1px dotted #3a1510; }
+.mf-r small { display: block; font: 700 10px var(--f-ui); letter-spacing: 1.5px; color: #8a4636; text-transform: uppercase; }
+.mf-r span { font: 400 14px var(--f-typewriter, monospace); color: #e07a62; }
+.mf-r.big b { font: 700 22px var(--f-typewriter, monospace); color: #ffcbbd; letter-spacing: 1px; }
+.mf-r.three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; border-bottom: 0; }
+.mf-r.three span { font-size: 16px; color: #ffcbbd; }
+body.mm-vol .mm-band .c.next { cursor: pointer; }
+body.mm-vol .mm-wake { bottom: auto; top: calc(var(--mp-top, 60px) + 64px); }
+@media (max-width: 599.98px) {
+  .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); }
+  .mf-r.big b { font-size: 20px; }
+  .mf-r { padding: 5px 10px; }
+}

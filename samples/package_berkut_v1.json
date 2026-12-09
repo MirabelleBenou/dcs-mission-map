@@ -1,0 +1,128 @@
+{
+ "format": "dcs-flight-package-v1",
+ "createdAt": "2026-12-09T08:00:00Z",
+ "createdBy": "Flight Configurator",
+ "theatre": "Syria",
+ "missionDate": "2026-12-12",
+ "flights": [
+  {
+   "groupName": "BERKUT",
+   "aircraftType": "Mi-8MTV2",
+   "coalition": "red",
+   "route": {
+    "points": {
+     "1": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": -7480.50490151532,
+      "y": -208672.42427220492,
+      "alt": 0,
+      "alt_type": "BARO",
+      "speed": 55,
+      "name": "LARNACA",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "2": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": -15438.713365735952,
+      "y": -215991.3538659801,
+      "alt": 100,
+      "alt_type": "RADIO",
+      "speed": 55,
+      "name": "KITI",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "3": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": -24995.457238134928,
+      "y": -263450.8956416424,
+      "alt": 100,
+      "alt_type": "RADIO",
+      "speed": 55,
+      "name": "LIMASSOL",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "4": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": -5109.311287443619,
+      "y": -278811.3809650354,
+      "alt": 60,
+      "alt_type": "RADIO",
+      "speed": 55,
+      "name": "LZ ALPHA",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "5": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": -7480.50490151532,
+      "y": -208672.42427220492,
+      "alt": 0,
+      "alt_type": "BARO",
+      "speed": 55,
+      "name": "LARNACA",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     }
+    }
+   },
+   "units": [
+    {
+     "type": "Mi-8MTV2",
+     "name": "BERKUT 1-1"
+    },
+    {
+     "type": "Mi-8MTV2",
+     "name": "BERKUT 1-2"
+    }
+   ]
+  }
+ ]
+}

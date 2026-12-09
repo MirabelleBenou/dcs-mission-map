@@ -1,0 +1,68 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - 'lot/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    name: Build and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Mission Plan, read only: the commit pinned in mission_plan_base.json (anonymous fetch of that commit, no Git LFS download)
+      - name: Fetch Mission Plan at the pinned commit
+        run: |
+          repo=$(python3 -c "import json; print(json.load(open('mission_plan_base.json'))['repo'])")
+          commit=$(python3 -c "import json; print(json.load(open('mission_plan_base.json'))['commit'])")
+          mp="$RUNNER_TEMP/mp"
+          git init -q "$mp"
+          git -C "$mp" remote add origin "$repo"
+          GIT_LFS_SKIP_SMUDGE=1 git -C "$mp" fetch -q --depth 1 origin "$commit"
+          git -C "$mp" -c advice.detachedHead=false checkout -q FETCH_HEAD
+          test "$(git -C "$mp" rev-parse HEAD)" = "$commit"
+          echo "MM_MP=$mp" >> "$GITHUB_ENV"
+
+      - name: Install Python packages
+        run: pip install pytest==9.1.1 pytest-xdist==3.8.0 playwright==1.63.0
+
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: Check dist/ is what the sources build
+        run: python -B build_mission_map.py --mp "$MM_MP" --check
+
+      - name: Run the tests
+        run: |
+          export MM_CHROMIUM="$(python -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()")"
+          echo "Chromium: $MM_CHROMIUM"
+          test -x "$MM_CHROMIUM"
+          python -m pytest -n 4 --dist loadfile -p no:cacheprovider --durations=10 --junitxml=junit.xml tests/ 2>&1 | tee suite.log
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite
+          path: |
+            junit.xml
+            suite.log
+          if-no-files-found: warn

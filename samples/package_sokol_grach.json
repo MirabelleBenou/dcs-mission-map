@@ -1,0 +1,283 @@
+{
+ "format": "dcs-flight-package-v2",
+ "createdAt": "2026-12-09T08:00:00Z",
+ "createdBy": "Flight Configurator",
+ "theatre": "Syria",
+ "missionDate": "2026-12-12",
+ "flights": [
+  {
+   "groupName": "SOKOL",
+   "coalition": "red",
+   "groupFrequency": null,
+   "route": {
+    "points": {
+     "1": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 32128.47064307006,
+      "y": -197484.66412645119,
+      "alt": 0,
+      "alt_type": "BARO",
+      "speed": 230,
+      "name": "GECITKALE",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "2": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 77191.75544958096,
+      "y": -238190.4727598072,
+      "alt": 6000,
+      "alt_type": "BARO",
+      "speed": 230,
+      "name": "CAP EST",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "3": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 81144.69719881471,
+      "y": -301697.1992776273,
+      "alt": 6000,
+      "alt_type": "BARO",
+      "speed": 230,
+      "name": "CAP OUEST",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "4": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 77191.75544958096,
+      "y": -238190.4727598072,
+      "alt": 6000,
+      "alt_type": "BARO",
+      "speed": 230,
+      "name": "CAP EST",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "5": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 32128.47064307006,
+      "y": -197484.66412645119,
+      "alt": 0,
+      "alt_type": "BARO",
+      "speed": 230,
+      "name": "GECITKALE",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     }
+    }
+   },
+   "departure": {
+    "start": "parking",
+    "airdromeId": null,
+    "airdrome": null,
+    "x": null,
+    "y": null,
+    "stands": []
+   },
+   "units": [
+    {
+     "name": "SOKOL 1-1",
+     "type": "MiG-21Bis",
+     "callsign": "SOKOL 1-1",
+     "liveryId": "",
+     "radios": {},
+     "payload": {},
+     "stand": null
+    },
+    {
+     "name": "SOKOL 1-2",
+     "type": "MiG-21Bis",
+     "callsign": "SOKOL 1-2",
+     "liveryId": "",
+     "radios": {},
+     "payload": {},
+     "stand": null
+    }
+   ]
+  },
+  {
+   "groupName": "GRACH",
+   "coalition": "red",
+   "groupFrequency": null,
+   "route": {
+    "points": {
+     "1": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 32128.47064307006,
+      "y": -197484.66412645119,
+      "alt": 0,
+      "alt_type": "BARO",
+      "speed": 180,
+      "name": "GECITKALE",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "2": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 38047.236559840385,
+      "y": -235905.8389967534,
+      "alt": 300,
+      "alt_type": "RADIO",
+      "speed": 180,
+      "name": "IP GRACH",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "3": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 47331.17689195089,
+      "y": -260945.53030578129,
+      "alt": 150,
+      "alt_type": "RADIO",
+      "speed": 180,
+      "name": "CIBLE",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "4": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 34386.64043129468,
+      "y": -268134.461922382,
+      "alt": 300,
+      "alt_type": "RADIO",
+      "speed": 180,
+      "name": "SORTIE",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     },
+     "5": {
+      "type": "Turning Point",
+      "action": "Turning Point",
+      "x": 32128.47064307006,
+      "y": -197484.66412645119,
+      "alt": 0,
+      "alt_type": "BARO",
+      "speed": 180,
+      "name": "GECITKALE",
+      "ETA": 0,
+      "ETA_locked": false,
+      "speed_locked": true,
+      "formation_template": "",
+      "task": {
+       "id": "ComboTask",
+       "params": {
+        "tasks": {}
+       }
+      }
+     }
+    }
+   },
+   "departure": {
+    "start": "parking",
+    "airdromeId": null,
+    "airdrome": null,
+    "x": null,
+    "y": null,
+    "stands": []
+   },
+   "units": [
+    {
+     "name": "GRACH 1-1",
+     "type": "Su-25",
+     "callsign": "GRACH 1-1",
+     "liveryId": "",
+     "radios": {},
+     "payload": {},
+     "stand": null
+    },
+    {
+     "name": "GRACH 1-2",
+     "type": "Su-25",
+     "callsign": "GRACH 1-2",
+     "liveryId": "",
+     "radios": {},
+     "payload": {},
+     "stand": null
+    }
+   ]
+  }
+ ]
+}

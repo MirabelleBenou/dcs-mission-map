@@ -1,0 +1,711 @@
+"""The page of Mission Map, in Chromium (file://, every external request blocked), at 1280 x 800 and at 412 x 915 with a finger.
+
+What is read: the DOM (the panel, the strip, the card, the toast) and what Leaflet drew (its SVG), the storage, and the page's own functions
+(RPMM, rtmCompute, dcsToLl) for the expected values. Never a screenshot. One test = one verification of the cadrage (section 6)."""
+import json
+import math
+import re
+import zipfile
+from pathlib import Path
+
+import pytest
+
+import _banc
+from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, flights, open_files, real_keys, record, reload, rp_tplus, sample_flights, tap, toast, traces, wait_idle)
+
+PALETTE = ['#b3261e', '#1f5fa8', '#2e7d32', '#7b3fa0', '#c77700']
+MSG_CAUCASUS = 'Paquet du théâtre Caucasus : la carte est sur Syria.'
+
+
+def tplus(sec):
+    m = math.floor(sec / 60 + 0.5)
+    return 'T+%d:%02d' % (m // 60, m % 60)
+
+
+def rgb(hexa):
+    return 'rgb(%d, %d, %d)' % tuple(int(hexa[i:i + 2], 16) for i in (1, 3, 5))
+
+
+@pytest.fixture(params=SIZES, ids=SIZE_IDS)
+def size(request):
+    return request.param
+
+
+def open3(pages, size, **kw):
+    w, h, touch = size
+    pg = pages(w, h, touch, **kw)
+    open_files(pg, PACKAGES)
+    return pg
+
+
+def row(name):
+    return '[data-mm-fl$="|%s"]' % name
+
+
+def framed(pg, names):
+    """Every point of the packages is inside the map as it is now."""
+    ok = []
+    for n in names:
+        theatre, fls = sample_flights(n)
+        ok.append(pg.evaluate("([th, pts]) => pts.every(p => { const c = dcsToLl(th, p.x, p.y); return map.getBounds().contains([c.lat, c.lon]); })",
+                              [theatre, [q for f in fls for q in f['points']]]))
+    return all(ok)
+
+
+def points_table(pg, name):
+    """The rows of the points list of a flight: [[n, point, alt, t]]."""
+    return pg.evaluate("""(name) => { const r = [...document.querySelectorAll('[data-mm-fl]')].find(e => e.dataset.mmFl.endsWith('|' + name));
+      const t = r && r.nextElementSibling; if (!t || !t.classList.contains('mm-pts')) return null;
+      return { head: [...t.querySelectorAll('th')].map(x => x.textContent), rows: [...t.querySelectorAll('tr')].slice(1).map(tr => [...tr.children].map(td => td.textContent)) }; }""", name)
+
+
+# ---------------------------------------------------------------- the five pieces, the Open button, the title
+
+def test_open_the_five_pieces(pages, size):
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    # the bar: the title is text, Open keeps its place and its label, the Flight button sits before the spring
+    bar = pg.evaluate("""() => ({ main: document.querySelector('.tb-brand-main').textContent, sub: document.querySelector('.tb-brand-sub').textContent,
+      short: document.querySelector('.tb-brand-short').textContent, title: document.title, open: document.getElementById('btn-open').textContent.trim(),
+      order: [...document.querySelector('.toolbar').children].map(e => e.id || e.className).filter(x => ['btn-open', 'mm-vol', 'tb-spacer'].includes(x)) })""")
+    assert (bar['main'], bar['sub'], bar['short'], bar['title']) == ('MISSION MAP', '░ CARTE DE LA MISSION', 'M·M', 'Mission Map')
+    assert bar['open'] == 'Ouvrir' and bar['order'] == ['btn-open', 'mm-vol', 'tb-spacer']
+    shown = pg.evaluate("['.tb-brand-main', '.tb-brand-short'].map(s => getComputedStyle(document.querySelector(s)).display !== 'none')")
+    assert shown == ([False, True] if w < 600 else [True, False])         # the full title on a wide bar, M·M on a phone
+    vb = pg.evaluate("(() => { const b = document.getElementById('mm-vol').getBoundingClientRect(); return [b.left >= 0, b.right <= innerWidth, b.width >= 44, b.height >= 40]; })()")
+    assert vb == [True] * 4                                                  # the Flight button is on the bar, within reach of a finger
+    hidden = pg.evaluate("""() => ['btn-save', 'btn-export-menu', 'btn-clear', 'theme'].map(i => getComputedStyle(document.getElementById(i)).display)""")
+    assert hidden == ['none'] * 4
+    # the Open button opens the picker of Mission Map (several files), never the menu of the Route Planner
+    with pg.expect_file_chooser() as fc:
+        tap(pg, '#btn-open')
+    assert fc.value.is_multiple()
+    assert pg.query_selector('#op-panel') is None and pg.get_attribute('#btn-open', 'aria-expanded') == 'false'
+    fc.value.set_files([])
+    pg.focus('#btn-open')
+    pg.keyboard.press('ArrowDown')                                           # the key that opens the Route Planner's menu
+    assert pg.query_selector('#op-panel') is None
+    with pg.expect_file_chooser() as fc2:                                    # the panel's own button does the same
+        tap(pg, '[data-mm=import]')
+    assert fc2.value.is_multiple()
+    fc2.value.set_files([str(SAMPLES / n) for n in FIVE])
+    wait_idle(pg)
+    assert toast(pg) == MSG_CAUCASUS
+    assert pg.evaluate('RPMM.state().theatre') == 'Syria'
+    fl = flights(pg)
+    assert [f['name'] for f in fl] == ['CAESAR', 'SOKOL', 'GRACH', 'BERKUT']
+    metas = {f['name']: f['meta'] for f in fl}
+    assert metas['CAESAR'].startswith('2× Mi-24P · T+0:00 → T+0:42')
+    assert metas['SOKOL'].startswith('2× MiG-21Bis · T+0:00 → ') and metas['GRACH'].startswith('2× Su-25 · T+0:00 → ')
+    assert metas['BERKUT'].startswith('2× Mi-8MTV2 · T+0:00 → ')          # the v1 package: aircraftType
+    assert pg.text_content('#mm-sec-pk .mm-sec-h small') == '4 vols'
+    assert framed(pg, PACKAGES)                                              # the map is framed on every flight opened
+    assert pg.eval_on_selector_all('#mm-sec-ly .mm-fl-n', 'e => e.map(x => x.textContent)') == ['ZONES']
+    assert pg.eval_on_selector_all('#mm-sec-ly .mm-fl-t', 'e => e.map(x => x.textContent)') == ['layer_zones.cf']
+    assert pg.text_content('#mm-sec-ly .mm-sec-h small') == '1'
+    assert pg.evaluate('document.querySelectorAll("[data-mm-pk]").length') == 3
+    assert pg.evaluate('CF_LAYERS.length') == 1
+    foot = pg.text_content('#mm-foot')
+    assert foot == 'Mission Map MM-V0.0.0+1 · Route Planner MP-V2.2.0'
+    assert pg.evaluate('[MM_BUILD.version, MM_BUILD.dev, Object.isFrozen(MM_BUILD), RPMM.version]') == ['MM-V0.0.0+1', 1, True, 'MP-V2.2.0']
+    assert pg.evaluate('document.getElementById("mm-version").hasAttribute("data-dev-build")')
+    record('open_five_%dx%d' % (w, h), {'toast': toast(pg), 'flights': fl, 'foot': foot, 'blocked_requests': len(pg.mm_blocked)})
+
+
+# ---------------------------------------------------------------- T+ : the timing rule of the Route Planner
+
+def test_tplus_equal_rtmcompute(pages, size):
+    pg = open3(pages, size)
+    out = {}
+    for name in PACKAGES:
+        theatre, fls = sample_flights(name)
+        exp = rp_tplus(pg, theatre, fls)
+        for f, e in zip(fls, exp):
+            tap(pg, row(f['name']) + ' [data-mm=pts]')
+            tb = points_table(pg, f['name'])
+            assert tb['head'] == ['N°', 'Point', 'Alt.', 'T+']
+            assert [r[0] for r in tb['rows']] == [str(i) for i in range(len(e))]
+            assert [r[3] for r in tb['rows']] == e, f['name']
+            meta = [x for x in flights(pg) if x['name'] == f['name']][0]['meta']
+            assert meta.endswith('%s → %s' % (e[0], e[-1]))
+            out[f['name']] = {'T+': e, 'points': [r[1] for r in tb['rows']], 'alt': [r[2] for r in tb['rows']]}
+    assert out['CAESAR']['T+'][0] == 'T+0:00' and out['CAESAR']['T+'][-1] == 'T+0:42'
+    assert out['CAESAR']['T+'][2] == 'T+0:21'                  # POLIS, the first time (the maquette's figure)
+    assert out['CAESAR']['alt'][:3] == ['0 m', '30 m sol', '30 m sol']        # BARO: m ; RADIO: m sol
+    assert out['SOKOL']['alt'][1] == '6000 m'
+    record('tplus_%dx%d' % size[:2], out)
+
+
+# ---------------------------------------------------------------- the traces: colours, star, hide, reload, storage
+
+def read_state(pg):
+    return {'flights': flights(pg), 'traces': traces(pg),
+            'points': pg.evaluate('document.querySelectorAll(".mm-pt").length')}
+
+
+def test_traces_star_eye_reload(pages, size):
+    pg = open3(pages, size)
+    st = read_state(pg)
+    assert [t['flight'].split('|')[1] for t in st['traces']] == ['CAESAR', 'SOKOL', 'GRACH', 'BERKUT']
+    assert [t['stroke'] for t in st['traces']] == PALETTE[:4]
+    assert all(t['width'] == 4 and t['dash'] == '10 6' for t in st['traces'])        # nothing starred: every flight dashed
+    assert [f['color'] for f in st['flights']] == [rgb(c) for c in PALETTE[:4]]
+    assert st['points'] == 6 + 5 + 5 + 5
+    # ★ CAESAR: solid and thicker, the others dashed
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    t1 = traces(pg)
+    mine = [t for t in t1 if t['flight'].endswith('|CAESAR')][0]
+    assert mine['width'] == 6 and mine['dash'] is None
+    assert all(t['width'] == 4 and t['dash'] == '10 6' for t in t1 if t is not mine)
+    radius = pg.evaluate("""() => [...document.querySelectorAll('.mm-pt')].map(e => [e.getAttribute('data-mm-flight').split('|')[1], Number(/a(\\d+),/.exec(e.getAttribute('d'))[1])])""")
+    assert {r[1] for r in radius if r[0] == 'CAESAR'} == {7} and {r[1] for r in radius if r[0] != 'CAESAR'} == {5}
+    # ● SOKOL: gone from the map, and from the count
+    tap(pg, row('SOKOL') + ' [data-mm=eye]')
+    t2 = traces(pg)
+    assert [t['flight'].split('|')[1] for t in t2] == ['CAESAR', 'GRACH', 'BERKUT']
+    assert [f['hidden'] for f in flights(pg)] == [False, True, False, False]
+    before = read_state(pg)
+    # what is kept, and nothing else of the package
+    keys = sorted(k for k in ls_keys(pg) if k.startswith('mm_'))
+    assert keys == ['mm_colors_v1', 'mm_hidden_v1', 'mm_mine_v1', 'mm_packages_v1', 'mm_vol_v1']
+    raw = pg.evaluate("localStorage.getItem('mm_packages_v1')")
+    o = json.loads(raw)
+    assert o['format'] == 'mm-packages-v1' and len(o['packages']) == 3
+    for p in o['packages']:
+        assert sorted(p) == ['file', 'flights', 'id', 'missionDate', 'openedAt', 'theatre']
+        assert re.fullmatch(r'\d\d:\d\d', p['openedAt']) and p['theatre'] == 'Syria' and p['missionDate'] == '2026-12-12'
+        for f in p['flights']:
+            assert sorted(f) == ['coalition', 'n', 'name', 'points', 'type']
+            assert all(sorted(q) == ['alt', 'altType', 'name', 'speed', 'x', 'y'] for q in f['points'])
+    assert not re.search(r'radios|payload|liveryId|callsign', raw)
+    # reload: the same packages, colours, ★, hidden flights
+    pg = reload(pg)
+    pg.wait_for_selector('[data-mm-fl]')
+    after = read_state(pg)
+    assert after == before
+    record('traces_%dx%d' % size[:2], {'initial': st, 'star_caesar': t1, 'hide_sokol': t2, 'after_reload': after['traces'], 'storage_keys': keys})
+
+
+def ls_keys(pg):
+    """The keys the page sees (the profile hides its "mm." prefix)."""
+    return pg.evaluate("Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))")
+
+
+def test_storage_is_prefixed(pages):
+    pg = open3(pages, (1280, 800, False))
+    open_files(pg, ['layer_zones.cf'])
+    tap(pg, '[data-mm=star]')
+    keys = real_keys(pg)
+    assert [k for k in keys if k.startswith('mm.mm_')] == ['mm.mm_colors_v1', 'mm.mm_hidden_v1', 'mm.mm_mine_v1', 'mm.mm_packages_v1', 'mm.mm_vol_v1']
+    assert all(k.startswith('mm.') or k == 'lang_v1' for k in keys), keys
+    assert 'mm.route_layers_v1' in keys
+
+
+# ---------------------------------------------------------------- the CombatFlite layer
+
+def cf_paths(pg):
+    return pg.evaluate("map.getPane('layers') ? map.getPane('layers').querySelectorAll('path').length : -1")
+
+
+def test_layer_cf(pages, size):
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, ['package_caesar.json', 'layer_zones.cf'])
+    assert pg.eval_on_selector_all('#mm-sec-ly .mm-fl-n', 'e => e.map(x => x.textContent)') == ['ZONES']
+    assert pg.evaluate('CF_LAYERS.map(l => [l.name, l.visible, l.source.kind, l.source.file])') == [['ZONES', True, 'combatflite', 'layer_zones.cf']]
+    shown = cf_paths(pg)
+    assert shown > 0                                           # the Route Planner draws it
+    saved = json.loads(pg.evaluate("localStorage.getItem('route_layers_v1')"))
+    assert saved['layers'][0]['name'] == 'ZONES' and saved['layers'][0]['visible'] is True
+    tap(pg, '[data-mm=lyeye]')
+    assert pg.evaluate('CF_LAYERS[0].visible') is False and cf_paths(pg) == 0
+    assert json.loads(pg.evaluate("localStorage.getItem('route_layers_v1')"))['layers'][0]['visible'] is False
+    assert pg.get_attribute('[data-mm=lyeye]', 'aria-pressed') == 'false'
+    pg = reload(pg)
+    pg.wait_for_selector('[data-mm-ly]')
+    assert pg.evaluate('CF_LAYERS.map(l => [l.name, l.visible])') == [['ZONES', False]] and cf_paths(pg) == 0
+    tap(pg, '[data-mm=lyeye]')
+    assert cf_paths(pg) == shown
+    # Remove: a first touch arms (Confirm), the second removes
+    tap(pg, '[data-mm=lyrm]')
+    assert pg.text_content('[data-mm=lyrm]').strip() == 'Confirmer'
+    tap(pg, '[data-mm=lyrm]')
+    assert pg.evaluate('CF_LAYERS.length') == 0 and pg.query_selector('[data-mm-ly]') is None
+    assert json.loads(pg.evaluate("localStorage.getItem('route_layers_v1')"))['layers'] == []
+    record('layer_%dx%d' % (w, h), {'paths_shown': shown, 'paths_hidden': 0})
+
+
+def make_zip(path, name, data, method=zipfile.ZIP_DEFLATED):
+    with zipfile.ZipFile(path, 'w', method) as z:
+        z.writestr(name, data)
+    return path
+
+
+def test_layer_errors(pages, tmp_path):
+    pg = pages(1280, 800, False)
+    open_files(pg, ['package_caesar.json'])
+    # a layer of another theatre is refused
+    xml = zipfile.ZipFile(SAMPLES / 'layer_zones.cf').read('mission.xml').decode('utf-8')
+    other = make_zip(tmp_path / 'caucase.cf', 'mission.xml', xml.replace('<Theater>Syria</Theater>', '<Theater>Caucasus</Theater>'))
+    open_files(pg, [other])
+    assert toast(pg) == 'Calque du théâtre Caucasus : la carte est sur Syria.' and pg.evaluate('CF_LAYERS.length') == 0
+    # a file that is not a layer
+    junk = make_zip(tmp_path / 'junk.cf', 'mission.xml', 'not xml at all')
+    open_files(pg, [junk])
+    assert toast(pg) == pg.evaluate("t('err.cf')")
+    # the same layer twice
+    open_files(pg, ['layer_zones.cf'])
+    open_files(pg, ['layer_zones.cf'])
+    assert toast(pg) == 'Ce calque est déjà ouvert.' and pg.evaluate('CF_LAYERS.length') == 1
+    # a browser without DecompressionStream: the message of the Route Planner
+    pg.evaluate("CF_LAYERS.length = 0; layersChanged(); Object.defineProperty(window, 'DecompressionStream', { value: undefined, configurable: true })")
+    open_files(pg, ['layer_zones.cf'])
+    assert toast(pg) == pg.evaluate("t('err.cfBrowser')")
+
+
+def test_controls_are_finger_sized(pages, size):
+    """On the phone, and on the wide screen too: every control of the panel is at least 44 px each way, the strip and the card too."""
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, ['package_caesar.json', 'layer_zones.cf'])
+    tap(pg, row('CAESAR') + ' [data-mm=pts]')
+    small = pg.evaluate("""() => [...document.querySelectorAll('#mm-panel button')].filter(b => b.offsetParent).map(b => [b.dataset.mm, b.getBoundingClientRect().width, b.getBoundingClientRect().height])
+      .filter(x => x[1] < 44 || x[2] < 44)""")
+    assert small == [], small
+    tap(pg, '[data-mm=star]')
+    tap(pg, '#mm-vol')
+    small = pg.evaluate("""() => [...document.querySelectorAll('#mm-band button, #mm-fiche button, #mm-vol')].filter(b => b.offsetParent).map(b => [b.id || b.dataset.mm, b.getBoundingClientRect().width, b.getBoundingClientRect().height])
+      .filter(x => x[1] < 44 || x[2] < 44)""")
+    assert small == [], small
+
+
+def test_a_flight_without_a_type(pages, tmp_path):
+    pg = pages(1280, 800, False)
+    f = fl_json('NOTYPE', GOOD)
+    f['units'] = []
+    p = tmp_path / 'notype.json'
+    p.write_text(json.dumps(pkg('x', [f])), encoding='utf-8')
+    open_files(pg, [p])
+    assert flights(pg)[0]['meta'].startswith('1× · T+0:00')
+
+
+def test_drawn_layers_are_listed(pages):
+    """A layer made with the drawing tool of the Route Planner is listed as drawn, without a Remove button; it follows persistLayers and the visibility toggle."""
+    pg = pages(1280, 800, False)
+    open_files(pg, ['package_caesar.json'])
+    pg.evaluate("""() => { CF_LAYERS.push({ id: 'd1', name: 'Dessin 1', visible: true, source: { kind: 'drawn', file: '' }, items: [{ id: 'i1', type: 'point', name: 'X', lat: 34.8, lon: 32.9, kind: 'other', note: '', color: '#112233' }] }); persistLayers(); }""")
+    pg.wait_for_selector('[data-mm-ly="d1"]')
+    assert pg.text_content('[data-mm-ly="d1"] .mm-fl-t') == 'dessiné' and pg.query_selector('[data-mm-ly="d1"] [data-mm=lyrm]') is None
+    assert pg.text_content('#mm-sec-ly .mm-sec-h small') == '1'
+    assert pg.evaluate("document.querySelector('[data-mm-ly=\"d1\"] .mm-sw').style.backgroundColor") == 'rgb(17, 34, 51)'
+    tap(pg, '[data-mm-ly="d1"] [data-mm=lyeye]')
+    assert pg.evaluate('CF_LAYERS[0].visible') is False
+    pg.evaluate("CF_LAYERS.length = 0; layersChanged();")                     # removed from the drawing tool
+    pg.wait_for_function("() => !document.querySelector('[data-mm-ly]')")
+
+
+def test_layer_alone_follows_its_theatre(pages):
+    pg = pages(1280, 800, False)
+    open_files(pg, ['layer_zones.cf'])
+    assert pg.evaluate('RPMM.state().theatre') == 'Syria' and pg.evaluate('CF_LAYERS.length') == 1
+
+
+# ---------------------------------------------------------------- the theatre follows the packages
+
+def tap_confirm(pg, sel):
+    tap(pg, sel)
+    tap(pg, sel)
+
+
+def test_theatre_rules(pages):
+    pg = pages(1280, 800, False)
+    assert pg.evaluate('RPMM.state().theatre') != 'Syria'
+    open_files(pg, ['package_caesar.json'])
+    assert pg.evaluate('RPMM.state().theatre') == 'Syria'                # the first package fixes the theatre
+    open_files(pg, ['package_grom_caucasus.json'])
+    assert toast(pg) == MSG_CAUCASUS and [f['name'] for f in flights(pg)] == ['CAESAR']
+    tap_confirm(pg, '[data-mm=remove]')
+    assert flights(pg) == []
+    open_files(pg, ['package_grom_caucasus.json'])                         # the last package is gone: the next one fixes the theatre again
+    assert pg.evaluate('RPMM.state().theatre') == 'Caucasus' and [f['name'] for f in flights(pg)] == ['GROM']
+    open_files(pg, ['package_caesar.json'])
+    assert toast(pg) == 'Paquet du théâtre Syria : la carte est sur Caucasus.'
+    assert pg.evaluate('document.querySelectorAll("[data-mm-pk]").length') == 1
+
+
+# ---------------------------------------------------------------- refusals
+
+def pkg(name, flights_, theatre='Syria', fmt='dcs-flight-package-v2'):
+    return {'format': fmt, 'theatre': theatre, 'missionDate': '2026-12-12', 'flights': flights_}
+
+
+def fl_json(name, pts, units=1, typ='Mi-24P'):
+    return {'groupName': name, 'coalition': 'red', 'route': {'points': {str(i + 1): dict(p, name='P%d' % i, alt=10, alt_type='BARO', speed=50) for i, p in enumerate(pts)}},
+            'units': [{'type': typ, 'name': name + ' 1-%d' % (k + 1)} for k in range(units)]}
+
+
+GOOD = [{'x': -35775.0, 'y': -268903.0}, {'x': -26026.0, 'y': -297606.0}, {'x': 16978.0, 'y': -317184.0}]
+
+
+def test_refusals_and_readable_cases(pages, tmp_path):
+    pg = pages(1280, 800, False)
+    files = {}
+
+    def w(name, obj=None, raw=None):
+        p = tmp_path / name
+        p.write_text(raw if raw is not None else json.dumps(obj), encoding='utf-8')
+        files[name] = p
+        return p
+    w('notjson.json', raw='this is not json')
+    w('noformat.json', {'theatre': 'Syria', 'flights': [fl_json('A', GOOD)]})
+    w('badtheatre.json', pkg('x', [fl_json('A', GOOD)], theatre='Atlantis'))
+    w('noflight.json', pkg('x', []))
+    w('onepoint.json', pkg('x', [fl_json('A', GOOD[:1])]))
+    w('nameless.json', pkg('x', [{'route': {'points': {'1': GOOD[0], '2': GOOD[1]}}}]))
+    w('nan.json', pkg('x', [fl_json('A', [{'x': None, 'y': 1}, {'x': 'a', 'y': 2}, GOOD[0]])]))
+    (tmp_path / 'broken.zip').write_bytes(b'PK\x03\x04 this is not a zip')
+    for n in ['notjson.json', 'noformat.json', 'badtheatre.json', 'noflight.json', 'onepoint.json', 'nameless.json', 'nan.json']:
+        open_files(pg, [files[n]])
+        msg = toast(pg)
+        assert msg and (n in msg), (n, msg)
+        assert flights(pg) == [], n
+    open_files(pg, [tmp_path / 'broken.zip'])
+    assert 'broken.zip' in toast(pg) and flights(pg) == []
+    # a flight without a readable route stays in the list, marked, never drawn
+    w('mixed.json', pkg('x', [fl_json('AAA', GOOD, units=3), fl_json('BBB', GOOD[:1], units=2, typ='Su-25')]))
+    open_files(pg, [files['mixed.json']])
+    fl = flights(pg)
+    assert [f['name'] for f in fl] == ['AAA', 'BBB'] and fl[1]['noRoute'] and not fl[0]['noRoute']
+    assert fl[0]['meta'].startswith('3× Mi-24P') and fl[1]['meta'] == '2× Su-25 · sans route'
+    assert [t['flight'].split('|')[1] for t in traces(pg)] == ['AAA']
+    assert pg.query_selector('[data-mm-fl$="|BBB"] [data-mm=star]') is None
+    # a package in a zip (package.json)
+    make_zip(tmp_path / 'zipped.zip', 'package.json', json.dumps(pkg('x', [fl_json('ZIPPED', GOOD)])))
+    open_files(pg, [tmp_path / 'zipped.zip'])
+    assert [f['name'] for f in flights(pg)] == ['AAA', 'BBB', 'ZIPPED']
+    # the same content twice
+    open_files(pg, [tmp_path / 'zipped.zip'])
+    assert toast(pg) == 'Ce paquet est déjà ouvert.' and len(flights(pg)) == 3
+    # the same package under another file name is the same package
+    w('mixed_copy.json', pkg('x', [fl_json('AAA', GOOD, units=3), fl_json('BBB', GOOD[:1], units=2, typ='Su-25')]))
+    open_files(pg, [files['mixed_copy.json']])
+    assert toast(pg) == 'Ce paquet est déjà ouvert.'
+
+
+def test_thirty_at_most(pages, tmp_path):
+    pg = pages(1280, 800, False)
+    paths = []
+    for i in range(31):
+        p = tmp_path / ('f%02d.json' % i)
+        p.write_text(json.dumps(pkg('x', [fl_json('F%02d' % i, GOOD)])), encoding='utf-8')
+        paths.append(p)
+    open_files(pg, paths)
+    assert pg.evaluate('document.querySelectorAll("[data-mm-pk]").length') == 30
+    assert toast(pg) == "Trente paquets et calques au plus : retirez-en un d'abord."
+    # a layer counts as one of the thirty
+    open_files(pg, ['layer_zones.cf'])
+    assert pg.evaluate('CF_LAYERS.length') == 0 and toast(pg).startswith('Trente')
+    tap_confirm(pg, '[data-mm-pk] [data-mm=remove]')
+    open_files(pg, ['layer_zones.cf'])
+    assert pg.evaluate('CF_LAYERS.length') == 1
+
+
+# ---------------------------------------------------------------- Replace and Remove
+
+def test_replace_and_remove(pages, size, tmp_path):
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, ['package_caesar.json', 'package_sokol_grach.json'])
+    tap(pg, row('GRACH') + ' [data-mm=star]')
+    tap(pg, row('SOKOL') + ' [data-mm=eye]')
+    tap(pg, row('CAESAR') + ' [data-mm=pts]')
+    before = {f['name']: f for f in flights(pg)}
+    # a second version of the package of SOKOL and GRACH: SOKOL flies another route, GRACH the same
+    d = json.loads((SAMPLES / 'package_sokol_grach.json').read_text(encoding='utf-8'))
+    pts = d['flights'][0]['route']['points']
+    pts['3']['x'] += 20000
+    for q in pts.values():
+        q['speed'] = 100
+    (tmp_path / 'package_sokol_grach_v2.json').write_text(json.dumps(d), encoding='utf-8')
+    sokol_pk = '[data-mm-pk]:has([data-mm-fl$="|SOKOL"])'
+    with pg.expect_file_chooser() as fc:
+        tap(pg, sokol_pk + ' [data-mm=replace]')
+    assert not fc.value.is_multiple()                         # one file
+    fc.value.set_files([str(tmp_path / 'package_sokol_grach_v2.json')])
+    wait_idle(pg)
+    after = {f['name']: f for f in flights(pg)}
+    assert list(after) == ['CAESAR', 'SOKOL', 'GRACH']
+    assert [p for p in pg.eval_on_selector_all('[data-mm-pk] .mm-pk-h b', 'e => e.map(x => x.textContent)')] == ['package_caesar.json', 'package_sokol_grach_v2.json']
+    for n in ('SOKOL', 'GRACH', 'CAESAR'):
+        assert after[n]['color'] == before[n]['color'] and after[n]['hidden'] == before[n]['hidden'] and after[n]['mine'] == before[n]['mine'], n
+    assert after['GRACH']['mine'] and after['SOKOL']['hidden'] and after['CAESAR']['open']
+    assert after['SOKOL']['meta'] != before['SOKOL']['meta']        # the new route
+    assert after['GRACH']['meta'] == before['GRACH']['meta']
+    assert [t['flight'].split('|')[1] for t in traces(pg)] == ['CAESAR', 'GRACH']
+    # Remove: a first touch arms, the second removes; left alone, the button goes back after three seconds
+    pk = '[data-mm-pk]:has([data-mm-fl$="|GRACH"])'
+    tap(pg, pk + ' [data-mm=remove]')
+    assert pg.text_content(pk + ' [data-mm=remove]').strip() == 'Confirmer'
+    pg.wait_for_function("() => document.querySelector('[data-mm-pk]:has([data-mm-fl$=\"|GRACH\"]) [data-mm=remove]').textContent.trim() === 'Retirer'", timeout=6000)
+    assert len(flights(pg)) == 3
+    tap(pg, pk + ' [data-mm=remove]')
+    tap(pg, pk + ' [data-mm=remove]')
+    assert [f['name'] for f in flights(pg)] == ['CAESAR'] and [t['flight'].split('|')[1] for t in traces(pg)] == ['CAESAR']
+    stored = json.loads(pg.evaluate("localStorage.getItem('mm_mine_v1')"))
+    assert stored['key'] is None                                  # ★ was on GRACH, which went away
+    tap_confirm(pg, '[data-mm=remove]')
+    assert flights(pg) == [] and pg.text_content('#mm-sec-pk .mm-sec-h small') == '0 vol'
+    record('replace_remove_%dx%d' % (w, h), {'before': before, 'after': after})
+
+
+# ---------------------------------------------------------------- flight mode
+
+WAKE = """
+(() => {
+  const log = { requests: 0, releases: 0, sentinels: [] };
+  window.__wake = log;
+  Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async (t) => {
+    log.requests++;
+    const s = new EventTarget(); s.type = t; s.released = false; s.release = async () => { if (!s.released) { s.released = true; log.releases++; s.dispatchEvent(new Event('release')); } };
+    log.sentinels.push(s); return s; } } });
+})();
+"""
+
+
+def fiche_text(pg):
+    return pg.evaluate("""() => { const f = document.getElementById('mm-fiche'); if (f.hidden) return null;
+      const r = {}; f.querySelectorAll('[data-f]').forEach(e => { r[e.dataset.f] = e.textContent; });
+      r.head = f.querySelector('.mf-h b').textContent; return r; }""")
+
+
+def band_cells(pg):
+    return pg.evaluate("""() => [...document.querySelectorAll('#mm-band .c')].map(c => ({ cls: c.className.replace('c ', ''), show: getComputedStyle(c).display !== 'none',
+      small: c.querySelector('small').textContent, name: c.querySelector('b').textContent, sub: (c.querySelector('span') || {}).textContent || '' }))""")
+
+
+def point_expect(pg, theatre, p):
+    return pg.evaluate("""([theatre, p]) => { const c = dcsToLl(theatre, p.x, p.y); return { mgrs: RPMM.toMGRS(c.lat, c.lon), dms: RPMM.toDMS(c.lat, c.lon) }; }""", [theatre, p])
+
+
+def test_flight_mode(pages, size):
+    w, h, touch = size
+    pg = pages(w, h, touch, init=WAKE)
+    open_files(pg, ['package_caesar.json', 'package_sokol_grach.json'])
+    # without my flight: a message, nothing else
+    tap(pg, '#mm-vol')
+    assert toast(pg) == "Choisissez d'abord votre vol : ★ dans la liste."
+    assert not pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('__wake.requests') == 0
+    theatre, cf = sample_flights('package_caesar.json')
+    caesar = cf[0]['points']
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    pg.wait_for_function('() => __wake.requests === 1')
+    assert pg.evaluate('document.body.classList.contains("mm-vol")')
+    dark = pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor")
+    assert dark == 'rgb(20, 12, 10)'
+    mapw = pg.evaluate('map.getSize().x')
+    assert mapw == w, (mapw, w)                                     # the map takes the whole width
+    assert pg.evaluate("document.getElementById('panel').offsetParent") is None
+    assert pg.text_content('#mm-wake').strip() == 'ÉCRAN GARDÉ ALLUMÉ'
+    # the strip: passed, next, then; the next point is the second one
+    cells = band_cells(pg)
+    shown = [c['cls'] for c in cells if c['show']]
+    assert shown == (['next'] if w < 600 else ['prev', 'next', 'after'])
+    nxt = [c for c in cells if c['cls'] == 'next'][0]
+    assert (nxt['small'], nxt['name'], nxt['sub']) == ('Prochain · CAESAR', 'WP1', 'T+0:08 · 30 m sol')
+    if w >= 600:
+        assert [(c['name'], c['sub']) for c in cells if c['cls'] in ('prev', 'after')] == [('AKROTIRI', 'T+0:00 · 0 m'), ('POLIS', 'T+0:21 · 30 m sol')]
+    # the card of the next point
+    fi = fiche_text(pg)
+    exp = point_expect(pg, theatre, caesar[1])
+    assert fi['head'] == 'CAESAR · 1 · WP1' and fi['mgrs'] == 'MGRS' + exp['mgrs'] and fi['geo'].endswith(exp['dms'])
+    # ▶ : POLIS, the figures of the reference rendering (R956)
+    tap(pg, '[data-mm=pass]')
+    nxt = [c for c in band_cells(pg) if c['cls'] == 'next'][0]
+    assert (nxt['name'], nxt['sub']) == ('POLIS', 'T+0:21 · 30 m sol')
+    fi = fiche_text(pg)
+    assert fi['head'] == 'CAESAR · 2 · POLIS'
+    assert fi['mgrs'] == 'MGRS36S VD 47735 77185' and fi['geo'] == 'Géographiques' + "N35°02'10\" E032°25'37\""
+    assert fi['leg'].endswith('336° · 47,1 km') and 'Branche 1 à 2 · cap vrai' in fi['leg']
+    assert fi['diss'].endswith('AV 52,8 · G 48,3') and 'DISS-15 · depuis AKROTIRI · nord grille' in fi['diss']
+    assert fi['alt'] == 'Alt.30 m solT+T+0:21Type' + 'Mi-24P'
+    exp = point_expect(pg, theatre, caesar[2])
+    assert fi['mgrs'] == 'MGRS' + exp['mgrs']
+    # the highlighted leg and the ring on the next point; mine full, the others softer
+    assert pg.evaluate('document.querySelectorAll(".mm-leg").length') == 1 and pg.evaluate('document.querySelectorAll(".mm-next-ring").length') == 1
+    t = {x['flight'].split('|')[1]: x for x in traces(pg)}
+    assert t['CAESAR']['opacity'] == 1 and t['CAESAR']['dash'] is None and t['SOKOL']['opacity'] == 0.55 and t['SOKOL']['dash'] == '10 6'
+    # only my flight is labelled, with T+ ; a point passed again carries both
+    labels = pg.evaluate("[...document.querySelectorAll('.leaflet-tooltip.mm-lbl')].map(e => [e.firstChild.textContent, (e.querySelector('em') || {}).textContent])")
+    assert [l[0] for l in labels] == ['CAESAR · AKROTIRI', 'WP1', 'POLIS', 'IP', 'KARAVOSTASI']
+    assert dict(labels)['POLIS'] == 'T+0:21 · T+0:42' and dict(labels)['WP1'] == 'T+0:08'
+    # ◀ and ▶ move the next point by hand, within the route
+    tap(pg, '[data-mm=prev]')
+    tap(pg, '[data-mm=prev]')
+    assert [c for c in band_cells(pg) if c['cls'] == 'next'][0]['name'] == 'WP1'
+    for _ in range(8):
+        tap(pg, '[data-mm=pass]')
+    nxt = [c for c in band_cells(pg) if c['cls'] == 'next'][0]
+    assert (nxt['name'], nxt['sub']) == ('POLIS', 'T+0:42 · 0 m sol')                 # the last point
+    assert pg.evaluate('document.querySelectorAll(".mm-leg").length') == 1
+    for _ in range(4):
+        tap(pg, '[data-mm=prev]')
+    # the card follows any point touched on the map (any flight), ringed ; the next-point cell opens and closes it ; the cross closes it
+    pg.locator('.mm-pt[data-mm-flight$="|SOKOL"][data-mm-i="2"]').dispatch_event('click')
+    fi = fiche_text(pg)
+    assert fi['head'] == 'SOKOL · 2 · CAP OUEST' and 'diss' not in fi and fi['alt'].endswith('Type' + 'MiG-21Bis')
+    theatre2, sg = sample_flights('package_sokol_grach.json')
+    assert fi['mgrs'] == 'MGRS' + point_expect(pg, theatre2, sg[0]['points'][2])['mgrs']
+    ring = pg.evaluate("[...document.querySelectorAll('.mm-pt')].filter(e => e.getAttribute('stroke') === '#ffe08a').map(e => [e.getAttribute('data-mm-flight').split('|')[1], e.getAttribute('data-mm-i')])")
+    assert ring == [['SOKOL', '2']]
+    if w < 600:                                                      # on a phone the map goes to the point, above the card
+        spot = pg.evaluate("""() => { const mr = map.getContainer().getBoundingClientRect(), fr = document.getElementById('mm-fiche').getBoundingClientRect();
+          const e = document.querySelector('.mm-pt[stroke="#ffe08a"]').getBoundingClientRect(); return { y: e.top + e.height / 2, x: e.left + e.width / 2, ficheTop: fr.top, mapTop: mr.top, mapW: mr.width }; }""")
+        assert spot['y'] < spot['ficheTop'] - 8 and abs(spot['y'] - (spot['mapTop'] + spot['ficheTop']) / 2) < 6 and abs(spot['x'] - spot['mapW'] / 2) < 6, spot
+        record('recenter_%dx%d' % (w, h), spot)
+    tap(pg, '#mm-band [data-mm=fo]')                                    # back to the next point, card open
+    assert fiche_text(pg)['head'] == 'CAESAR · 1 · WP1'
+    tap(pg, '#mm-band [data-mm=fo]')                                    # a second touch closes it
+    assert fiche_text(pg) is None
+    tap(pg, '#mm-band [data-mm=fo]')
+    assert fiche_text(pg)['head'] == 'CAESAR · 1 · WP1'
+    tap(pg, '#mm-fiche [data-mm=fx]')
+    assert fiche_text(pg) is None
+    tap(pg, '#mm-band [data-mm=fo]')
+    pg.locator('.mm-pt[data-mm-flight$="|CAESAR"][data-mm-i="3"]').dispatch_event('click')
+    assert fiche_text(pg)['head'] == 'CAESAR · 3 · IP'
+    tap(pg, '[data-mm=pass]')                                             # ▶ brings the card back to the next point
+    assert fiche_text(pg)['head'] == 'CAESAR · 2 · POLIS'
+    # the next point is kept (flight and index), flight mode too
+    assert json.loads(pg.evaluate("localStorage.getItem('mm_vol_v1')")) == {'format': 'mm-vol-v1', 'on': True, 'key': json.loads(pg.evaluate("localStorage.getItem('mm_mine_v1')"))['key'], 'i': 2}
+    pg = reload(pg)
+    pg.wait_for_selector('#mm-band .c.next')
+    assert pg.evaluate('document.body.classList.contains("mm-vol")')
+    assert [c for c in band_cells(pg) if c['cls'] == 'next'][0]['name'] == 'POLIS' and fiche_text(pg)['head'] == 'CAESAR · 2 · POLIS'
+    # the screen: kept on while in flight mode, released on leaving, asked again when the page is back
+    pg.wait_for_function('() => __wake.requests === 1')
+    sent = pg.evaluate('__wake.requests')
+    tap(pg, '#mm-vol')
+    assert not pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('__wake.sentinels.every(s => s.released)')
+    assert pg.evaluate("getComputedStyle(document.getElementById('mm-band')).display") == 'none'
+    assert pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor") != 'rgb(20, 12, 10)'
+    tap(pg, '#mm-vol')
+    pg.wait_for_function('(n) => __wake.requests === n + 1', arg=sent)
+    pg.evaluate("__wake.sentinels[__wake.sentinels.length - 1].release()")             # the system lets the screen go
+    pg.wait_for_function("() => document.getElementById('mm-wake').textContent.trim() === 'ÉCRAN : VEILLE DU SYSTÈME'")
+    n = pg.evaluate('__wake.requests')
+    pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    pg.wait_for_function('(n) => __wake.requests === n + 1', arg=n)
+    pg.wait_for_function("() => document.getElementById('mm-wake').textContent.trim() === 'ÉCRAN GARDÉ ALLUMÉ'")
+    record('flight_mode_%dx%d' % (w, h), {'band': band_cells(pg), 'fiche_polis': fi, 'map_width': mapw})
+
+
+def test_flight_mode_without_wake_lock(pages):
+    pg = pages(1280, 800, False, init="Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: undefined });")
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, '[data-mm=star]')
+    tap(pg, '#mm-vol')
+    pg.wait_for_function("() => document.getElementById('mm-wake').textContent.trim() === 'ÉCRAN : VEILLE DU SYSTÈME'")
+    assert pg.evaluate('document.body.classList.contains("mm-vol")')
+
+
+def test_flight_mode_hidden_flight_still_drawn(pages):
+    pg = pages(1280, 800, False)
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, '[data-mm=star]')
+    tap(pg, '[data-mm=eye]')
+    assert traces(pg) == []
+    tap(pg, '#mm-vol')
+    assert len(traces(pg)) == 1
+
+
+def test_no_flight_left_ends_flight_mode(pages):
+    pg = pages(1280, 800, False)
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, '[data-mm=star]')
+    tap(pg, '#mm-vol')
+    pg.evaluate("document.body.classList.contains('mm-vol')")
+    # the panel is hidden in flight mode: leave it, remove from the list, come back
+    tap(pg, '#mm-vol')
+    tap_confirm(pg, '[data-mm=remove]')
+    assert not pg.evaluate('document.body.classList.contains("mm-vol")')
+    tap(pg, '#mm-vol')
+    assert toast(pg).startswith('Choisissez')
+
+
+# ---------------------------------------------------------------- the two languages
+
+def test_language(pages):
+    pg = pages(1280, 800, False)
+    open_files(pg, ['package_caesar.json', 'layer_zones.cf'])
+    tap(pg, '[data-mm=star]')
+    tap(pg, '#mm-vol')
+    fr = {'sub': pg.text_content('.tb-brand-sub'), 'sec': pg.text_content('#mm-sec-pk .mm-sec-h').strip(), 'vol': pg.text_content('#mm-vol').strip(), 'fiche': fiche_text(pg)['geo'][:13]}
+    assert fr['sub'] == '░ CARTE DE LA MISSION' and fr['sec'].startswith('01 ░ Paquets') and fr['fiche'] == 'Géographiques' and fr['vol'].endswith('Vol')
+    assert [c['small'] for c in band_cells(pg)][:3] == ['Passé ✓', 'Prochain · CAESAR', 'Ensuite']
+    pg.evaluate("setLang('en')")                                  # the Route Planner's own function: the panel, the strip and the card follow
+    assert pg.evaluate('CURRENT_LANG') == 'en'
+    assert pg.text_content('.tb-brand-sub') == '░ THE MISSION MAP' and pg.text_content('.tb-brand-main') == 'MISSION MAP'
+    assert [c['small'] for c in band_cells(pg)][:3] == ['Passed ✓', 'Next · CAESAR', 'Then']
+    assert fiche_text(pg)['geo'].startswith('Lat / long') and 'Leg 0 to 1 · true hdg' in fiche_text(pg)['leg']
+    assert pg.evaluate("document.querySelector('#mm-fiche [data-f=alt]').textContent").startswith('Alt.30 m AGL')
+    tap(pg, '#mm-vol')                                           # leave flight mode: the panel in English
+    assert pg.text_content('#mm-sec-pk .mm-sec-h').strip().startswith('01 ░ Packages') and pg.text_content('#mm-sec-ly .mm-sec-h').strip().startswith('02 ░ Layers')
+    assert pg.text_content('[data-mm=import]').strip() == '+ Open a package or a layer'
+    assert pg.get_attribute('#mm-vol', 'title') == 'Flight mode'
+    assert 'Read-only' in pg.text_content('.mm-note')
+    pg.evaluate("window.__r = null")
+    open_files(pg, ['package_grom_caucasus.json'])
+    assert toast(pg) == 'Package for theatre Caucasus: the map is on Syria.'
+    tap(pg, '#btn-lang')                                         # and the flag of the bar, back to French
+    assert pg.text_content('.tb-brand-sub') == '░ CARTE DE LA MISSION' and pg.text_content('#mm-sec-pk .mm-sec-h').strip().startswith('01 ░ Paquets')
+
+
+def test_english_by_default_in_an_english_browser(pages):
+    pg = pages(1280, 800, False, lang='en-US')
+    assert pg.text_content('.tb-brand-sub') == '░ THE MISSION MAP' and pg.text_content('#mm-sec-pk .mm-sec-h').strip().startswith('01 ░ Packages')
+
+
+# ---------------------------------------------------------------- storage that is full or missing
+
+def test_storage_full_is_told_once(pages):
+    init = """(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
+      if (String(k).indexOf('mm_') === 0 || String(k).indexOf('mm.mm_') === 0) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; })();"""
+    pg = pages(1280, 800, False, init=init)
+    pg.evaluate("window.__t = []; const o = showToast; window.showToast = function (m) { __t.push(String(m)); return o.apply(this, arguments); };")
+    open_files(pg, ['package_caesar.json'])
+    open_files(pg, ['package_sokol_grach.json'])
+    assert [f['name'] for f in flights(pg)] == ['CAESAR', 'SOKOL', 'GRACH'] and len(traces(pg)) == 3
+    warn = [m for m in pg.evaluate('__t') if m.startswith('Stockage plein ou absent')]
+    assert len(warn) == 1
+
+
+def test_storage_absent(pages):
+    init = "Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } });"
+    pg = pages(1280, 800, False, init=init)
+    pg.evaluate("window.__t = []; const o = showToast; window.showToast = function (m) { __t.push(String(m)); return o.apply(this, arguments); };")
+    open_files(pg, ['package_caesar.json'])
+    assert [f['name'] for f in flights(pg)] == ['CAESAR'] and len(traces(pg)) == 1
+    assert len([m for m in pg.evaluate('__t') if m.startswith('Stockage plein ou absent')]) == 1
+
+
+# ---------------------------------------------------------------- the page next to the profile alone
+
+def test_nothing_the_profile_alone_does_not_do(pages, browser, tmp_path):
+    """Opened alone, the page of the profile (without mm/) gives the console errors and the external requests the page of Mission Map may give: no more."""
+    base = tmp_path / 'base.html'
+    _banc.build_page(base)
+    p0 = _banc.new_page(browser, 1280, 800, False, url=base.as_uri(), mm=False)
+    p0.wait_for_timeout(800)
+    assert p0.evaluate("typeof MM_BUILD") == 'undefined' and p0.query_selector('#mm-panel') is None          # no mm/ in that one
+    base_errors, base_hosts = list(p0.mm_errors), {re.match(r'https?://[^/]+', u).group(0) for u in p0.mm_blocked}
+    p0.context.close()
+    pg = pages(1280, 800, False)
+    open_files(pg, FIVE)
+    tap(pg, '[data-mm=star]')
+    tap(pg, '#mm-vol')
+    tap(pg, '#btn-lang')
+    tap(pg, '#mm-vol')
+    hosts = {re.match(r'https?://[^/]+', u).group(0) for u in pg.mm_blocked}
+    assert set(pg.mm_errors) <= set(base_errors) and hosts <= base_hosts
+    record('console', {'profile_alone': base_errors, 'mission_map': pg.mm_errors, 'hosts_profile_alone': sorted(base_hosts), 'hosts_mission_map': sorted(hosts)})
