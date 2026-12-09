@@ -11,7 +11,7 @@ Each release is a GitHub release tagged `MM-V<major>.<minor>.<patch>`:
 
 Between two releases, the hosted version shows its build number at the bottom of the panel — `MM-V1.0.0+3` is the third update since 1.0.0. A released file shows none.
 
-## Unreleased
+## MM-V1.0.0 — 2026-12-09
 
 **The mission map, read-only**
 - Open one or more flight packages from the Flight Configurator (`dcs-flight-package-v2`, and v1) and see every flight on the map, one colour per flight; routes cannot be edited.
