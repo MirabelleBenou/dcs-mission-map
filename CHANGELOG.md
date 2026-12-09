@@ -15,7 +15,8 @@ Between two releases, the hosted version shows its build number at the bottom of
 
 **The mission map, read-only**
 - Open one or more flight packages from the Flight Configurator (`dcs-flight-package-v2`, and v1) and see every flight on the map, one colour per flight; routes cannot be edited.
-- Mark your own flight with ★: it is drawn solid and thicker, the others dashed; hide or show any flight.
+- Packages from different theatres can stay open together: the map shows one theatre at a time, chosen as in the Route Planner; opening a package moves the map to its theatre, and the panel names the other theatres that have packages.
+- Mark your own flight with ★, one per theatre: it is drawn solid and thicker, the others dashed; hide or show any flight.
 - Each point shows its time since departure (T+), computed from the speeds in the package.
 - What you open stays on this device: reloading the page brings it back.
 
@@ -23,9 +24,10 @@ Between two releases, the hosted version shows its build number at the bottom of
 - Open CombatFlite layers (`.cf`) and show or hide them; the drawing tools of the Route Planner stay available.
 
 **Flight mode**
-- ✈ Flight: night red theme, full-screen map, your current leg highlighted and the next point circled; the strip at the bottom shows the passed, next and following points; ◀ ▶ move the next point by hand.
-- The point card: MGRS, latitude and longitude, heading and distance of the leg, DISS-15 from the first point (Mi-24P, Mi-8), altitude, T+ and magnetic variation; on a phone the map recentres on the point above the card.
+- ✈ Flight: night red theme, or a day mode in the colours of the chosen theme; the map takes the whole screen, and the browser goes full screen where it allows it; your current leg highlighted and the next point circled; the strip at the bottom shows the passed, next and following points; ◀ ▶ move the next point by hand.
+- The point card: MGRS, latitude and longitude, heading and distance of the leg, DISS-15 from the first point (Mi-24P, Mi-8), altitude, T+ and magnetic variation; on a phone the map recentres on the point above the card; ⚙ chooses the lines it shows, kept on this device.
 - The screen stays on while flight mode is open, where the browser allows it.
 
 **Built on the Route Planner**
-- Mission Map is built from the Route Planner of DCS Mission Plan `MP-V2.2.0` (its "Mission Map" profile): same map backgrounds, display options, ruler and drawing tools.
+- Mission Map is built from the Route Planner of DCS Mission Plan `MP-V2.2.0` (its "Mission Map" profile): same map backgrounds, themes, display options, ruler and drawing tools.
+- The full-map button of the Route Planner also puts the browser in full screen, where it allows it.

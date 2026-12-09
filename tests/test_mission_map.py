@@ -14,7 +14,7 @@ import _banc
 from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, flights, open_files, real_keys, record, reload, rp_tplus, sample_flights, tap, toast, traces, wait_idle)
 
 PALETTE = ['#b3261e', '#1f5fa8', '#2e7d32', '#7b3fa0', '#c77700']
-MSG_CAUCASUS = 'Paquet du théâtre Caucasus : la carte est sur Syria.'
+MSG_CAUCASUS = 'Carte passée sur Caucasus.'
 
 
 def tplus(sec):
@@ -67,7 +67,7 @@ def test_open_the_five_pieces(pages, size):
     # the bar: the title is text, Open keeps its place and its label, the Flight button sits before the spring
     bar = pg.evaluate("""() => ({ main: document.querySelector('.tb-brand-main').textContent, sub: document.querySelector('.tb-brand-sub').textContent,
       short: document.querySelector('.tb-brand-short').textContent, title: document.title, open: document.getElementById('btn-open').textContent.trim(),
-      order: [...document.querySelector('.toolbar').children].map(e => e.id || e.className).filter(x => ['btn-open', 'mm-vol', 'tb-spacer'].includes(x)) })""")
+      order: [...document.querySelector('.toolbar').children].map(e => e.id || (e.querySelector('#mm-vol') ? 'mm-vol' : e.className)).filter(x => ['btn-open', 'mm-vol', 'tb-spacer'].includes(x)) })""")
     assert (bar['main'], bar['sub'], bar['short'], bar['title']) == ('MISSION MAP', '░ CARTE DE LA MISSION', 'M·M', 'Mission Map')
     assert bar['open'] == 'Ouvrir' and bar['order'] == ['btn-open', 'mm-vol', 'tb-spacer']
     shown = pg.evaluate("['.tb-brand-main', '.tb-brand-short'].map(s => getComputedStyle(document.querySelector(s)).display !== 'none')")
@@ -90,7 +90,7 @@ def test_open_the_five_pieces(pages, size):
     assert fc2.value.is_multiple()
     fc2.value.set_files([str(SAMPLES / n) for n in FIVE])
     wait_idle(pg)
-    assert toast(pg) == MSG_CAUCASUS
+    assert toast(pg) == 'Carte passée sur Syria.'                           # the Caucasus package is accepted, the layer (the last file that names a theatre) brings the map back to Syria
     assert pg.evaluate('RPMM.state().theatre') == 'Syria'
     fl = flights(pg)
     assert [f['name'] for f in fl] == ['CAESAR', 'SOKOL', 'GRACH', 'BERKUT']
@@ -171,7 +171,7 @@ def test_traces_star_eye_reload(pages, size):
     before = read_state(pg)
     # what is kept, and nothing else of the package
     keys = sorted(k for k in ls_keys(pg) if k.startswith('mm_'))
-    assert keys == ['mm_colors_v1', 'mm_hidden_v1', 'mm_mine_v1', 'mm_packages_v1', 'mm_vol_v1']
+    assert keys == ['mm_colors_v1', 'mm_hidden_v1', 'mm_mine_v2', 'mm_packages_v1', 'mm_vol_v1']
     raw = pg.evaluate("localStorage.getItem('mm_packages_v1')")
     o = json.loads(raw)
     assert o['format'] == 'mm-packages-v1' and len(o['packages']) == 3
@@ -200,7 +200,7 @@ def test_storage_is_prefixed(pages):
     open_files(pg, ['layer_zones.cf'])
     tap(pg, '[data-mm=star]')
     keys = real_keys(pg)
-    assert [k for k in keys if k.startswith('mm.mm_')] == ['mm.mm_colors_v1', 'mm.mm_hidden_v1', 'mm.mm_mine_v1', 'mm.mm_packages_v1', 'mm.mm_vol_v1']
+    assert [k for k in keys if k.startswith('mm.mm_')] == ['mm.mm_colors_v1', 'mm.mm_hidden_v1', 'mm.mm_mine_v2', 'mm.mm_packages_v1', 'mm.mm_vol_v1']
     assert all(k.startswith('mm.') or k == 'lang_v1' for k in keys), keys
     assert 'mm.route_layers_v1' in keys
 
@@ -248,11 +248,15 @@ def make_zip(path, name, data, method=zipfile.ZIP_DEFLATED):
 def test_layer_errors(pages, tmp_path):
     pg = pages(1280, 800, False)
     open_files(pg, ['package_caesar.json'])
-    # a layer of another theatre is refused
+    # a layer of another theatre is accepted: the map goes to that theatre, and the layer stays listed whatever the theatre
     xml = zipfile.ZipFile(SAMPLES / 'layer_zones.cf').read('mission.xml').decode('utf-8')
     other = make_zip(tmp_path / 'caucase.cf', 'mission.xml', xml.replace('<Theater>Syria</Theater>', '<Theater>Caucasus</Theater>'))
     open_files(pg, [other])
-    assert toast(pg) == 'Calque du théâtre Caucasus : la carte est sur Syria.' and pg.evaluate('CF_LAYERS.length') == 0
+    assert toast(pg) == MSG_CAUCASUS and pg.evaluate('CF_LAYERS.length') == 1 and pg.evaluate('RPMM.state().theatre') == 'Caucasus'
+    pg.evaluate("CF_LAYERS.length = 0; layersChanged()")
+    open_files(pg, ['layer_zones.cf'])                                       # back on Syria, with its own layer
+    assert pg.evaluate('RPMM.state().theatre') == 'Syria' and pg.evaluate('CF_LAYERS.length') == 1
+    pg.evaluate("CF_LAYERS.length = 0; layersChanged()")
     # a file that is not a layer
     junk = make_zip(tmp_path / 'junk.cf', 'mission.xml', 'not xml at all')
     open_files(pg, [junk])
@@ -312,9 +316,10 @@ def test_layer_alone_follows_its_theatre(pages):
     pg = pages(1280, 800, False)
     open_files(pg, ['layer_zones.cf'])
     assert pg.evaluate('RPMM.state().theatre') == 'Syria' and pg.evaluate('CF_LAYERS.length') == 1
-    # the layer fixed the theatre: a package of another theatre is refused, one of the same theatre is opened
+    # a package of another theatre is accepted and takes the map to its theatre; the layer stays listed, drawn whatever the theatre
     open_files(pg, ['package_grom_caucasus.json'])
-    assert toast(pg) == MSG_CAUCASUS and flights(pg) == [] and pg.evaluate('RPMM.state().theatre') == 'Syria'
+    assert toast(pg) == MSG_CAUCASUS and [f['name'] for f in flights(pg)] == ['GROM'] and pg.evaluate('RPMM.state().theatre') == 'Caucasus'
+    assert pg.evaluate('CF_LAYERS.length') == 1 and pg.eval_on_selector_all('#mm-sec-ly .mm-fl-n', 'e => e.map(x => x.textContent)') == ['ZONES']
     open_files(pg, ['package_caesar.json'])
     assert [f['name'] for f in flights(pg)] == ['CAESAR'] and pg.evaluate('RPMM.state().theatre') == 'Syria'
 
@@ -330,16 +335,14 @@ def test_theatre_rules(pages):
     pg = pages(1280, 800, False)
     assert pg.evaluate('RPMM.state().theatre') != 'Syria'
     open_files(pg, ['package_caesar.json'])
-    assert pg.evaluate('RPMM.state().theatre') == 'Syria'                # the first package fixes the theatre
+    assert pg.evaluate('RPMM.state().theatre') == 'Syria'                # a package takes the map to its theatre
     open_files(pg, ['package_grom_caucasus.json'])
-    assert toast(pg) == MSG_CAUCASUS and [f['name'] for f in flights(pg)] == ['CAESAR']
+    assert toast(pg) == MSG_CAUCASUS and [f['name'] for f in flights(pg)] == ['GROM']
     tap_confirm(pg, '[data-mm=remove]')
-    assert flights(pg) == []
-    open_files(pg, ['package_grom_caucasus.json'])                         # the last package is gone: the next one fixes the theatre again
-    assert pg.evaluate('RPMM.state().theatre') == 'Caucasus' and [f['name'] for f in flights(pg)] == ['GROM']
-    open_files(pg, ['package_caesar.json'])
-    assert toast(pg) == 'Paquet du théâtre Syria : la carte est sur Caucasus.'
-    assert pg.evaluate('document.querySelectorAll("[data-mm-pk]").length') == 1
+    assert flights(pg) == [] and pg.evaluate('RPMM.state().theatre') == 'Caucasus'      # removing the package does not move the map
+    assert pg.text_content('.mm-oth').strip().startswith('Autres théâtres :')           # Syria still has its package
+    tap(pg, '.mm-oth button')                                                           # its name takes the map back there
+    assert pg.evaluate('RPMM.state().theatre') == 'Syria' and [f['name'] for f in flights(pg)] == ['CAESAR'] and pg.query_selector('.mm-oth') is None
 
 
 # ---------------------------------------------------------------- refusals
@@ -410,7 +413,7 @@ def test_thirty_at_most(pages, tmp_path):
         paths.append(p)
     open_files(pg, paths)
     assert pg.evaluate('document.querySelectorAll("[data-mm-pk]").length') == 30
-    assert toast(pg) == "Trente paquets et calques au plus : retirez-en un d'abord."
+    assert toast(pg).startswith("Trente paquets et calques au plus : retirez-en un d'abord.")
     # a layer counts as one of the thirty
     open_files(pg, ['layer_zones.cf'])
     assert pg.evaluate('CF_LAYERS.length') == 0 and toast(pg).startswith('Trente')
@@ -460,8 +463,8 @@ def test_replace_and_remove(pages, size, tmp_path):
     tap(pg, pk + ' [data-mm=remove]')
     tap(pg, pk + ' [data-mm=remove]')
     assert [f['name'] for f in flights(pg)] == ['CAESAR'] and [t['flight'].split('|')[1] for t in traces(pg)] == ['CAESAR']
-    stored = json.loads(pg.evaluate("localStorage.getItem('mm_mine_v1')"))
-    assert stored['key'] is None                                  # ★ was on GRACH, which went away
+    stored = json.loads(pg.evaluate("localStorage.getItem('mm_mine_v2')"))
+    assert stored == {}                                           # ★ was on GRACH, which went away
     tap_confirm(pg, '[data-mm=remove]')
     assert flights(pg) == [] and pg.text_content('#mm-sec-pk .mm-sec-h small') == '0 vol'
     record('replace_remove_%dx%d' % (w, h), {'before': before, 'after': after})
@@ -586,7 +589,7 @@ def test_flight_mode(pages, size):
     tap(pg, '[data-mm=pass]')                                             # ▶ brings the card back to the next point
     assert fiche_text(pg)['head'] == 'CAESAR · 2 · POLIS'
     # the next point is kept (flight and index), flight mode too
-    assert json.loads(pg.evaluate("localStorage.getItem('mm_vol_v1')")) == {'format': 'mm-vol-v1', 'on': True, 'key': json.loads(pg.evaluate("localStorage.getItem('mm_mine_v1')"))['key'], 'i': 2}
+    assert json.loads(pg.evaluate("localStorage.getItem('mm_vol_v1')")) == {'format': 'mm-vol-v1', 'on': True, 'key': json.loads(pg.evaluate("localStorage.getItem('mm_mine_v2')"))['Syria'], 'i': 2}
     pg = reload(pg)
     pg.wait_for_selector('#mm-band .c.next')
     assert pg.evaluate('document.body.classList.contains("mm-vol")')
@@ -665,7 +668,7 @@ def test_language(pages):
     assert 'Read-only' in pg.text_content('.mm-note')
     pg.evaluate("window.__r = null")
     open_files(pg, ['package_grom_caucasus.json'])
-    assert toast(pg) == 'Package for theatre Caucasus: the map is on Syria.'
+    assert toast(pg) == 'Map moved to Caucasus.'
     tap(pg, '#btn-lang')                                         # and the flag of the bar, back to French
     assert pg.text_content('.tb-brand-sub') == '░ CARTE DE LA MISSION' and pg.text_content('#mm-sec-pk .mm-sec-h').strip().startswith('01 ░ Paquets')
 
@@ -774,8 +777,6 @@ def test_replace_refused_and_its_state_after_a_reload(pages, tmp_path):
         return toast(pg)
     assert replace_with(caesar_pk, 'layer_zones.cf') == 'Remplacer attend un paquet de vol.'          # a layer is no package
     assert flights(pg) == before and pg.evaluate('CF_LAYERS.length') == 0
-    assert replace_with(caesar_pk, 'package_grom_caucasus.json') == MSG_CAUCASUS                        # another theatre than the other packages
-    assert flights(pg) == before
     assert replace_with(caesar_pk, 'package_caesar.json') == 'Ce paquet est déjà ouvert.'              # the same content
     assert flights(pg) == before
     d = json.loads((SAMPLES / 'package_sokol_grach.json').read_text(encoding='utf-8'))

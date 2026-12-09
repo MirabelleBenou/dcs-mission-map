@@ -1,0 +1,490 @@
+"""The changes of the first try-out (build 2): the theatre of the Route Planner, the themes, the day mode, the lines of the point card, the real full screen.
+
+Same rules as test_mission_map.py: the DOM and what Leaflet drew, never a screenshot; external requests blocked; two sizes (1280 x 800 and 412 x 915 with a finger)
+where a size matters. Every test ends with no console error and no page error (the `pages` fixture). What each test measured goes to MM_BANC (`record`)."""
+import json
+
+import pytest
+
+import _banc
+from _banc import PACKAGES, SIZE_IDS, SIZES, flights, open_files, real_keys, record, reload, tap, toast, traces
+from test_mission_map import GOOD, WAKE, band_cells, fiche_text, fl_json, pkg, row
+
+MOVED = 'Carte passée sur Caucasus.'
+CAUCASUS_ONLY = ['GROM']
+SYRIA_FLIGHTS = ['CAESAR', 'SOKOL', 'GRACH', 'BERKUT']
+
+
+@pytest.fixture(params=SIZES, ids=SIZE_IDS)
+def size(request):
+    return request.param
+
+
+def theatre(pg):
+    return pg.evaluate('RPMM.state().theatre')
+
+
+def names(pg):
+    return [f['name'] for f in flights(pg)]
+
+
+def other_line(pg):
+    e = pg.query_selector('.mm-oth')
+    return e.text_content().strip() if e else None
+
+
+def two_theatres(pages, size, **kw):
+    """The three Syria packages, then the Caucasus one: the map is on Caucasus."""
+    w, h, touch = size
+    pg = pages(w, h, touch, **kw)
+    open_files(pg, PACKAGES)
+    open_files(pg, ['package_grom_caucasus.json'])
+    return pg
+
+
+def bar_pick(pg, kind, index):
+    """The list of the bar (theatre or theme): by its button when the bar shows it, else by the ⋯ menu; the option at index."""
+    trig = '[aria-controls="tbm-list-%s"]' % kind
+    if pg.evaluate("(s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; })", trig):
+        tap(pg, trig)
+    else:
+        tap(pg, '#tb-more-btn')
+        label = {'theatre': 'Théâtre', 'theme': 'Thème'}[kind]
+        tap(pg, '.tb-more-panel li:has-text("%s")' % label)
+    pg.wait_for_selector('#tbm-list-%s' % kind)
+    tap(pg, '#tbm-list-%s li[data-i="%d"]' % (kind, index))
+
+
+def option_index(pg, value):
+    return pg.evaluate("v => [...document.getElementById('theatre').options].findIndex(o => o.value === v)", value)
+
+
+# ---------------------------------------------------------------- 1 · the theatre, as the Route Planner with its routes
+
+def test_theatres_one_at_a_time(pages, size):
+    pg = two_theatres(pages, size)
+    assert MOVED in toast(pg) and theatre(pg) == 'Caucasus'
+    assert names(pg) == CAUCASUS_ONLY and pg.evaluate('document.querySelectorAll("[data-mm-pk]").length') == 1
+    assert pg.text_content('#mm-sec-pk .mm-sec-h small') == '1 vol'
+    assert len(traces(pg)) == 1 and {t['flight'].split('|')[1] for t in traces(pg)} == {'GROM'}
+    assert other_line(pg) == 'Autres théâtres : Syrie (3)'
+    btn = pg.evaluate("(b => [b.getBoundingClientRect().height, b.dataset.id])(document.querySelector('.mm-oth button'))")
+    assert btn[0] >= 44 and btn[1] == 'Syria'
+    tap(pg, '.mm-oth button')                                              # its name: the map goes there, with its flights and its traces only
+    assert theatre(pg) == 'Syria' and names(pg) == SYRIA_FLIGHTS
+    assert {t['flight'].split('|')[1] for t in traces(pg)} == set(SYRIA_FLIGHTS) and len(traces(pg)) == 4
+    assert pg.text_content('#mm-sec-pk .mm-sec-h small') == '4 vols' and other_line(pg) == 'Autres théâtres : Caucase (1)'
+    record('theatres_syria_%dx%d' % size[:2], {'theatre': theatre(pg), 'packages_listed': pg.evaluate('document.querySelectorAll("[data-mm-pk]").length'), 'traces': len(traces(pg)), 'line': other_line(pg)})
+    pg.evaluate("setLang('en')")
+    assert other_line(pg) == 'Other theatres: Caucasus (1)'
+    record('theatres_%dx%d' % size[:2], {'caucasus': CAUCASUS_ONLY, 'syria': SYRIA_FLIGHTS, 'line': other_line(pg), 'button_height': btn[0], 'toast': 'Carte passée sur Caucasus.'})
+
+
+def test_the_other_theatres_line_follows_the_order_of_the_list(pages, tmp_path):
+    pg = pages(1280, 800, False)
+    gulf = tmp_path / 'gulf.json'
+    gulf.write_text(json.dumps(pkg('x', [fl_json('GULF', GOOD)], theatre='PersianGulf')), encoding='utf-8')
+    open_files(pg, ['package_caesar.json', 'package_sokol_grach.json', gulf, 'package_grom_caucasus.json'])
+    assert theatre(pg) == 'Caucasus' and other_line(pg) == 'Autres théâtres : Syrie (2) · Golfe Persique (1)'      # the packages, not the flights; the order of the options
+    assert pg.evaluate("[...document.querySelectorAll('.mm-oth button')].map(b => b.dataset.id)") == ['Syria', 'PersianGulf']
+    tap(pg, '.mm-oth button:nth-of-type(2)')
+    assert theatre(pg) == 'PersianGulf' and names(pg) == ['GULF'] and other_line(pg) == 'Autres théâtres : Caucase (1) · Syrie (2)'
+
+
+def test_theatre_changes_from_everywhere(pages, size):
+    """The <select>, the list of the bar, another tab, the page itself: the panel and the map follow each time."""
+    pg = two_theatres(pages, size)
+    assert theatre(pg) == 'Caucasus' and names(pg) == CAUCASUS_ONLY
+    sel = pg.evaluate("el => [getComputedStyle(el).pointerEvents, el.tabIndex, el.hasAttribute('aria-disabled')]", pg.query_selector('#theatre'))
+    trig = pg.evaluate("el => [getComputedStyle(el).pointerEvents, el.tabIndex, el.hasAttribute('aria-disabled')]", pg.query_selector('[aria-controls="tbm-list-theatre"]'))
+    assert sel == ['auto', 0, False] and trig == ['auto', 0, False]       # the selector is no longer inert
+    pg.evaluate("el => { el.value = 'Syria'; el.dispatchEvent(new Event('change', { bubbles: true })); }", pg.query_selector('#theatre'))
+    assert theatre(pg) == 'Syria' and names(pg) == SYRIA_FLIGHTS and len(traces(pg)) == 4
+    bar_pick(pg, 'theatre', option_index(pg, 'Caucasus'))                   # the list of the bar
+    assert theatre(pg) == 'Caucasus' and names(pg) == CAUCASUS_ONLY and len(traces(pg)) == 1
+    # another tab of the same browser changes the theatre
+    pg2 = pg.context.new_page()
+    pg2.on('pageerror', lambda e: pg.mm_errors.append('tab2: ' + str(e)))
+    pg2.goto(_banc.DIST.as_uri())
+    pg2.evaluate('RPMM.ready')
+    pg2.evaluate("RPMM.setTheatre('Syria')")
+    pg.wait_for_function("() => RPMM.state().theatre === 'Syria'")
+    pg.wait_for_function("() => document.querySelectorAll('[data-mm-fl]').length === 4")
+    assert names(pg) == SYRIA_FLIGHTS and len(traces(pg)) == 4 and other_line(pg) == 'Autres théâtres : Caucase (1)'
+    record('theatre_from_everywhere_%dx%d' % size[:2], {'select': sel, 'trigger': trig, 'after_other_tab': {'theatre': theatre(pg), 'flights': names(pg), 'traces': len(traces(pg))}})
+    pg2.close()
+
+
+def test_open_many_files_the_last_theatre_wins(pages):
+    pg = pages(1280, 800, False)
+    open_files(pg, ['package_grom_caucasus.json', 'package_caesar.json'])
+    assert theatre(pg) == 'Syria' and toast(pg) == 'Carte passée sur Syria.' and names(pg) == ['CAESAR']
+    assert other_line(pg) == 'Autres théâtres : Caucase (1)'
+    pg.evaluate('document.getElementById("toast").textContent = ""')
+    open_files(pg, ['package_sokol_grach.json'])                                # the map is on that theatre already: no message
+    assert toast(pg) == '' and theatre(pg) == 'Syria' and names(pg) == ['CAESAR', 'SOKOL', 'GRACH']
+
+
+def test_replace_by_another_theatre(pages, tmp_path):
+    pg = pages(1280, 800, False)
+    open_files(pg, ['package_caesar.json', 'package_sokol_grach.json'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, row('GRACH') + ' [data-mm=eye]')
+    caesar_pk = '[data-mm-pk]:has([data-mm-fl$="|CAESAR"])'
+    with pg.expect_file_chooser() as fc:
+        tap(pg, caesar_pk + ' [data-mm=replace]')
+    fc.value.set_files([str(_banc.SAMPLES / 'package_grom_caucasus.json')])
+    _banc.wait_idle(pg)
+    assert toast(pg) == MOVED and theatre(pg) == 'Caucasus' and names(pg) == CAUCASUS_ONLY
+    assert json.loads(pg.evaluate("localStorage.getItem('mm_mine_v2')")) == {}          # the star of the old package is lost
+    assert other_line(pg) == 'Autres théâtres : Syrie (1)'
+    # a flight of the same name keeps its colour and its hidden state, even across theatres
+    d = json.loads((_banc.SAMPLES / 'package_sokol_grach.json').read_text(encoding='utf-8'))
+    d['theatre'] = 'Caucasus'
+    d['missionDate'] = '2026-12-13'
+    p = tmp_path / 'sg_cauc.json'
+    p.write_text(json.dumps(d), encoding='utf-8')
+    tap(pg, '.mm-oth button')
+    colors = {f['name']: f['color'] for f in flights(pg)}
+    hid = {f['name']: f['hidden'] for f in flights(pg)}
+    assert hid['GRACH'] is True
+    sg = '[data-mm-pk]:has([data-mm-fl$="|SOKOL"])'
+    with pg.expect_file_chooser() as fc2:
+        tap(pg, sg + ' [data-mm=replace]')
+    fc2.value.set_files([str(p)])
+    _banc.wait_idle(pg)
+    assert theatre(pg) == 'Caucasus'
+    now = {f['name']: (f['color'], f['hidden']) for f in flights(pg)}
+    assert now['GRACH'] == (colors['GRACH'], True) and now['SOKOL'][0] == colors['SOKOL']
+
+
+def test_one_star_per_theatre(pages, size):
+    pg = two_theatres(pages, size)
+    tap(pg, row('GROM') + ' [data-mm=star]')                                # the star of Caucasus
+    tap(pg, '.mm-oth button')
+    tap(pg, row('CAESAR') + ' [data-mm=star]')                              # the star of Syria: the other one stays
+    stored = json.loads(pg.evaluate("localStorage.getItem('mm_mine_v2')"))
+    assert sorted(stored) == ['Caucasus', 'Syria'] and stored['Syria'].endswith('|CAESAR') and stored['Caucasus'].endswith('|GROM')
+    assert [f['name'] for f in flights(pg) if f['mine']] == ['CAESAR']
+    pg = reload(pg)                                                          # the Route Planner reopens its theatre: Syria
+    pg.wait_for_selector('[data-mm-fl]')
+    assert theatre(pg) == 'Syria' and names(pg) == SYRIA_FLIGHTS and [f['name'] for f in flights(pg) if f['mine']] == ['CAESAR']
+    tap(pg, '.mm-oth button')
+    assert names(pg) == CAUCASUS_ONLY and [f['name'] for f in flights(pg) if f['mine']] == ['GROM']
+    # a star on a flight chooses it for its theatre only; ✈ Flight takes the star of the theatre shown
+    tap(pg, '#mm-vol')
+    assert pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('document.querySelector("#mm-band .c.next small").textContent') == 'Prochain · GROM'
+    tap(pg, '#mm-vol')
+    tap(pg, '.mm-oth button')
+    tap(pg, row('CAESAR') + ' [data-mm=star]')                              # off: no star left in Syria
+    tap(pg, '#mm-vol')
+    assert toast(pg) == "Choisissez d'abord votre vol : ★ dans la liste." and not pg.evaluate('document.body.classList.contains("mm-vol")')
+    assert sorted(json.loads(pg.evaluate("localStorage.getItem('mm_mine_v2')"))) == ['Caucasus']
+    record('stars_%dx%d' % size[:2], {'stored': stored})
+
+
+def test_the_first_star_key_is_migrated(pages):
+    pg = pages(1280, 800, False)
+    open_files(pg, ['package_caesar.json', 'package_grom_caucasus.json'])
+    tap(pg, row('GROM') + ' [data-mm=star]')
+    key = json.loads(pg.evaluate("localStorage.getItem('mm_mine_v2')"))['Caucasus']
+    pg.evaluate("""key => { __realLS.removeItem('mm.mm_mine_v2'); __realLS.setItem('mm.mm_mine_v1', JSON.stringify({ format: 'mm-mine-v1', key })); }""", key)
+    pg = reload(pg)
+    pg.wait_for_selector('[data-mm-fl]')
+    assert json.loads(pg.evaluate("localStorage.getItem('mm_mine_v2')")) == {'Caucasus': key}
+    assert pg.evaluate("localStorage.getItem('mm_mine_v1')") is None and 'mm.mm_mine_v1' not in real_keys(pg)
+    assert [f['name'] for f in flights(pg) if f['mine']] == ['GROM']
+
+
+def test_a_theatre_change_ends_flight_mode(pages, size):
+    pg = two_theatres(pages, size, init=WAKE)
+    tap(pg, row('GROM') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    assert pg.evaluate('document.body.classList.contains("mm-vol")')
+    pg.evaluate("el => { el.value = 'Syria'; el.dispatchEvent(new Event('change', { bubbles: true })); }", pg.query_selector('#theatre'))
+    assert not pg.evaluate('document.body.classList.contains("mm-vol")') and theatre(pg) == 'Syria'
+    assert pg.evaluate('__wake.sentinels.every(s => s.released)')
+    assert names(pg) == SYRIA_FLIGHTS
+
+
+# ---------------------------------------------------------------- 2 · the themes, the bar, the day mode
+
+def bar_state(pg):
+    return pg.evaluate("""() => { const tb = document.querySelector('.toolbar'), tr = tb.getBoundingClientRect(), v = document.getElementById('mm-vol'), vr = v.getBoundingClientRect();
+      const th = document.querySelector('[aria-controls="tbm-list-theme"]'), thr = th.getBoundingClientRect();
+      let off = false; for (let e = v; e && e !== tb; e = e.parentElement) if (e.hasAttribute('data-mp-off')) off = true;
+      return { client: tb.clientWidth, scroll: tb.scrollWidth, vol: [getComputedStyle(v).display !== 'none', !off, Math.round(vr.left), Math.round(vr.right), Math.round(vr.width)],
+        in_bar: vr.left >= tr.left && vr.right <= tr.right, theme: [getComputedStyle(th).display !== 'none', Math.round(thr.right)],
+        more: !!document.getElementById('tb-more-btn') && !document.getElementById('tb-more-btn').hasAttribute('data-mp-off') }; }""")
+
+
+@pytest.mark.parametrize('w,touch', [(360, True), (412, True), (768, True), (1280, False)], ids=['360', '412', '768', '1280'])
+@pytest.mark.parametrize('lang', ['fr-FR', 'en-US'])
+def test_the_bar_keeps_flight_mode_and_has_the_theme(pages, w, touch, lang):
+    pg = pages(w, 915 if touch else 800, touch, lang=lang)
+    st = bar_state(pg)
+    assert st['scroll'] <= st['client'], st                                    # no overflow
+    assert st['vol'][:2] == [True, True] and st['in_bar'] and st['vol'][4] >= 44, st          # ✈ Flight is in the bar, never in ⋯
+    assert st['theme'][0] is (w >= 768), st                                    # the theme button is in the bar on a wide screen, in ⋯ on a phone
+    assert st['more'] is (w < 768), st
+    if w >= 768:
+        assert st['theme'][1] <= st['client']
+    record('bar_%d_%s' % (w, lang[:2]), st)
+
+
+@pytest.mark.parametrize('w,touch', [(412, True), (1280, False)], ids=['412', '1280'])
+def test_the_theme_is_chosen_and_kept(pages, w, touch):
+    pg = pages(w, 915 if touch else 800, touch)
+    assert pg.evaluate('document.body.dataset.theme') == 'cw-nato'
+    if w < 768:                                                                # on a phone, the ⋯ menu has the entry that opens the list of themes
+        tap(pg, '#tb-more-btn')
+        assert pg.evaluate("[...document.querySelectorAll('.tb-more-panel li')].map(l => l.textContent)")[0].startswith('Thème graphique')
+        tap(pg, '#tb-more-btn')
+    bar_pick(pg, 'theme', 1)
+    assert pg.evaluate('document.body.dataset.theme') == 'cw-soviet'
+    pg = reload(pg)
+    record('theme_%d' % w, {'theme_after_reload': pg.evaluate('document.body.dataset.theme'), 'theme_v1': pg.evaluate("localStorage.getItem('theme_v1')")})
+    assert pg.evaluate('document.body.dataset.theme') == 'cw-soviet' and pg.evaluate("localStorage.getItem('theme_v1')") == 'cw-soviet'
+    assert pg.evaluate("localStorage.getItem('mm.theme_v1')") is None and 'mm.theme_v1' in real_keys(pg)
+
+
+def var_color(pg, name):
+    return pg.evaluate("""n => { const d = document.createElement('div'); d.style.background = 'var(' + n + ')'; document.body.appendChild(d);
+      const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }""", name)
+
+
+def test_day_mode(pages, size):
+    w, h, touch = size
+    pg = pages(w, h, touch, init=WAKE)
+    open_files(pg, ['package_caesar.json'])
+    bar_pick(pg, 'theme', 1)                                                   # cw-soviet: not the default colours
+    tb_plain = pg.evaluate("(() => { const s = getComputedStyle(document.querySelector('.toolbar')); return [s.backgroundColor, s.backgroundImage]; })()")
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    assert pg.evaluate('document.querySelector("#mm-band button").dataset.mm') == 'day'          # left of ◀
+    night = pg.evaluate("""() => { const q = s => getComputedStyle(document.querySelector(s)), b = document.querySelector('#mm-band [data-mm=day]'), r = b.getBoundingClientRect();
+      return { bar: q('.toolbar').backgroundColor, band: q('#mm-band').backgroundColor, tiles: q('#map .leaflet-tile-pane').filter, text: b.textContent, title: b.title, aria: b.getAttribute('aria-label'),
+        size: [r.width, r.height], next: document.querySelector('#mm-band [data-mm=prev]').getBoundingClientRect().left >= r.right, jour: document.body.classList.contains('mm-jour') }; }""")
+    assert night['bar'] == 'rgb(20, 12, 10)' and night['band'] != var_color(pg, '--paper-light') and night['tiles'] != 'none' and night['jour'] is False
+    assert (night['text'], night['title'], night['aria']) == ('☀', 'Mode jour', 'Mode jour') and night['size'][0] >= 44 and night['size'][1] >= 44 and night['next']
+    tap(pg, '#mm-band [data-mm=day]')
+    day = pg.evaluate("""() => { const q = s => getComputedStyle(document.querySelector(s)), b = document.querySelector('#mm-band [data-mm=day]');
+      return { bar: [q('.toolbar').backgroundColor, q('.toolbar').backgroundImage], band: q('#mm-band').backgroundColor, ink: q('#mm-band .c.next b').color, tiles: q('#map .leaflet-tile-pane').filter, mapbg: q('#map').backgroundColor,
+        text: b.textContent, title: b.title, aria: b.getAttribute('aria-label'), vol: document.body.classList.contains('mm-vol'), jour: document.body.classList.contains('mm-jour'),
+        fiche: q('#mm-fiche').backgroundColor, panel: document.getElementById('panel').offsetParent, mapw: map.getSize().x }; }""")
+    assert day['jour'] and day['vol'] and day['bar'] == tb_plain                # the bar is the one of the page without flight mode, for the same theme
+    assert day['band'] == var_color(pg, '--paper-light') and day['fiche'] == var_color(pg, '--paper-light') and day['ink'] == var_color(pg, '--ink')
+    assert day['tiles'] == 'none' and day['mapbg'] != 'rgb(18, 11, 8)' and day['panel'] is None and day['mapw'] == w         # same layout, no darkening
+    assert (day['text'], day['title'], day['aria']) == ('☾', 'Mode nuit', 'Mode nuit')
+    assert pg.evaluate("localStorage.getItem('mm_day_v1')") == '1'
+    assert pg.evaluate('document.querySelectorAll(".mm-leg").length') == 1 and band_cells(pg)[1]['name'] == 'WP1'     # the leg and the next point are still there
+    pg = reload(pg)
+    pg.wait_for_selector('#mm-band .c.next')
+    assert pg.evaluate('document.body.classList.contains("mm-jour") && document.body.classList.contains("mm-vol")') and pg.evaluate("localStorage.getItem('mm_day_v1')") == '1'
+    tap(pg, '#mm-band [data-mm=day]')                                           # back to the night
+    back = pg.evaluate("[getComputedStyle(document.querySelector('.toolbar')).backgroundColor, getComputedStyle(document.querySelector('#map .leaflet-tile-pane')).filter, localStorage.getItem('mm_day_v1')]")
+    assert back[0] == 'rgb(20, 12, 10)' and back[1] != 'none' and back[2] is None and not pg.evaluate('document.body.classList.contains("mm-jour")')
+    record('day_%dx%d' % (w, h), {'night': night, 'day': day, 'back': back})
+
+
+# ---------------------------------------------------------------- 3 · the lines of the card
+
+def card_lines(pg):
+    return pg.evaluate("[...document.querySelectorAll('#mm-fiche [data-f]')].map(e => e.dataset.f)")
+
+
+def test_the_gear_of_the_card(pages, size):
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    tap(pg, '[data-mm=pass]')                                                   # the second leg: every line is there (the leg, DISS-15)
+    assert card_lines(pg) == ['mgrs', 'geo', 'leg', 'diss', 'alt']
+    g = pg.evaluate("""() => { const g = document.querySelector('#mm-fiche [data-mm=fg]'), x = document.querySelector('#mm-fiche [data-mm=fx]'), a = g.getBoundingClientRect(), b = x.getBoundingClientRect();
+      return { title: g.title, aria: g.getAttribute('aria-label'), size: [a.width, a.height], before: a.right <= b.left, same: [a.width === b.width, a.height === b.height], text: g.textContent }; }""")
+    assert g['title'] == g['aria'] == 'Lignes de la fiche' and g['text'] == '⚙' and g['before'] and g['size'][0] >= 44 and g['size'][1] >= 44 and g['same'] == [True, True]
+    tap(pg, '#mm-fiche [data-mm=fg]')
+    boxes = pg.evaluate("[...document.querySelectorAll('#mm-fiche input[type=checkbox]')].map(i => [i.dataset.fl, i.checked, i.disabled, i.parentElement.textContent.trim(), i.parentElement.getBoundingClientRect().height])")
+    assert [b[0] for b in boxes] == ['mgrs', 'geo', 'leg', 'diss', 'alt'] and all(b[1] and not b[2] and b[4] >= 44 for b in boxes)
+    assert [b[3] for b in boxes] == ['MGRS', 'Géographiques', 'Branche', 'DISS-15', 'Alt., T+ et décl.'] and card_lines(pg) == []
+    tap(pg, '#mm-fiche [data-fl=geo]')
+    tap(pg, '#mm-fiche [data-fl=diss]')
+    assert json.loads(pg.evaluate("localStorage.getItem('mm_fiche_v1')")) == ['geo', 'diss']
+    tap(pg, '#mm-fiche [data-mm=fg]')                                           # the gear again: the lines, without the two
+    assert card_lines(pg) == ['mgrs', 'leg', 'alt']
+    tap(pg, '#mm-fiche [data-mm=fg]')
+    tap(pg, '#mm-fiche [data-mm=fx]')                                           # ✕ in the settings: back to the lines, the card stays
+    assert card_lines(pg) == ['mgrs', 'leg', 'alt'] and not pg.evaluate("document.getElementById('mm-fiche').hidden")
+    # at least one line: the last box ticked is disabled while it is alone
+    tap(pg, '#mm-fiche [data-mm=fg]')
+    tap(pg, '#mm-fiche [data-fl=mgrs]')
+    tap(pg, '#mm-fiche [data-fl=leg]')
+    state = pg.evaluate("[...document.querySelectorAll('#mm-fiche input')].map(i => [i.dataset.fl, i.checked, i.disabled])")
+    assert state == [['mgrs', False, False], ['geo', False, False], ['leg', False, False], ['diss', False, False], ['alt', True, True]]
+    assert json.loads(pg.evaluate("localStorage.getItem('mm_fiche_v1')")) == ['mgrs', 'geo', 'leg', 'diss']
+    pg = reload(pg)
+    pg.wait_for_selector('#mm-fiche [data-f]')
+    assert card_lines(pg) == ['alt']
+    # a line the type or the theatre does not offer stays absent, ticked or not: the first leg has no DISS-15 line
+    tap(pg, '#mm-band [data-mm=prev]')
+    tap(pg, '#mm-fiche [data-mm=fg]')
+    tap(pg, '#mm-fiche [data-fl=diss]')
+    tap(pg, '#mm-fiche [data-fl=leg]')
+    tap(pg, '#mm-fiche [data-mm=fg]')
+    assert card_lines(pg) == ['leg', 'diss', 'alt']
+    record('gear_%dx%d' % (w, h), {'lines': card_lines(pg), 'stored': pg.evaluate("localStorage.getItem('mm_fiche_v1')")})
+
+
+def test_a_stored_list_that_hides_everything_shows_everything(pages):
+    pg = pages(1280, 800, False, seed={'mm.mm_fiche_v1': json.dumps(['mgrs', 'geo', 'leg', 'diss', 'alt'])})
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    tap(pg, '[data-mm=pass]')
+    assert card_lines(pg) == ['mgrs', 'geo', 'leg', 'diss', 'alt']
+
+
+def test_the_card_recentres_after_the_settings_open(pages):
+    pg = pages(412, 915, True)
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    tap(pg, '[data-mm=pass]')
+
+    def gap():
+        return pg.evaluate("""() => { const sp = [...document.querySelectorAll('.mm-next-ring')][0].getBoundingClientRect(), f = document.getElementById('mm-fiche').getBoundingClientRect();
+          return [Math.round(sp.top + sp.height / 2), Math.round(f.top), Math.round(f.height)]; }""")
+    before = gap()
+    assert before[0] < before[1]                                                # the point is above the card
+    tap(pg, '#mm-fiche [data-mm=fg]')
+    after = gap()
+    assert after[0] < after[1] and after[2] != before[2]                        # the card changed its height, the point is still above it
+    record('recentre_card', {'before': before, 'after': after})
+
+
+def test_the_new_texts_follow_the_language(pages):
+    pg = pages(1280, 800, False, lang='en-US')
+    open_files(pg, ['package_caesar.json', 'package_grom_caucasus.json'])
+    tap(pg, '.mm-oth button')
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    assert pg.evaluate("[document.querySelector('#mm-band [data-mm=day]').title, document.querySelector('#mm-fiche [data-mm=fg]').title]") == ['Day mode', 'Card lines']
+    tap(pg, '#mm-fiche [data-mm=fg]')
+    assert pg.evaluate("[...document.querySelectorAll('#mm-fiche label')].map(l => l.textContent.trim())") == ['MGRS', 'Latitude/longitude', 'Leg', 'DISS-15', 'Alt., T+ and var.']
+    tap(pg, '#mm-band [data-mm=day]')
+    assert pg.evaluate("document.querySelector('#mm-band [data-mm=day]').getAttribute('aria-label')") == 'Night mode'
+    tap(pg, '#mm-vol')
+    assert other_line(pg) == 'Other theatres: Caucasus (1)'
+    pg.evaluate("setLang('fr')")
+    assert other_line(pg) == 'Autres théâtres : Caucase (1)'
+
+
+# ---------------------------------------------------------------- 4 · the full screen
+
+SPY = """
+(() => {
+  const fs = window.__fs = { req: 0, exit: 0, el: null, reject: false, calls: [] };
+  Object.defineProperty(Document.prototype, 'fullscreenElement', { configurable: true, get() { return fs.el; } });
+  Element.prototype.requestFullscreen = function () {
+    fs.req++; fs.calls.push('request:' + this.tagName);
+    if (fs.reject) return Promise.reject(new TypeError('denied'));
+    fs.el = this; document.dispatchEvent(new Event('fullscreenchange'));
+    return Promise.resolve();
+  };
+  Document.prototype.exitFullscreen = function () {
+    fs.exit++; fs.calls.push('exit');
+    fs.el = null; document.dispatchEvent(new Event('fullscreenchange'));
+    return Promise.resolve();
+  };
+})();
+"""
+
+
+def fs(pg):
+    return pg.evaluate('[__fs.req, __fs.exit, !!__fs.el]')
+
+
+def test_the_map_button_asks_for_the_full_screen(pages, size):
+    w, h, touch = size
+    pg = pages(w, h, touch, init=SPY + WAKE)
+    open_files(pg, ['package_caesar.json'])
+    assert pg.evaluate('document.fullscreenEnabled') in (True, False)
+    full = lambda: pg.evaluate('document.body.classList.contains("rp-mapfull")')       # noqa: E731
+    tap(pg, '.rp-full-btn')
+    assert full() and fs(pg) == [1, 0, True] and pg.evaluate('__fs.calls') == ['request:HTML']      # the button keeps its job, and asks for the whole page
+    tap(pg, '.rp-full-btn')
+    assert not full() and fs(pg) == [1, 1, False]
+    # flight mode: asked inside the touch, and left with the mode
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    assert fs(pg) == [2, 1, True]
+    tap(pg, '#mm-vol')
+    assert fs(pg) == [2, 2, False] and not pg.evaluate('document.body.classList.contains("mm-vol")')
+    # the system leaves the full screen (Android back, Esc): outside flight mode the full map goes with it, inside it the mode stays
+    tap(pg, '.rp-full-btn')
+    assert full() and fs(pg) == [3, 2, True]
+    pg.evaluate("() => { __fs.el = null; document.dispatchEvent(new Event('fullscreenchange')); }")
+    assert not full() and fs(pg) == [3, 2, False]                                # no exit call: the system had left already
+    tap(pg, '#mm-vol')
+    assert fs(pg) == [4, 2, True]
+    pg.evaluate("() => { __fs.el = null; document.dispatchEvent(new Event('fullscreenchange')); }")
+    assert pg.evaluate('document.body.classList.contains("mm-vol")') and fs(pg)[1] == 2
+    tap(pg, '#mm-vol')                                                           # nothing of Mission Map's is left active: no exit call
+    assert fs(pg) == [4, 2, False]
+    record('fullscreen_spy_%dx%d' % (w, h), {'calls': pg.evaluate('__fs.calls'), 'fullscreenElement_real': None})
+
+
+def test_a_refused_full_screen_changes_nothing_and_says_nothing(pages):
+    pg = pages(412, 915, True, init=SPY)
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    pg.evaluate('__fs.reject = true')
+    tap(pg, '.rp-full-btn')
+    pg.wait_for_function('() => __fs.req === 1')
+    assert pg.evaluate('document.body.classList.contains("rp-mapfull")')       # the Route Planner's own behaviour stays
+    tap(pg, '#mm-vol')
+    assert pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('__fs.req') == 2
+    tap(pg, '#mm-vol')
+    assert pg.evaluate('__fs.exit') == 0                                          # nothing was entered: nothing to leave
+    tap(pg, '.rp-full-btn')
+    assert pg.evaluate('__fs.exit') == 0 and not pg.evaluate('document.body.classList.contains("rp-mapfull")')
+
+
+def test_without_a_full_screen_api_nothing_more_happens(pages):
+    init = "Object.defineProperty(Document.prototype, 'fullscreenEnabled', { configurable: true, get() { return false; } }); Object.defineProperty(Document.prototype, 'webkitFullscreenEnabled', { configurable: true, get() { return false; } });" + SPY
+    pg = pages(412, 915, True, init=init)
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '.rp-full-btn')
+    assert pg.evaluate('document.body.classList.contains("rp-mapfull")') and pg.evaluate('__fs.req') == 0
+    tap(pg, '#mm-vol')
+    assert pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('__fs.req') == 0
+
+
+def test_the_full_screen_in_real_chromium(pages):
+    """No spy on the request: what headless Chromium does is read and given to the report (it may refuse); the page must stay clean either way."""
+    pg = pages(412, 915, True, init="window.__calls = []; const r = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = function () { __calls.push('request'); return r.apply(this, arguments); };")
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, '.rp-full-btn')
+    pg.wait_for_timeout(500)
+    state = pg.evaluate("({ enabled: document.fullscreenEnabled, element: document.fullscreenElement && document.fullscreenElement.tagName, calls: __calls, mapfull: document.body.classList.contains('rp-mapfull') })")
+    assert state['calls'] == ['request'] and state['mapfull'] is True
+    tap(pg, '.rp-full-btn')
+    pg.wait_for_timeout(300)
+    after = pg.evaluate("({ element: document.fullscreenElement && document.fullscreenElement.tagName, mapfull: document.body.classList.contains('rp-mapfull') })")
+    assert after['mapfull'] is False and after['element'] is None
+    record('fullscreen_real', {'after_request': state, 'after_leave': after})
+
+
+def test_the_full_screen_button_is_reachable_in_flight_mode(pages, size):
+    """The cause suspected of the 'nothing at all' of the first try-out is a button that changes nothing on the screen in flight mode: here, that it is not hidden nor covered."""
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    top = pg.evaluate("""() => { const b = document.querySelector('.rp-full-btn'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { shown: getComputedStyle(b).display !== 'none', size: [r.width, r.height], hit: e === b || b.contains(e) }; }""")
+    assert top['shown'] and top['hit'] and top['size'][0] >= 30
+    record('fullscreen_button_in_flight_%dx%d' % (w, h), top)

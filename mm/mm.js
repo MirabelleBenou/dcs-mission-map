@@ -8,7 +8,8 @@
   const COLORS = ['#b3261e', '#1f5fa8', '#2e7d32', '#7b3fa0', '#c77700'];
   const MAX_ITEMS = 30;                 // packages and opened layers together
   const ARM_MS = 3000;                  // the second touch of Remove must come within this
-  const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', col: 'mm_colors_v1' };
+  const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', col: 'mm_colors_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1' };
+  const FLINES = ['mgrs', 'geo', 'leg', 'diss', 'alt'];        // the lines of the point card, as the data-f of fiche()
   const FORMATS = ['dcs-flight-package-v2', 'dcs-flight-package-v1'];
 
   /* ---------- texts (French and English, by CURRENT_LANG) ---------- */
@@ -31,12 +32,12 @@
       'wake.on': 'ÉCRAN GARDÉ ALLUMÉ', 'wake.off': 'ÉCRAN : VEILLE DU SYSTÈME',
       'f.close': 'Fermer', 'f.geo': 'Géographiques', 'f.leg': 'Branche {a} à {b}', 'f.hdg.t': 'cap vrai', 'f.hdg.m': 'cap mag.',
       'f.diss': 'DISS-15 · depuis {name}', 'f.north.m': ' · nord mag.', 'f.north.g': ' · nord grille', 'f.alt': 'Alt.', 'f.t': 'T+', 'f.var': 'Décl.', 'f.type': 'Type',
+      'th.moved': 'Carte passée sur {theatre}.', 'th.other': 'Autres théâtres :',
+      'day': 'Mode jour', 'night': 'Mode nuit', 'f.cfg': 'Lignes de la fiche', 'f.lines': ['MGRS', 'Géographiques', 'Branche', 'DISS-15', 'Alt., T+ et décl.'],
       'err.read': 'Fichier illisible : {file}.',
       'err.format': '{file} : ce n\'est pas un paquet de vol.',
       'err.theatre': '{file} : théâtre inconnu ou sans projection DCS ({theatre}).',
       'err.noflight': '{file} : aucun vol avec une route lisible.',
-      'err.mismatch': 'Paquet du théâtre {theatre} : la carte est sur {map}.',
-      'err.cfmismatch': 'Calque du théâtre {theatre} : la carte est sur {map}.',
       'err.dup': 'Ce paquet est déjà ouvert.', 'err.dupLayer': 'Ce calque est déjà ouvert.',
       'err.max': 'Trente paquets et calques au plus : retirez-en un d\'abord.',
       'err.replaceKind': 'Remplacer attend un paquet de vol.',
@@ -61,12 +62,12 @@
       'wake.on': 'SCREEN KEPT ON', 'wake.off': 'SCREEN: SYSTEM SLEEP',
       'f.close': 'Close', 'f.geo': 'Lat / long', 'f.leg': 'Leg {a} to {b}', 'f.hdg.t': 'true hdg', 'f.hdg.m': 'mag. hdg',
       'f.diss': 'DISS-15 · from {name}', 'f.north.m': ' · mag. north', 'f.north.g': ' · grid north', 'f.alt': 'Alt.', 'f.t': 'T+', 'f.var': 'Var.', 'f.type': 'Type',
+      'th.moved': 'Map moved to {theatre}.', 'th.other': 'Other theatres:',
+      'day': 'Day mode', 'night': 'Night mode', 'f.cfg': 'Card lines', 'f.lines': ['MGRS', 'Latitude/longitude', 'Leg', 'DISS-15', 'Alt., T+ and var.'],
       'err.read': 'Unreadable file: {file}.',
       'err.format': '{file}: not a flight package.',
       'err.theatre': '{file}: unknown theatre, or no DCS projection ({theatre}).',
       'err.noflight': '{file}: no flight with a readable route.',
-      'err.mismatch': 'Package for theatre {theatre}: the map is on {map}.',
-      'err.cfmismatch': 'Layer for theatre {theatre}: the map is on {map}.',
       'err.dup': 'This package is already open.', 'err.dupLayer': 'This layer is already open.',
       'err.max': 'At most thirty packages and layers: remove one first.',
       'err.replaceKind': 'Replace expects a flight package.',
@@ -106,18 +107,23 @@
   }
   function altTxt(q) { return Math.round(q.alt) + ' ' + (q.altType === 'RADIO' ? tr('m.agl') : tr('m')); }
   function theatreKnown(id) { return typeof id === 'string' && THEATRES.some(function (x) { return x.id === id; }); }
+  function curTh() { return RPMM.state().theatre; }
   function mqPhone() { return window.matchMedia('(max-width: 599.98px)').matches; }
 
   /* ---------- the state ---------- */
   const ST = {
     pk: [],                // the open packages (the reduced form, and .fl: the flights ready to draw)
-    mine: null,            // the key of my flight, or null
+    mines: {},             // theatre -> the key of my flight there (the star: one per theatre); ST.mine is the one of the theatre shown
+    get mine() { return this.mines[curTh()] || null; },
+    set mine(k) { if (k) this.mines[curTh()] = k; else delete this.mines[curTh()]; },
     hidden: new Set(),     // the keys of the hidden flights
     colors: {},            // flight key -> colour
     colorN: 0,             // how many colours were given since the last empty map
     open: new Set(),       // the flights whose points are listed
-    fixed: null,           // the theatre fixed by the first file opened on an empty map (a package, or a layer that names one)
-    vol: false, next: 1, sel: null, fiche: true,
+    th: null,              // the theatre of the map as last seen (the Route Planner's: RPMM.state().theatre)
+    want: null,            // the theatre named by the last file accepted in the opening in progress
+    vol: false, next: 1, sel: null, fiche: true, cfg: false, day: false, fs: false,
+    hide: new Set(),       // the lines of the point card that are hidden (FLINES)
     arm: null,             // { id, until }: a Remove waiting for its second touch
     lyr: [],               // the Leaflet groups drawn for the flights
     leg: null,             // the highlighted leg and the ring on the next point
@@ -143,7 +149,7 @@
     lsSet(KEYS.pk, { format: 'mm-packages-v1', packages: ST.pk.map(function (p) {
       return { id: p.id, file: p.file, openedAt: p.openedAt, theatre: p.theatre, missionDate: p.missionDate, flights: p.flights };
     }) });
-    lsSet(KEYS.mine, { format: 'mm-mine-v1', key: ST.mine });
+    lsSet(KEYS.mine, ST.mines);
     lsSet(KEYS.hidden, { format: 'mm-hidden-v1', keys: Array.from(ST.hidden) });
     lsSet(KEYS.col, { format: 'mm-colors-v1', n: ST.colorN, colors: ST.colors });
     persistVol();
@@ -220,16 +226,10 @@
     });
   }
   function allFlights() { const a = []; ST.pk.forEach(function (p) { p.fl.forEach(function (f) { a.push(f); }); }); return a; }
+  function pkHere() { return ST.pk.filter(function (p) { return p.theatre === curTh(); }); }
+  function shownFlights() { return allFlights().filter(function (f) { return f.pkg.theatre === curTh(); }); }
   function flightOf(key) { return allFlights().find(function (f) { return f.key === key; }) || null; }
   function total() { return ST.pk.length + CF_LAYERS.filter(function (l) { return l.source && l.source.kind === 'combatflite'; }).length; }
-  function hasCf() { return CF_LAYERS.some(function (l) { return l.source && l.source.kind === 'combatflite'; }); }
-  /* the theatre the map is held on by what is open (the packages, else the layers), or null when nothing holds it */
-  function heldTheatre(without) {
-    const o = ST.pk.filter(function (x) { return x !== without; });
-    if (o.length) return o[0].theatre;
-    return hasCf() ? ST.fixed : null;
-  }
-  function emptied() { if (!ST.pk.length && !hasCf()) ST.fixed = null; }
 
   /* ---------- colours: in the order the flights are opened, then round again; a flight keeps its colour while it is open ---------- */
   function giveColors(p) {
@@ -276,13 +276,11 @@
   function addPackage(r, file) {
     const p = newPackage(r, file);
     if (ST.pk.some(function (x) { return x.id === p.id; })) return { err: 'err.dup' };
-    const held = heldTheatre(null);
-    if (held && held !== p.theatre) return { err: 'err.mismatch', args: { theatre: p.theatre, map: held } };
     if (total() >= MAX_ITEMS) return { err: 'err.max' };
-    if (!held) { RPMM.setTheatre(p.theatre); ST.fixed = p.theatre; }
     decorate(p);
     ST.pk.push(p);
     giveColors(p);
+    ST.want = p.theatre;
     return { ok: true };
   }
   function replacePackage(oldId, r, file) {
@@ -291,9 +289,6 @@
     const old = ST.pk[i], others = ST.pk.filter(function (x) { return x !== old; });
     const p = newPackage(r, file);
     if (p.id === old.id || others.some(function (x) { return x.id === p.id; })) return { err: 'err.dup' };
-    const held = heldTheatre(old);
-    if (held && held !== p.theatre) return { err: 'err.mismatch', args: { theatre: p.theatre, map: held } };
-    if (!held) { RPMM.setTheatre(p.theatre); ST.fixed = p.theatre; }
     decorate(p);
     /* what a flight of the same name keeps: colour, ★, hidden, points listed */
     const taken = new Set();
@@ -302,7 +297,7 @@
       if (!of) return;
       taken.add(of.key);
       if (ST.colors[of.key]) ST.colors[nf.key] = ST.colors[of.key];
-      if (ST.mine === of.key) ST.mine = nf.key;
+      if (p.theatre === old.theatre && ST.mines[old.theatre] === of.key) ST.mines[old.theatre] = nf.key;       // the star stays in the theatre of the old package, never follows it elsewhere
       if (ST.hidden.has(of.key)) { ST.hidden.delete(of.key); ST.hidden.add(nf.key); }
       if (ST.open.has(of.key)) { ST.open.delete(of.key); ST.open.add(nf.key); }
     });
@@ -310,13 +305,14 @@
     ST.pk[i] = p;
     giveColors(p);
     clampMine();
+    ST.want = p.theatre;
     return { ok: true };
   }
   /* what a package leaves behind when it goes: the state of its flights */
   function forget(p) {
     p.fl.forEach(function (f) {
       delete ST.colors[f.key]; ST.hidden.delete(f.key); ST.open.delete(f.key);
-      if (ST.mine === f.key) ST.mine = null;
+      if (ST.mines[p.theatre] === f.key) delete ST.mines[p.theatre];
       if (ST.sel && ST.sel.key === f.key) ST.sel = null;
     });
   }
@@ -333,7 +329,6 @@
     forget(ST.pk[i]);
     ST.pk.splice(i, 1);
     if (!allFlights().length) ST.colorN = 0;
-    emptied();
     clampMine();
   }
 
@@ -344,16 +339,12 @@
     if (!r || !Array.isArray(r.layers) || !r.layers.length) return { err: 'err.cf' };
     const raw = String(r.theatre == null ? '' : r.theatre).trim().toLowerCase();
     const th = THEATRES.find(function (x) { return x.id.toLowerCase() === raw; });
-    if (th) {
-      const cur = heldTheatre(null);
-      if (cur && cur !== th.id) return { err: 'err.cfmismatch', args: { theatre: th.id, map: cur } };
-      if (!cur) { RPMM.setTheatre(th.id); ST.fixed = th.id; }
-    }
     const fresh = r.layers.filter(function (l) { return !CF_LAYERS.some(function (x) { return x.id === l.id; }); });
     if (!fresh.length) return { err: 'err.dupLayer' };
     if (total() + fresh.length > MAX_ITEMS) return { err: 'err.max' };
     cfMerge(fresh);
     layersChanged();
+    if (th) ST.want = th.id;
     return { ok: true, layers: true };
   }
 
@@ -362,17 +353,23 @@
     ST.busy = true;
     document.documentElement.setAttribute('data-mm-busy', '1');       // the files are being read: the tests wait for it to go
     const msgs = [];
-    let added = false;
+    let added = false, moved = '';
+    ST.want = null;
     try {
       for (let i = 0; i < files.length; i++) {
         let r;
         try { r = await openOne(files[i], replaceId); } catch (e) { r = { err: 'err.read', args: { file: files[i].name } }; }
         if (r.err) msgs.push(tr(r.err, r.args)); else if (r.ok) added = true;
       }
-      if (added) { persist(); renderAll(); if (!ST.vol) fitAll(); }
+      if (added) {
+        if (ST.want && ST.want !== curTh()) { goTheatre(ST.want); moved = tr('th.moved', { theatre: ST.want }); }
+        persist(); renderAll(); if (!ST.vol) fitAll();
+      }
       if (ST.storePending && !ST.storeWarned) msgs.push(tr('err.store'));
+      const bad = msgs.length > 0;
+      if (moved) msgs.push(moved);
       if (msgs.length) {
-        showToast(msgs.join(' '), { type: 'err' });
+        showToast(msgs.join(' '), { type: bad ? 'err' : 'ok' });
         if (ST.storePending) ST.storeWarned = true;
       }
       ST.storePending = false;
@@ -409,7 +406,7 @@
   }
   function drawFlights() {
     clearDraw();
-    allFlights().forEach(function (f) {
+    shownFlights().forEach(function (f) {
       if (f.noRoute || isHidden(f)) return;
       const g = L.layerGroup(), mine = f.key === ST.mine, w = mine ? 6 : 4, col = colorOf(f), tagged = [];
       tagged.push([L.polyline(f.ll, { color: '#111', weight: w + 3, opacity: ST.vol ? 0 : 0.35, interactive: false, className: 'mm-halo' }).addTo(g), null]);
@@ -442,7 +439,7 @@
   }
   function fitAll() {
     const pts = [];
-    allFlights().forEach(function (f) { if (!f.noRoute && !isHidden(f)) f.ll.forEach(function (ll) { pts.push(ll); }); });
+    shownFlights().forEach(function (f) { if (!f.noRoute && !isHidden(f)) f.ll.forEach(function (ll) { pts.push(ll); }); });
     if (pts.length) map.fitBounds(pts, { padding: [30, 30], animate: false });
   }
 
@@ -457,10 +454,10 @@
   }
   function panel() {
     ST.lsig = layersSig();
-    const nFl = allFlights().length, one = CURRENT_LANG === 'fr' ? nFl < 2 : nFl === 1;
+    const here = pkHere(), nFl = shownFlights().length, one = CURRENT_LANG === 'fr' ? nFl < 2 : nFl === 1;
     let h = '<p class="mm-local">' + mmEsc(tr('local')) + '</p>';
     h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(tr(one ? 'n.fl.1' : 'n.fl.n', { n: nFl })) + '</small></div>';
-    ST.pk.forEach(function (p) {
+    here.forEach(function (p) {
       const arm = armed('pk:' + p.id);
       h += '<div class="mm-pk" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(p.file) + '</b><span>' + mmEsc(p.openedAt) + '</span><span class="mm-pk-act">' +
         '<button type="button" data-mm="replace" data-id="' + mmEsc(p.id) + '">' + mmEsc(tr('act.replace')) + '</button>' +
@@ -482,6 +479,11 @@
       });
       h += '</div>';
     });
+    const oth = Array.from($('theatre').options).map(function (o) {
+      const n = ST.pk.filter(function (p) { return p.theatre === o.value; }).length;
+      return o.value !== curTh() && n ? '<button type="button" data-mm="th" data-id="' + mmEsc(o.value) + '">' + mmEsc(o.textContent + ' (' + n + ')') + '</button>' : '';
+    }).filter(Boolean);
+    if (oth.length) h += '<p class="mm-oth">' + mmEsc(tr('th.other')) + ' ' + oth.join(' · ') + '</p>';
     h += '</div>';
     h += '<div class="mm-sec" id="mm-sec-ly"><div class="mm-sec-h">' + mmEsc(tr('sec.ly')) + '<small>' + CF_LAYERS.length + '</small></div>';
     CF_LAYERS.forEach(function (l) {
@@ -510,7 +512,9 @@
       return q ? '<div class="c ' + cls + '"' + (attr || '') + '><small>' + mmEsc(lbl) + '</small><b>' + mmEsc(q.name) + '</b><span>' + mmEsc(f.tp[i] + ' · ' + altTxt(q)) + '</span></div>'
         : '<div class="c ' + cls + '"' + (attr || '') + '><small>' + mmEsc(lbl) + '</small><b>—</b></div>';
     };
-    b.innerHTML = '<button type="button" data-mm="prev" title="' + mmEsc(tr('band.back')) + '" aria-label="' + mmEsc(tr('band.back')) + '">◀</button>' + cell('prev', tr('band.prev'), ST.next - 1) +
+    const dn = tr(ST.day ? 'night' : 'day');
+    b.innerHTML = '<button type="button" data-mm="day" title="' + mmEsc(dn) + '" aria-label="' + mmEsc(dn) + '">' + (ST.day ? '☾' : '☀') + '</button>' +
+      '<button type="button" data-mm="prev" title="' + mmEsc(tr('band.back')) + '" aria-label="' + mmEsc(tr('band.back')) + '">◀</button>' + cell('prev', tr('band.prev'), ST.next - 1) +
       cell('next', tr('band.next', { name: f.name }), ST.next, ' data-mm="fo"') + cell('after', tr('band.after'), ST.next + 1) +
       '<button type="button" data-mm="pass" title="' + mmEsc(tr('band.pass')) + '" aria-label="' + mmEsc(tr('band.pass')) + '">▶</button>';
   }
@@ -525,21 +529,28 @@
     let ys = null;
     try { ys = RPMM.navYear(); } catch (e) { ys = null; }
     const dv = RPMM.declAt(p, ys), mag = dv != null;       /* magnetic heading and the variation only when the Route Planner really computes a variation */
+    const rows = {};
     let h = '<div class="mf-h"><span class="mf-sw" style="background:' + colorOf(f) + '"></span><b>' + mmEsc(f.name) + ' · ' + i + ' · ' + mmEsc(q.name) + '</b>' +
+      '<button type="button" data-mm="fg" title="' + mmEsc(tr('f.cfg')) + '" aria-label="' + mmEsc(tr('f.cfg')) + '" aria-pressed="' + ST.cfg + '">⚙</button>' +
       '<button type="button" data-mm="fx" title="' + mmEsc(tr('f.close')) + '" aria-label="' + mmEsc(tr('f.close')) + '">✕</button></div>';
-    h += '<div class="mf-r big" data-f="mgrs"><small>MGRS</small><b>' + mmEsc(RPMM.toMGRS(p.lat, p.lon)) + '</b></div>';
-    h += '<div class="mf-r" data-f="geo"><small>' + mmEsc(tr('f.geo')) + '</small><span>' + mmEsc(RPMM.toDMS(p.lat, p.lon)) + '</span></div>';
+    rows.mgrs = '<div class="mf-r big" data-f="mgrs"><small>MGRS</small><b>' + mmEsc(RPMM.toMGRS(p.lat, p.lon)) + '</b></div>';
+    rows.geo = '<div class="mf-r" data-f="geo"><small>' + mmEsc(tr('f.geo')) + '</small><span>' + mmEsc(RPMM.toDMS(p.lat, p.lon)) + '</span></div>';
     if (i > 0) {
       const lg = RPMM.legInfo(P(i - 1), p, ys);
-      h += '<div class="mf-r big" data-f="leg"><small>' + mmEsc(tr('f.leg', { a: i - 1, b: i }) + ' · ' + tr(mag ? 'f.hdg.m' : 'f.hdg.t')) + '</small><b>' + mmEsc(lg.cap + '° · ' + RPMM.fmtDist(lg.km)) + '</b></div>';
+      rows.leg = '<div class="mf-r big" data-f="leg"><small>' + mmEsc(tr('f.leg', { a: i - 1, b: i }) + ' · ' + tr(mag ? 'f.hdg.m' : 'f.hdg.t')) + '</small><b>' + mmEsc(lg.cap + '° · ' + RPMM.fmtDist(lg.km)) + '</b></div>';
     }
     const kind = RPMM.dissKind(f.type);
     if (kind && dissTheatreOk(th) && i > 0) {
       const o = P(0), d0 = RPMM.rpDissD0(o), c = RPMM.dissCells(th, o, p, dissRot(kind, d0), CURRENT_LANG);
-      h += '<div class="mf-r big" data-f="diss"><small>' + mmEsc(tr('f.diss', { name: f.points[0].name }) + tr(kind === 'mag' ? 'f.north.m' : 'f.north.g')) + '</small><b>' + mmEsc(c.fwd + ' · ' + c.right) + '</b></div>';
+      rows.diss = '<div class="mf-r big" data-f="diss"><small>' + mmEsc(tr('f.diss', { name: f.points[0].name }) + tr(kind === 'mag' ? 'f.north.m' : 'f.north.g')) + '</small><b>' + mmEsc(c.fwd + ' · ' + c.right) + '</b></div>';
     }
-    h += '<div class="mf-r three" data-f="alt"><span><small>' + mmEsc(tr('f.alt')) + '</small>' + mmEsc(altTxt(q)) + '</span><span><small>' + mmEsc(tr('f.t')) + '</small>' + mmEsc(f.tp[i]) + '</span>' +
+    rows.alt = '<div class="mf-r three" data-f="alt"><span><small>' + mmEsc(tr('f.alt')) + '</small>' + mmEsc(altTxt(q)) + '</span><span><small>' + mmEsc(tr('f.t')) + '</small>' + mmEsc(f.tp[i]) + '</span>' +
       (dv != null ? '<span><small>' + mmEsc(tr('f.var')) + '</small>' + mmEsc(RPMM.fmtVar(dv)) + '°</span>' : '<span><small>' + mmEsc(tr('f.type')) + '</small>' + mmEsc(f.type) + '</span>') + '</div>';
+    const shown = FLINES.filter(function (k) { return !ST.hide.has(k); });
+    if (ST.cfg) tr('f.lines').forEach(function (t, k) {
+      h += '<label class="mf-c"><input type="checkbox" data-fl="' + FLINES[k] + '"' + (ST.hide.has(FLINES[k]) ? '' : ' checked') + (shown.length === 1 && shown[0] === FLINES[k] ? ' disabled' : '') + '>' + mmEsc(t) + '</label>';
+    });
+    else shown.forEach(function (k) { if (rows[k]) h += rows[k]; });
     el.innerHTML = h;
     el.hidden = false;
     return { f: f, i: i };
@@ -586,13 +597,37 @@
     if (s) { try { s.release(); } catch (e) { /* already released */ } }
   }
 
-  function setVol(on) {
+  /* the real full screen: asked inside a gesture only, and left only if Mission Map asked for it; a refusal (or no API: Safari on iPhone) leaves the page as the Route Planner makes it */
+  function fsActive() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function fsAsk() {
+    const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!rq || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return;
+    ST.fs = true;
+    try { const r = rq.call(el); if (r && r.catch) r.catch(function () { ST.fs = false; }); } catch (e) { ST.fs = false; }
+  }
+  function fsLeave() {
+    if (!ST.fs) return;
+    ST.fs = false;
+    const ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if (!ex || !fsActive()) return;
+    try { const r = ex.call(document); if (r && r.catch) r.catch(function () { /* left already */ }); } catch (e) { /* left already */ }
+  }
+  /* the system left the full screen (Android back, Esc): outside flight mode the full map of the Route Planner goes with it, by its own button */
+  function onFs() {
+    if (fsActive()) return;
+    ST.fs = false;
+    const b = document.querySelector('.rp-full-btn');
+    if (!ST.vol && b && document.body.classList.contains('rp-mapfull')) b.click();
+  }
+
+  function setVol(on, gesture) {
     const btn = $('mm-vol');
     if (on) {
       const f = ST.mine ? flightOf(ST.mine) : null;
       if (!f || f.noRoute) { showToast(tr('vol.choose')); return; }
-    }
-    ST.vol = on;
+      if (gesture) fsAsk();
+    } else fsLeave();
+    ST.vol = on; ST.cfg = false;
     document.body.classList.toggle('mm-vol', on);
     btn.setAttribute('aria-pressed', String(on));
     if (on) { ST.sel = null; ST.fiche = true; wakeText(); wakeRequest(); }
@@ -600,6 +635,33 @@
     map.invalidateSize({ animate: false });
     renderVol(on);
     setTimeout(function () { map.invalidateSize({ animate: false }); }, 50);
+  }
+
+  /* ---------- the theatre is the Route Planner's: whoever changes it (the list, the bar, another tab, this page), the panel and the map follow ---------- */
+  function goTheatre(id) { RPMM.setTheatre(id); onTheatre(); }
+  function onTheatre() {
+    const th = curTh();
+    if (th === ST.th) return;
+    ST.th = th; ST.sel = null; ST.next = 1;
+    if (ST.vol) setVol(false);
+    clampMine();
+    renderAll();
+    if (!ST.vol) fitAll();
+  }
+  /* the day mode: flight mode in the colours of the theme (body.mm-jour); the night red is the default */
+  function setDay(on) {
+    ST.day = on;
+    document.body.classList.toggle('mm-jour', on);
+    try { if (on) localStorage.setItem(KEYS.day, '1'); else localStorage.removeItem(KEYS.day); } catch (e) { warnStore(); }
+    band();
+  }
+  /* the profile of the Route Planner hides the themes and makes the theatre inert: Mission Map takes those two rules out of the page */
+  function dropRule(sel) {
+    Array.from(document.styleSheets).forEach(function (sh) {
+      let rs;
+      try { rs = sh.cssRules; } catch (e) { return; }
+      for (let i = rs.length - 1; i >= 0; i--) if (rs[i].selectorText === sel) sh.deleteRule(i);
+    });
   }
 
   /* ---------- everything again, for a change of state or of language ---------- */
@@ -637,7 +699,7 @@
       if (act === 'remove') { removePackage(id); persist(); renderAll(); if (!ST.vol) fitAll(); }
       else {
         const k = CF_LAYERS.findIndex(function (l) { return l.id === id; });
-        if (k >= 0) { CF_LAYERS.splice(k, 1); layersChanged(); emptied(); }
+        if (k >= 0) { CF_LAYERS.splice(k, 1); layersChanged(); }
         panel();
       }
       return;
@@ -656,9 +718,12 @@
       if (l) { l.visible = !l.visible; persistLayers(); drawLayers(); panel(); }
       return;
     }
-    if (act === 'vol') { setVol(!ST.vol); return; }
+    if (act === 'vol') { setVol(!ST.vol, true); return; }
+    if (act === 'th') { goTheatre(id); return; }
+    if (act === 'day') { setDay(!ST.day); return; }
+    if (act === 'fg') { ST.cfg = !ST.cfg; renderVol(true); return; }
     const f = ST.mine ? flightOf(ST.mine) : null;
-    if (act === 'fx') { ST.fiche = false; ST.sel = null; renderVol(false); return; }
+    if (act === 'fx') { if (ST.cfg) ST.cfg = false; else { ST.fiche = false; ST.sel = null; } renderVol(true); return; }
     if (act === 'fo') { const had = !!ST.sel; ST.sel = null; ST.fiche = !ST.fiche || had; renderVol(true); return; }
     if (act === 'pass' && f) { ST.sel = null; if (ST.next < f.ll.length - 1) ST.next++; renderVol(true); return; }
     if (act === 'prev' && f) { ST.sel = null; if (ST.next > 1) ST.next--; renderVol(true); return; }
@@ -669,7 +734,10 @@
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'tb-btn mm-vol-btn'; btn.id = 'mm-vol'; btn.dataset.mm = 'vol'; btn.setAttribute('aria-pressed', 'false');
     btn.innerHTML = '<b>✈</b><span class="tb-btn-label"></span>';
-    sp.parentNode.insertBefore(btn, sp);
+    /* in a span: the bar of the Route Planner moves the buttons that follow its file group into its ⋯ menu, never a span */
+    const wrap = document.createElement('span');
+    wrap.className = 'mm-volw'; wrap.appendChild(btn);
+    sp.parentNode.insertBefore(wrap, sp);
     const panelEl = $('panel'), pn = document.createElement('div');
     pn.id = 'mm-panel';
     pn.innerHTML = '<div id="mm-body"></div><p class="mm-foot" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>' +
@@ -704,6 +772,17 @@
       if (e.key === 'ArrowDown' && e.target && e.target.id === 'btn-open') { e.preventDefault(); e.stopImmediatePropagation(); }
     }, true);
     document.addEventListener('click', onClick);
+    document.addEventListener('change', function (e) {
+      const t = e.target, k = t && t.dataset ? t.dataset.fl : null;
+      if (!k) return;
+      if (t.checked) ST.hide.delete(k); else if (FLINES.length - ST.hide.size > 1) ST.hide.add(k);
+      lsSet(KEYS.fiche, FLINES.filter(function (x) { return ST.hide.has(x); }));
+      renderVol(true);
+      const again = document.querySelector('#mm-fiche [data-fl="' + k + '"]');
+      if (again) again.focus();
+    });
+    document.addEventListener('fullscreenchange', onFs);
+    document.addEventListener('webkitfullscreenchange', onFs);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible' && ST.vol && !ST.wake) wakeRequest();
     });
@@ -717,13 +796,11 @@
       o.packages.forEach(function (raw) {
         const p = cleanStored(raw);
         if (!p || ST.pk.length >= MAX_ITEMS || ST.pk.some(function (x) { return x.id === p.id; })) return;
-        if (ST.pk.length && ST.pk[0].theatre !== p.theatre) return;
         try { decorate(p); } catch (e) { return; }
         ST.pk.push(p);
       });
     }
-    if (ST.pk.length) { RPMM.setTheatre(ST.pk[0].theatre); ST.fixed = ST.pk[0].theatre; }
-    else if (hasCf()) ST.fixed = RPMM.state().theatre;
+    ST.th = curTh();
     const c = lsGet(KEYS.col);
     const known = new Set(allFlights().map(function (f) { return f.key; }));
     if (c && c.format === 'mm-colors-v1' && isObj(c.colors)) {
@@ -733,8 +810,21 @@
     ST.pk.forEach(giveColors);
     const h = lsGet(KEYS.hidden);
     if (h && h.format === 'mm-hidden-v1' && Array.isArray(h.keys)) h.keys.forEach(function (k) { if (known.has(k)) ST.hidden.add(k); });
-    const m = lsGet(KEYS.mine);
-    if (m && m.format === 'mm-mine-v1' && typeof m.key === 'string') { const f = flightOf(m.key); if (f && !f.noRoute) ST.mine = m.key; }
+    let m = lsGet(KEYS.mine);
+    const m1 = lsGet(KEYS.mine1);
+    if (!isObj(m) && m1) {                 // the star of the first version, one flight: put under the theatre of its package
+      const f = isObj(m1) && typeof m1.key === 'string' ? flightOf(m1.key) : null;
+      m = {};
+      if (f && !f.noRoute) m[f.pkg.theatre] = m1.key;
+      lsSet(KEYS.mine, m);
+      try { localStorage.removeItem(KEYS.mine1); } catch (e) { /* kept */ }
+    }
+    if (isObj(m)) Object.keys(m).forEach(function (th) { const f = typeof m[th] === 'string' ? flightOf(m[th]) : null; if (f && !f.noRoute && f.pkg.theatre === th) ST.mines[th] = m[th]; });
+    const hf = lsGet(KEYS.fiche);
+    if (Array.isArray(hf) && hf.filter(function (k) { return FLINES.indexOf(k) >= 0; }).length < FLINES.length) hf.forEach(function (k) { if (FLINES.indexOf(k) >= 0) ST.hide.add(k); });
+    let dv = null;
+    try { dv = localStorage.getItem(KEYS.day); } catch (e) { /* no storage */ }
+    ST.day = dv === '1' || dv === '"1"';
     const v = lsGet(KEYS.vol);
     if (v && v.format === 'mm-vol-v1' && ST.mine && v.key === ST.mine) {
       const f = flightOf(ST.mine);
@@ -746,7 +836,17 @@
 
   function start() {
     chrome();
+    dropRule('#theatre, [aria-controls="tbm-list-theatre"]'); dropRule('[aria-controls="tbm-list-theme"]');
+    const tsel = $('theatre'), tbtn = document.querySelector('[aria-controls="tbm-list-theatre"]');
+    [tsel, tbtn].forEach(function (e) { if (e) e.removeAttribute('tabindex'); });
+    if (tbtn) tbtn.removeAttribute('aria-disabled');
+    window.dispatchEvent(new Event('resize'));                          // the bar of the Route Planner is made again, with the themes in it
+    tsel.addEventListener('change', onTheatre);
+    window.addEventListener('storage', onTheatre);
+    const fb = document.querySelector('.rp-full-btn');
+    if (fb) fb.addEventListener('click', function () { if (document.body.classList.contains('rp-mapfull')) fsAsk(); else fsLeave(); });
     const wantVol = restore();
+    document.body.classList.toggle('mm-jour', ST.day);
     applyBrand();
     wakeText();
     panel();

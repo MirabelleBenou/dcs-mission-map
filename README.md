@@ -3,7 +3,7 @@
 The **mission map** for DCS World: open it next to the sim during the flight and follow your route. It is **read-only** and works on **local files**, entirely in the browser — a tablet or a phone is enough, nothing is installed and nothing is uploaded.
 
 - **Flight packages.** Open one or more packages made by the Flight Configurator of DCS Mission Plan (`dcs-flight-package-v2`, and v1; a `.json`, or a `.zip` that holds `package.json`). Every flight is drawn in its own colour; mark your own flight with a star and it is drawn solid and thicker. Each point shows its time since departure (**T+**), computed from the speeds in the package. A package carries no clock time, so there is none.
-- **Layers.** Open CombatFlite layers (`.cf`) and show or hide them. The drawing tools, the ruler, the map backgrounds and the display options are those of the Route Planner.
+- **Layers.** Open CombatFlite layers (`.cf`) and show or hide them. The drawing tools, the ruler, the map backgrounds, the themes and the display options are those of the Route Planner.
 - **Flight mode.** Night red theme, full-screen map, your current leg highlighted and the next point circled; a strip at the bottom shows the passed, next and following points. The card of a point gives its MGRS, latitude and longitude, the heading and distance of the leg, DISS-15 from the first point (Mi-24P, Mi-8), altitude, T+ and magnetic variation. The screen stays on while the mode is open, where the browser allows it.
 - What you open **stays on the device** (the browser storage); reloading the page brings it back.
 - French and English, with the language button of the bar.
