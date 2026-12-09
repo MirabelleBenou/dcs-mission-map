@@ -32,3 +32,6 @@ Between two releases, the hosted version shows its build number at the bottom of
 **Built on the Route Planner**
 - Mission Map is built from the Route Planner of DCS Mission Plan `MP-V2.2.0` (its "Mission Map" profile): same map backgrounds, themes, display options, ruler and drawing tools.
 - The full-map button of the Route Planner also puts the browser in full screen, where it allows it.
+
+**Repository**
+- Releases are published by a workflow: pushing a branch `release/MM-V<x.y.z>` with the release text, the file and a manifest creates the release and its tag; finished branches are deleted after 7 days. Nothing changes in the map itself.

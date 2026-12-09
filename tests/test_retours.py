@@ -91,9 +91,27 @@ def test_the_other_theatres_line_follows_the_order_of_the_list(pages, tmp_path):
     assert theatre(pg) == 'PersianGulf' and names(pg) == ['GULF'] and other_line(pg) == 'Autres théâtres : Caucase (1) · Syrie (2)'
 
 
+def two_tabs_one_storage(pages, size, tries=8):
+    """The page of two_theatres and a second tab of the same browser on the same file, the two on the same localStorage.
+    The pages are file:// pages (origin "null" for the page, shared storage only by Chromium's grace): in about one launch out of six or eight this Chromium
+    gives the second tab a storage of its own (it stays so for the life of both tabs, and a reload does not always mend it), and then no `storage` event
+    can ever cross. That is a property of the browser, not of the page: it shows at once, as the second tab not finding the packages the first one
+    wrote. Such a pair is dropped and a new one is made; nothing is waited for blindly."""
+    for _ in range(tries):
+        pg = two_theatres(pages, size)
+        pg2 = pg.context.new_page()
+        pg2.on('pageerror', lambda e: pg.mm_errors.append('tab2: ' + str(e)))
+        pg2.goto(_banc.DIST.as_uri())
+        pg2.evaluate('RPMM.ready')
+        if pg.evaluate("__realLS.getItem('mm.mm_packages_v1')") is not None and pg2.evaluate("__realLS.getItem('mm.mm_packages_v1')") is not None:
+            return pg, pg2
+        pg.context.close()                                                  # a context of its own: it takes both tabs
+    pytest.fail('no pair of tabs on one storage after %d tries' % tries)
+
+
 def test_theatre_changes_from_everywhere(pages, size):
     """The <select>, the list of the bar, another tab, the page itself: the panel and the map follow each time."""
-    pg = two_theatres(pages, size)
+    pg, pg2 = two_tabs_one_storage(pages, size)
     assert theatre(pg) == 'Caucasus' and names(pg) == CAUCASUS_ONLY
     sel = pg.evaluate("el => [getComputedStyle(el).pointerEvents, el.tabIndex, el.hasAttribute('aria-disabled')]", pg.query_selector('#theatre'))
     trig = pg.evaluate("el => [getComputedStyle(el).pointerEvents, el.tabIndex, el.hasAttribute('aria-disabled')]", pg.query_selector('[aria-controls="tbm-list-theatre"]'))
@@ -103,10 +121,6 @@ def test_theatre_changes_from_everywhere(pages, size):
     bar_pick(pg, 'theatre', option_index(pg, 'Caucasus'))                   # the list of the bar
     assert theatre(pg) == 'Caucasus' and names(pg) == CAUCASUS_ONLY and len(traces(pg)) == 1
     # another tab of the same browser changes the theatre
-    pg2 = pg.context.new_page()
-    pg2.on('pageerror', lambda e: pg.mm_errors.append('tab2: ' + str(e)))
-    pg2.goto(_banc.DIST.as_uri())
-    pg2.evaluate('RPMM.ready')
     pg2.evaluate("RPMM.setTheatre('Syria')")
     pg.wait_for_function("() => RPMM.state().theatre === 'Syria'")
     pg.wait_for_function("() => document.querySelectorAll('[data-mm-fl]').length === 4")
