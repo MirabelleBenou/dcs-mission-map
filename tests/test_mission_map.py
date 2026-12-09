@@ -14,7 +14,7 @@ import _banc
 from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, flights, open_files, real_keys, record, reload, rp_tplus, sample_flights, tap, toast, traces, wait_idle)
 
 PALETTE = ['#b3261e', '#1f5fa8', '#2e7d32', '#7b3fa0', '#c77700']
-MSG_CAUCASUS = 'Carte passée sur Caucasus.'
+MSG_CAUCASUS = 'Carte passée sur Caucase (Caucasus).'
 
 
 def tplus(sec):
@@ -90,7 +90,7 @@ def test_open_the_five_pieces(pages, size):
     assert fc2.value.is_multiple()
     fc2.value.set_files([str(SAMPLES / n) for n in FIVE])
     wait_idle(pg)
-    assert toast(pg) == 'Carte passée sur Syria.'                           # the Caucasus package is accepted, the layer (the last file that names a theatre) brings the map back to Syria
+    assert toast(pg) == 'Carte passée sur Syrie (Syria).'                           # the Caucasus package is accepted, the layer (the last file that names a theatre) brings the map back to Syria
     assert pg.evaluate('RPMM.state().theatre') == 'Syria'
     fl = flights(pg)
     assert [f['name'] for f in fl] == ['CAESAR', 'SOKOL', 'GRACH', 'BERKUT']
@@ -503,15 +503,17 @@ def test_flight_mode(pages, size):
     w, h, touch = size
     pg = pages(w, h, touch, init=WAKE)
     open_files(pg, ['package_caesar.json', 'package_sokol_grach.json'])
-    # without my flight: a message, nothing else
+    # without my flight: flight mode opens all the same (its strip says so), and closes
     tap(pg, '#mm-vol')
-    assert toast(pg) == "Choisissez d'abord votre vol : ★ dans la liste."
-    assert not pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('__wake.requests') == 0
+    pg.wait_for_function('() => __wake.requests === 1')
+    assert pg.evaluate('document.body.classList.contains("mm-vol")')
+    tap(pg, '#mm-vol')
+    assert not pg.evaluate('document.body.classList.contains("mm-vol")')
     theatre, cf = sample_flights('package_caesar.json')
     caesar = cf[0]['points']
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
-    pg.wait_for_function('() => __wake.requests === 1')
+    pg.wait_for_function('() => __wake.requests === 2')
     assert pg.evaluate('document.body.classList.contains("mm-vol")')
     dark = pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor")
     assert dark == 'rgb(20, 12, 10)'
@@ -631,7 +633,7 @@ def test_flight_mode_hidden_flight_still_drawn(pages):
     assert len(traces(pg)) == 1
 
 
-def test_no_flight_left_ends_flight_mode(pages):
+def test_no_flight_left_flight_mode_opens_without_one(pages):
     pg = pages(1280, 800, False)
     open_files(pg, ['package_caesar.json'])
     tap(pg, '[data-mm=star]')
@@ -641,8 +643,8 @@ def test_no_flight_left_ends_flight_mode(pages):
     tap(pg, '#mm-vol')
     tap_confirm(pg, '[data-mm=remove]')
     assert not pg.evaluate('document.body.classList.contains("mm-vol")')
-    tap(pg, '#mm-vol')
-    assert toast(pg).startswith('Choisissez')
+    tap(pg, '#mm-vol')                                                  # no package, no star: the mode opens all the same
+    assert pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('document.querySelectorAll("#mm-band .c.none").length') == 1
 
 
 # ---------------------------------------------------------------- the two languages

@@ -27,7 +27,7 @@
       'src.drawn': 'dessiné',
       'import': '+ Ouvrir un paquet ou un calque',
       'readonly': 'Lecture seule : les routes des paquets ne se modifient pas. Le dessin et la règle restent ceux du Route Planner.',
-      'vol.choose': 'Choisissez d\'abord votre vol : ★ dans la liste.',
+      'vol.none': 'Aucun vol choisi — ★ dans la liste', 'charts': 'Charts — {name}',
       'band.prev': 'Passé ✓', 'band.next': 'Prochain · {name}', 'band.after': 'Ensuite', 'band.back': 'Point précédent', 'band.pass': 'Point passé',
       'wake.on': 'ÉCRAN GARDÉ ALLUMÉ', 'wake.off': 'ÉCRAN : VEILLE DU SYSTÈME',
       'f.close': 'Fermer', 'f.geo': 'Géographiques', 'f.leg': 'Branche {a} à {b}', 'f.hdg.t': 'cap vrai', 'f.hdg.m': 'cap mag.',
@@ -57,7 +57,7 @@
       'src.drawn': 'drawn',
       'import': '+ Open a package or a layer',
       'readonly': 'Read-only: the routes of the packages cannot be edited. Drawing and the ruler stay those of the Route Planner.',
-      'vol.choose': 'First choose your flight: ★ in the list.',
+      'vol.none': 'No flight chosen — ★ in the list', 'charts': 'Charts — {name}',
       'band.prev': 'Passed ✓', 'band.next': 'Next · {name}', 'band.after': 'Then', 'band.back': 'Previous point', 'band.pass': 'Point passed',
       'wake.on': 'SCREEN KEPT ON', 'wake.off': 'SCREEN: SYSTEM SLEEP',
       'f.close': 'Close', 'f.geo': 'Lat / long', 'f.leg': 'Leg {a} to {b}', 'f.hdg.t': 'true hdg', 'f.hdg.m': 'mag. hdg',
@@ -108,6 +108,11 @@
   function altTxt(q) { return Math.round(q.alt) + ' ' + (q.altType === 'RADIO' ? tr('m.agl') : tr('m')); }
   function theatreKnown(id) { return typeof id === 'string' && THEATRES.some(function (x) { return x.id === id; }); }
   function curTh() { return RPMM.state().theatre; }
+  /* the label of a theatre as the list of the Route Planner writes it, then its identifier when that says something more */
+  function thName(id) {
+    const o = Array.from($('theatre').options).find(function (x) { return x.value === id; }), lbl = o ? o.textContent.trim() : '';
+    return lbl && lbl !== id ? lbl + ' (' + id + ')' : id;
+  }
   function mqPhone() { return window.matchMedia('(max-width: 599.98px)').matches; }
 
   /* ---------- the state ---------- */
@@ -123,6 +128,9 @@
     th: null,              // the theatre of the map as last seen (the Route Planner's: RPMM.state().theatre)
     want: null,            // the theatre named by the last file accepted in the opening in progress
     vol: false, next: 1, sel: null, fiche: true, cfg: false, day: false, fs: false,
+    pre: false,            // the full map of the Route Planner as it was when flight mode opened
+    syn: false,            // a click Mission Map sends itself to the full-map button
+    chartAt: null,         // the point of the card that the charts button was made for
     hide: new Set(),       // the lines of the point card that are hidden (FLINES)
     arm: null,             // { id, until }: a Remove waiting for its second touch
     lyr: [],               // the Leaflet groups drawn for the flights
@@ -316,10 +324,10 @@
       if (ST.sel && ST.sel.key === f.key) ST.sel = null;
     });
   }
-  /* my flight is gone, or has fewer points: the mode goes with it, the next point stays inside the route */
+  /* my flight is gone, or has fewer points: the star goes (flight mode stays, without a chosen flight), the next point stays inside the route */
   function clampMine() {
     const f = ST.mine ? flightOf(ST.mine) : null;
-    if (!f || f.noRoute) { ST.mine = null; if (ST.vol) setVol(false); return; }
+    if (!f || f.noRoute) { ST.mine = null; return; }
     ST.next = Math.max(1, Math.min(f.ll.length - 1, ST.next));
     if (ST.sel) { const s = flightOf(ST.sel.key); if (!s || !s.ll[ST.sel.i]) ST.sel = null; }
   }
@@ -362,7 +370,7 @@
         if (r.err) msgs.push(tr(r.err, r.args)); else if (r.ok) added = true;
       }
       if (added) {
-        if (ST.want && ST.want !== curTh()) { goTheatre(ST.want); moved = tr('th.moved', { theatre: ST.want }); }
+        if (ST.want && ST.want !== curTh()) { goTheatre(ST.want); moved = tr('th.moved', { theatre: thName(ST.want) }); }
         persist(); renderAll(); if (!ST.vol) fitAll();
       }
       if (ST.storePending && !ST.storeWarned) msgs.push(tr('err.store'));
@@ -506,17 +514,33 @@
   /* ---------- flight mode: the strip, the card ---------- */
   function band() {
     const f = ST.mine ? flightOf(ST.mine) : null, b = $('mm-band');
-    if (!f || f.noRoute) { b.innerHTML = ''; return; }
+    const dn = tr(ST.day ? 'night' : 'day');
+    const dayBtn = '<button type="button" data-mm="day" title="' + mmEsc(dn) + '" aria-label="' + mmEsc(dn) + '">' + (ST.day ? '☾' : '☀') + '</button>';
+    b.classList.toggle('none', !f || f.noRoute);
+    if (!f || f.noRoute) { b.innerHTML = dayBtn + '<div class="c none"><span>' + mmEsc(tr('vol.none')) + '</span></div>'; return; }
     const cell = function (cls, lbl, i, attr) {
       const q = f.points[i];
       return q ? '<div class="c ' + cls + '"' + (attr || '') + '><small>' + mmEsc(lbl) + '</small><b>' + mmEsc(q.name) + '</b><span>' + mmEsc(f.tp[i] + ' · ' + altTxt(q)) + '</span></div>'
         : '<div class="c ' + cls + '"' + (attr || '') + '><small>' + mmEsc(lbl) + '</small><b>—</b></div>';
     };
-    const dn = tr(ST.day ? 'night' : 'day');
-    b.innerHTML = '<button type="button" data-mm="day" title="' + mmEsc(dn) + '" aria-label="' + mmEsc(dn) + '">' + (ST.day ? '☾' : '☀') + '</button>' +
+    b.innerHTML = dayBtn +
       '<button type="button" data-mm="prev" title="' + mmEsc(tr('band.back')) + '" aria-label="' + mmEsc(tr('band.back')) + '">◀</button>' + cell('prev', tr('band.prev'), ST.next - 1) +
       cell('next', tr('band.next', { name: f.name }), ST.next, ' data-mm="fo"') + cell('after', tr('band.after'), ST.next + 1) +
       '<button type="button" data-mm="pass" title="' + mmEsc(tr('band.pass')) + '" aria-label="' + mmEsc(tr('band.pass')) + '">▶</button>';
+  }
+  /* the airfield a point stands on: the nearest icon of the airfields pane within 3 km, measured by Leaflet alone (the position of the icon, then the distance); the Route Planner opens its charts when the icon is clicked */
+  const AF_NEAR = 3000;
+  function airfieldAt(ll) {
+    const pane = map.getPane('airfields');
+    let best = null;
+    if (!pane || !ll) return null;
+    Array.from(pane.querySelectorAll('.af-icon')).forEach(function (el) {
+      const pos = L.DomUtil.getPosition(el), name = el.getAttribute('title');
+      if (!pos || !name) return;
+      const d = map.distance(map.layerPointToLatLng(pos), ll);
+      if (d <= AF_NEAR && (!best || d < best.d)) best = { el: el, name: name, d: d };
+    });
+    return best;
   }
   function selPoint() {
     if (ST.sel) return ST.sel;
@@ -551,6 +575,9 @@
       h += '<label class="mf-c"><input type="checkbox" data-fl="' + FLINES[k] + '"' + (ST.hide.has(FLINES[k]) ? '' : ' checked') + (shown.length === 1 && shown[0] === FLINES[k] ? ' disabled' : '') + '>' + mmEsc(t) + '</label>';
     });
     else shown.forEach(function (k) { if (rows[k]) h += rows[k]; });
+    ST.chartAt = null;
+    const af = ST.cfg ? null : airfieldAt(f.ll[i]);
+    if (af) { ST.chartAt = f.ll[i]; h += '<button type="button" class="mf-charts" data-mm="charts">' + mmEsc(tr('charts', { name: af.name })) + '</button>'; }
     el.innerHTML = h;
     el.hidden = false;
     return { f: f, i: i };
@@ -612,21 +639,31 @@
     if (!ex || !fsActive()) return;
     try { const r = ex.call(document); if (r && r.catch) r.catch(function () { /* left already */ }); } catch (e) { /* left already */ }
   }
-  /* the system left the full screen (Android back, Esc): outside flight mode the full map of the Route Planner goes with it, by its own button */
+  /* the full map of the Route Planner (body.rp-mapfull) is only ever changed by a click on its own button, which also draws its icon: Mission Map sends that click (marked, so its own listener lets it go) */
+  function mapFull() { return document.body.classList.contains('rp-mapfull'); }
+  function mapFullTo(on) {
+    const b = document.querySelector('.rp-full-btn');
+    if (!b || mapFull() === on) return;
+    ST.syn = true;
+    try { b.click(); } finally { ST.syn = false; }
+  }
+  /* the system left the full screen (Android back, Esc): the full map of the Route Planner goes with it, in flight mode as outside it */
   function onFs() {
     if (fsActive()) return;
     ST.fs = false;
-    const b = document.querySelector('.rp-full-btn');
-    if (!ST.vol && b && document.body.classList.contains('rp-mapfull')) b.click();
+    mapFullTo(false);
   }
 
   function setVol(on, gesture) {
     const btn = $('mm-vol');
     if (on) {
-      const f = ST.mine ? flightOf(ST.mine) : null;
-      if (!f || f.noRoute) { showToast(tr('vol.choose')); return; }
+      ST.pre = mapFull();
       if (gesture) fsAsk();
-    } else fsLeave();
+      if (ST.fs) mapFullTo(true);       // the full screen is asked: the map of the Route Planner is full, its icon says "leave"
+    } else {
+      if (ST.pre) mapFullTo(true); else { mapFullTo(false); fsLeave(); }       // what it was before flight mode comes back; the full screen stays when the map was full before
+      ST.pre = false;
+    }
     ST.vol = on; ST.cfg = false;
     document.body.classList.toggle('mm-vol', on);
     btn.setAttribute('aria-pressed', String(on));
@@ -708,7 +745,6 @@
       ST.mine = ST.mine === key ? null : key;
       if (ST.mine) { ST.hidden.delete(key); ST.next = 1; }
       ST.sel = null;
-      if (!ST.mine && ST.vol) setVol(false);
       persist(); panel(); renderVol(false); return;
     }
     if (act === 'eye') { if (ST.hidden.has(key)) ST.hidden.delete(key); else ST.hidden.add(key); persist(); panel(); draw(); return; }
@@ -721,6 +757,7 @@
     if (act === 'vol') { setVol(!ST.vol, true); return; }
     if (act === 'th') { goTheatre(id); return; }
     if (act === 'day') { setDay(!ST.day); return; }
+    if (act === 'charts') { const af = ST.chartAt ? airfieldAt(ST.chartAt) : null; if (af) af.el.click(); return; }
     if (act === 'fg') { ST.cfg = !ST.cfg; renderVol(true); return; }
     const f = ST.mine ? flightOf(ST.mine) : null;
     if (act === 'fx') { if (ST.cfg) ST.cfg = false; else { ST.fiche = false; ST.sel = null; } renderVol(true); return; }
@@ -826,9 +863,9 @@
     try { dv = localStorage.getItem(KEYS.day); } catch (e) { /* no storage */ }
     ST.day = dv === '1' || dv === '"1"';
     const v = lsGet(KEYS.vol);
-    if (v && v.format === 'mm-vol-v1' && ST.mine && v.key === ST.mine) {
-      const f = flightOf(ST.mine);
-      if (isNum(v.i)) ST.next = Math.max(1, Math.min(f.ll.length - 1, Math.floor(v.i)));
+    if (v && v.format === 'mm-vol-v1' && (v.key || null) === (ST.mine || null)) {
+      const f = ST.mine ? flightOf(ST.mine) : null;
+      if (f && isNum(v.i)) ST.next = Math.max(1, Math.min(f.ll.length - 1, Math.floor(v.i)));
       return v.on === true;
     }
     return false;
@@ -844,7 +881,8 @@
     tsel.addEventListener('change', onTheatre);
     window.addEventListener('storage', onTheatre);
     const fb = document.querySelector('.rp-full-btn');
-    if (fb) fb.addEventListener('click', function () { if (document.body.classList.contains('rp-mapfull')) fsAsk(); else fsLeave(); });
+    if (fb) fb.addEventListener('click', function () { if (ST.syn) return; if (mapFull()) fsAsk(); else fsLeave(); });
+    window.addEventListener('focus', onTheatre);
     const wantVol = restore();
     document.body.classList.toggle('mm-jour', ST.day);
     applyBrand();

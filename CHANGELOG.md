@@ -24,8 +24,9 @@ Between two releases, the hosted version shows its build number at the bottom of
 - Open CombatFlite layers (`.cf`) and show or hide them; the drawing tools of the Route Planner stay available.
 
 **Flight mode**
-- ✈ Flight: night red theme, or a day mode in the colours of the chosen theme; the map takes the whole screen, and the browser goes full screen where it allows it; your current leg highlighted and the next point circled; the strip at the bottom shows the passed, next and following points; ◀ ▶ move the next point by hand.
-- The point card: MGRS, latitude and longitude, heading and distance of the leg, DISS-15 from the first point (Mi-24P, Mi-8), altitude, T+ and magnetic variation; on a phone the map recentres on the point above the card; ⚙ chooses the lines it shows, kept on this device.
+- ✈ Flight: night red theme, or a day mode in the colours of the chosen theme; the map takes the whole screen, and the browser goes full screen where it allows it; your current leg highlighted and the next point circled; the strip at the bottom shows the passed, next and following points; ◀ ▶ move the next point by hand. It opens even before you choose your flight (★): the strip then only says that no flight is chosen.
+- In flight mode, the full-map button shows whether the page is in full screen; touch it to leave full screen and stay in flight mode.
+- The point card: MGRS, latitude and longitude, heading and distance of the leg, DISS-15 from the first point (Mi-24P, Mi-8), altitude, T+ and magnetic variation; on a phone the map recentres on the point above the card; ⚙ chooses the lines it shows, kept on this device; a point on an airfield offers the airfield's charts, as the Route Planner shows them.
 - The screen stays on while flight mode is open, where the browser allows it.
 
 **Built on the Route Planner**

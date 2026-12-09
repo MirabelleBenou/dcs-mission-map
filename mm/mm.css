@@ -77,12 +77,16 @@ body.mm-vol .mm-band { display: grid; position: fixed; left: 0; right: 0; bottom
 .mm-band .c.next { border-color: #d4553f; background: rgba(122,30,18,.25); }
 .mm-band .c.next b { font-size: 26px; color: #fff0ea; }
 .mm-band .c.prev { opacity: .55; }
+/* flight mode without a chosen flight: the day/night button and one cell that says so */
+body.mm-vol .mm-band.none { grid-template-columns: 64px 1fr; }
+.mm-band .c.none span { font-size: 16px; white-space: normal; overflow: visible; }
 .mm-wake { position: fixed; right: 12px; bottom: 104px; z-index: 1200; display: none; padding: 6px 10px; border: 1px solid #5a1a12; background: rgba(16,8,6,.9);
   color: #8a4636; font: 700 10px var(--f-ui); letter-spacing: 1.5px; }
 body.mm-vol .mm-wake { display: block; }
 body.mm-vol .mm-wake.ok { color: #d4553f; }
 @media (max-width: 599.98px) {
   body.mm-vol .mm-band { grid-template-columns: 56px 56px 1fr 56px; }
+  body.mm-vol .mm-band.none { grid-template-columns: 56px 1fr; }
   body.mm-vol .mm-band .c.prev, body.mm-vol .mm-band .c.after { display: none; }
   body.mm-vol .mm-band .c.next b { font-size: 24px; }
 }
@@ -112,6 +116,8 @@ body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
 .mf-r.big b { font: 700 22px var(--f-typewriter, monospace); color: #ffcbbd; letter-spacing: 1px; }
 .mf-r.three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; border-bottom: 0; }
 .mf-r.three span { font-size: 16px; color: #ffcbbd; }
+.mf-charts { display: block; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-top: 1px solid #5a1a12; background: rgba(122,30,18,.35); color: #fff0ea;
+  font: 700 14px var(--f-typewriter, monospace); letter-spacing: 1px; text-align: center; cursor: pointer; }
 body.mm-vol .mm-band .c.next { cursor: pointer; }
 body.mm-vol .mm-wake { bottom: auto; top: calc(var(--mp-top, 60px) + 64px); }
 @media (max-width: 599.98px) {
@@ -128,4 +134,5 @@ body.mm-jour .mm-band .c small, body.mm-jour .mf-r small, body.mm-jour .mm-band 
 body.mm-jour .mm-band .c b, body.mm-jour .mf-r.big b, body.mm-jour .mf-r.three span, body.mm-jour .mf-h b, body.mm-jour .mf-c { color: var(--ink, #1f1c16); }
 body.mm-jour .mm-band .c.next { border-color: var(--amber-dark, #8a5e15); background: rgba(192,137,42,.25); }
 body.mm-jour .mm-fiche { border-color: var(--amber-dark, #8a5e15); }
+body.mm-jour .mf-charts { background: var(--paper, #d8c9a5); color: var(--ink, #1f1c16); border-top-color: var(--paper-dark, #b8a77c); }
 body.mm-jour .mm-wake.ok { color: var(--amber-dark, #8a5e15); }
