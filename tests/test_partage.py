@@ -1,4 +1,5 @@
 """Mission Map shared through the Squadron Ready Room: the durable rules, one test each (a fake server in tests/_banc.py: the page, /api/*, and the stream)."""
+import hashlib
 import json
 import re
 from urllib.parse import urlsplit, parse_qs
@@ -89,7 +90,7 @@ def test_b_a_package_per_deposit_with_who_dropped_it(shared):
     settle(pg)
     rows = pk_rows(pg)
     assert [r['nom'] for r in rows] == ['paquet_caesar.json', 'paquet_volk.json', 'paquet_orel.json']          # the oldest first
-    assert [r['who'] for r in rows] == ['Toi', 'VOLK', 'OREL']                                                   # the squadron prefix is taken off; mine reads « Toi »
+    assert [r['who'] for r in rows] == ['Toi', 'VOLK', 'OREL']                                                   # the role prefix is taken off; mine reads « Toi »
     assert [r['mien'] for r in rows] == [True, False, False]
     assert [r['acts'] for r in rows] == [['replace', 'remove'], [], ['remove']]                                   # Replace on mine, Remove where peut_retirer
     assert re.fullmatch(r'\d\d:\d\d', rows[0]['time'])
@@ -120,6 +121,12 @@ def test_d_a_message_of_another_occurrence_asks_nothing_and_ours_reads_what_chan
     pg = shared(1280, 800, False, query=QUERY, setup=seed_depots)
     srv = pg.mm_srv
     settle(pg)
+    lists0 = len(reqs(srv, 'GET', r'/depots$'))
+    srv.add('paquet', 'paquet_late.json', CAESAR.replace(b'CAESAR', b'LATE'), who='VOLK')         # deposited between the first list and the opening of the stream
+    srv.sse_open()                                                                                   # the stream opens for the first time: one list, and the deposit shows without a message
+    pg.wait_for_function("() => document.querySelector('#mm-sec-pk').textContent.includes('paquet_late.json')")
+    settle(pg)
+    assert len(reqs(srv, 'GET', r'/depots$')) == lists0 + 1
     n = len(srv.log)
     srv.invalidate('e2000000-0000-4000-8000-000000000002', srv.OC)
     srv.invalidate(srv.EV, '2026-12-13')
@@ -141,6 +148,14 @@ def test_d_a_message_of_another_occurrence_asks_nothing_and_ours_reads_what_chan
 
 # ---------------------------------------------------------------- (e) my drawing is one deposit, sent 3 s after the last change
 
+OTHER_LAYER = {'format': 'dcs-layers-v1', 'layers': [{'id': 'lay-z', 'name': 'Zones', 'visible': True, 'source': {'kind': 'combatflite', 'file': 'z.cf'},
+               'items': [{'id': 'it1', 'type': 'point', 'name': 'P0', 'lat': 35.0, 'lon': 33.0, 'kind': 'other', 'note': '', 'color': '#ff0000'}]}]}
+
+
+def eye(page, layer_id):
+    page.click('[data-mm-ly="%s"] [data-mm=lyeye]' % layer_id)
+
+
 def test_e_the_drawing_is_deposited_after_three_seconds(shared):
     pg = shared(1280, 800, False, query=QUERY, clock=True)
     srv = pg.mm_srv
@@ -150,23 +165,88 @@ def test_e_the_drawing_is_deposited_after_three_seconds(shared):
     draw_point(pg, 35.2, 33.3)
     pg.clock.fast_forward(2000)
     assert reqs(srv, 'POST') == []                          # 3 s from the LAST change
+    mine = pg.evaluate("drDrawn()[0].id")
+    eye(pg, mine)                                            # the eye is a setting of the screen: it runs nothing out, and starts nothing
     pg.clock.fast_forward(1500)
-    pg.wait_for_function("() => true")
+    pg.wait_for_timeout(150)
     settle(pg)
     posts = reqs(srv, 'POST')
     assert len(posts) == 1 and posts[0]['q'] == {'kind': 'calque', 'nom': 'Dessin de GROM'}
     body = json.loads(posts[0]['body'])
     assert body['format'] == 'dcs-layers-v1' and [l['source']['kind'] for l in body['layers']] == ['drawn'] and len(body['layers'][0]['items']) == 2
+    assert [l['visible'] for l in body['layers']] == [True] and pg.evaluate("drDrawn().map(l => l.visible)") == [False]       # hidden here, deposited visible
+    n = len(srv.log)
+    pg.clock.fast_forward(5000)
+    pg.wait_for_timeout(100)
+    assert len(srv.log) == n                                 # hiding it again, or showing it, asks nothing
+    eye(pg, mine)
+    pg.clock.fast_forward(5000)
+    pg.wait_for_timeout(100)
+    assert len(srv.log) == n
     refresh(pg)
+    assert pg.evaluate("drDrawn().map(l => l.visible)") == [True]
+    # the layers of the others keep the eye of this screen from one list to the next; one that arrives is visible
+    dep = srv.add('calque', 'z.cf', OTHER_LAYER, who='VOLK')
+    refresh(pg)
+    other = 'd' + dep['id'] + ':lay-z'
+    assert pg.evaluate("id => CF_LAYERS.find(l => l.id === id).visible", other) is True
+    eye(pg, other)
+    assert pg.evaluate("id => CF_LAYERS.find(l => l.id === id).visible", other) is False
+    changed = dict(OTHER_LAYER, layers=[dict(OTHER_LAYER['layers'][0], name='Zones 2')])
+    dep['_raw'] = json.dumps(changed).encode()
+    dep['sha256'] = hashlib.sha256(dep['_raw']).hexdigest()
+    refresh(pg)
+    assert pg.evaluate("id => { const l = CF_LAYERS.find(l => l.id === id); return [l.name, l.visible]; }", other) == ['Zones 2', False]
+    assert len(reqs(srv, 'POST')) == 1 and reqs(srv, 'PUT') == []
+    # three changes inside 2 s: one PUT, 3 s after the last
     draw_point(pg, 35.3, 33.4)
-    pg.clock.fast_forward(3500)
+    pg.clock.fast_forward(700)
+    draw_point(pg, 35.4, 33.5)
+    pg.clock.fast_forward(700)
+    draw_point(pg, 35.5, 33.6)
+    pg.clock.fast_forward(2900)
+    assert reqs(srv, 'PUT') == []
+    pg.clock.fast_forward(200)
+    pg.wait_for_timeout(150)
     settle(pg)
     puts = reqs(srv, 'PUT')
-    assert len(puts) == 1 and puts[0]['path'] == '/api/depots/' + srv.depots[(srv.EV, srv.OC)][0]['id'] and 'nom' not in puts[0]['q'] and len(reqs(srv, 'POST')) == 1
-    pg.evaluate("CF_LAYERS.forEach(l => { l.items = []; }); persistLayers()")        # everything erased
+    mine_dep = [d for d in srv.depots[(srv.EV, srv.OC)] if d['mien']][0]
+    assert len(puts) == 1 and puts[0]['path'] == '/api/depots/' + mine_dep['id'] and 'nom' not in puts[0]['q'] and len(reqs(srv, 'POST')) == 1
+    assert len(json.loads(puts[0]['body'])['layers'][0]['items']) == 5
+    pg.evaluate("CF_LAYERS.filter(l => l.source.kind === 'drawn').forEach(l => { l.items = []; }); persistLayers()")        # everything erased
     pg.clock.fast_forward(3500)
+    pg.wait_for_timeout(150)
     settle(pg)
-    assert len(reqs(srv, 'DELETE')) == 1 and srv.depots[(srv.EV, srv.OC)] == []
+    assert len(reqs(srv, 'DELETE')) == 1 and [d for d in srv.depots[(srv.EV, srv.OC)] if d['mien']] == []
+    # a list that was asked for before my drawing was sent, and is read after: it says nothing of my drawing
+    srv.hold.add('list')
+    n_lists = len(reqs(srv, 'GET', r'/depots$'))
+    srv.invalidate()
+    pg.wait_for_timeout(150)
+    assert len(reqs(srv, 'GET', r'/depots$')) == n_lists + 1          # on its way, answered with a state that has no drawing of mine
+    posts0, puts0 = len(reqs(srv, 'POST')), len(reqs(srv, 'PUT'))
+    draw_point(pg, 35.6, 33.7)
+    pg.clock.fast_forward(3500)
+    pg.wait_for_timeout(150)
+    draw_point(pg, 35.7, 33.8)
+    pg.clock.fast_forward(3500)
+    pg.wait_for_timeout(150)
+    assert len(reqs(srv, 'POST')) == posts0 + 1 and len(reqs(srv, 'PUT')) == puts0 + 1
+    srv.release()                                                      # the old list arrives, after the POST and the PUT
+    pg.wait_for_timeout(150)
+    assert pg.evaluate("drDrawn().map(l => l.items.length)") == [2]       # my last drawing is still on the screen
+    draw_point(pg, 35.8, 33.9)
+    pg.clock.fast_forward(3500)
+    pg.wait_for_timeout(150)
+    srv.hold.clear()
+    srv.release()
+    pg.wait_for_timeout(150)
+    settle(pg)
+    pg.clock.fast_forward(5000)
+    pg.wait_for_timeout(150)
+    assert len(reqs(srv, 'POST')) == posts0 + 1 and len(reqs(srv, 'PUT')) == puts0 + 2          # no second POST: the deposit is the one that was made
+    assert pg.evaluate("drDrawn().map(l => l.items.length)") == [3]
+    assert len([d for d in srv.depots[(srv.EV, srv.OC)] if d['mien']]) == 1
 
 
 # ---------------------------------------------------------------- (f) the connection drops and comes back
@@ -177,19 +257,28 @@ def test_f_interruption_and_return(shared):
     settle(pg)
     flights = pg.evaluate("document.querySelectorAll('.mm-trace').length")
     assert flights >= 2 and not pg.evaluate("document.querySelector('#mm-share').classList.contains('off')")
+    pg.evaluate("window.__t = []; const o = window.showToast; window.showToast = function (m) { window.__t.push(String(m)); return o.apply(this, arguments); }; 0")
+    srv.sse_fail()
+    srv.sse_fail()
     srv.sse_fail()
     assert pg.evaluate("document.querySelector('#mm-share').classList.contains('off')")
     assert pg.text_content('#mm-share span') == 'Partage interrompu' and _banc.toast(pg) == "Partage interrompu : la carte garde ce qu'elle a."
     assert pg.evaluate("document.querySelectorAll('.mm-trace').length") == flights                  # the map keeps what it has
     srv.down.add('list')
+    draw_point(pg)                                                                                  # drawn during the interruption: it waits
     n = len(srv.log)
     pg.clock.fast_forward(15500)
     pg.wait_for_timeout(100)
     assert len(srv.log) > n and pg.evaluate("document.querySelector('#mm-share').classList.contains('off')")
+    assert reqs(srv, 'POST') == []
     srv.down.discard('list')
     srv.sse_open()
     pg.wait_for_function("() => !document.querySelector('#mm-share').classList.contains('off')")
-    assert _banc.toast(pg) == 'Partage rétabli.' and pg.text_content('#mm-share span').startswith('Partagé')
+    assert _banc.toast(pg) == 'Partage rétabli.'
+    pg.wait_for_timeout(150)
+    assert len(reqs(srv, 'POST')) == 1                                                              # and it goes when the sharing is back
+    lost = pg.evaluate("window.__t.filter(m => m.indexOf('interrompu') >= 0)")
+    assert lost == ["Partage interrompu : la carte garde ce qu'elle a."]                           # said once for the whole interruption and pg.text_content('#mm-share span').startswith('Partagé')
     settle(pg)
     assert pg.evaluate("document.querySelectorAll('.mm-trace').length") == flights
 

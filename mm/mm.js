@@ -186,8 +186,13 @@
     sig: '', laySig: '', applied: false, restored: false,
     off: false, toldSession: false, retry: 0, es: null, busy: false, again: false,
     ren: null,             // { value }: the name of my drawing being edited
+    others: [],            // the layers of the other deposits, as CF_LAYERS holds them (read-only copies)
+    snap: [],              // my drawn layers, as the last change of this page left them
+    arr: null,             // the array CF_LAYERS was when the page last set it (another one: the Route Planner replaced it)
+    vis: new Map(),        // layer id -> the eye of this screen (the layers of the others keep it from one list to the next); in memory only
+    wrapped: false, logged: false, guarding: false,
     kept: { mines: {}, hidden: [], colors: {} },       // what the device settings hold for flights this session does not know (a shared session writes them back as they were)
-    dr: { id: null, nom: '', sha: '', body: '', fp: '[]', dirty: false, timer: 0, busy: 0 }       // my drawing deposit
+    dr: { id: null, nom: '', sha: '', body: '', fp: '[]', dirty: false, last: '', timer: 0, busy: 0, done: 0 }       // my drawing deposit
   };
 
   /* ---------- the storage: what the page keeps (the profile prefixes every key with "mm.") ---------- */
@@ -289,7 +294,9 @@
   }
   function allFlights() { const a = []; ST.pk.forEach(function (p) { p.fl.forEach(function (f) { a.push(f); }); }); return a; }
   function pkHere() { return ST.pk.filter(function (p) { return p.theatre === curTh(); }); }
-  function shownFlights() { return allFlights().filter(function (f) { return f.pkg.theatre === curTh(); }); }
+  /* a package of another theatre than the mission's: listed, never drawn (only when the mission has a theatre; without one the page does what it does today) */
+  function isOther(p) { return SH.mode === 'shared' && !!SH.theatre && !p.bad && p.theatre !== SH.theatre; }
+  function shownFlights() { return allFlights().filter(function (f) { return f.pkg.theatre === curTh() && !isOther(f.pkg); }); }
   function flightOf(key) { return allFlights().find(function (f) { return f.key === key; }) || null; }
   function total() { return ST.pk.length + CF_LAYERS.filter(function (l) { return l.source && l.source.kind === 'combatflite'; }).length; }
 
@@ -522,11 +529,12 @@
     ST.lsig = layersSig();
     if (SH.mode === 'choose') { $('mm-body').innerHTML = chooseHtml(); return; }
     if (SH.mode === 'shared' && SH.denied) { $('mm-body').innerHTML = deniedHtml(); return; }
-    const shared = SH.mode === 'shared', here = shared ? ST.pk : pkHere(), nFl = shownFlights().length, one = CURRENT_LANG === 'fr' ? nFl < 2 : nFl === 1;
+    const shared = SH.mode === 'shared', byMission = shared && !!SH.theatre;
+    const here = byMission ? ST.pk : shared ? ST.pk.filter(function (p) { return p.bad || p.theatre === curTh(); }) : pkHere(), nFl = shownFlights().length, one = CURRENT_LANG === 'fr' ? nFl < 2 : nFl === 1;
     let h = shared ? bandHtml() : '<p class="mm-local">' + mmEsc(tr('local')) + '</p>';
     h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(tr(one ? 'n.fl.1' : 'n.fl.n', { n: nFl })) + '</small></div>';
     here.forEach(function (p) {
-      const arm = armed('pk:' + p.id), other = shared && !p.bad && p.theatre !== curTh();
+      const arm = armed('pk:' + p.id), other = isOther(p);
       if (shared) {
         const d = p.dep;
         h += '<div class="mm-pk' + (other ? ' mm-autre' : '') + '" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(d.mien ? tr('share.you') : callsign(d.par && d.par.nom)) + '</b><span class="mm-pk-t">' + mmEsc(p.openedAt) +
@@ -560,7 +568,7 @@
       const n = ST.pk.filter(function (p) { return p.theatre === o.value; }).length;
       return o.value !== curTh() && n ? '<button type="button" data-mm="th" data-id="' + mmEsc(o.value) + '">' + mmEsc(o.textContent + ' (' + n + ')') + '</button>' : '';
     }).filter(Boolean);
-    if (oth.length && !shared) h += '<p class="mm-oth">' + mmEsc(tr('th.other')) + ' ' + oth.join(' · ') + '</p>';
+    if (oth.length && !byMission) h += '<p class="mm-oth">' + mmEsc(tr('th.other')) + ' ' + oth.join(' · ') + '</p>';
     h += '</div>';
     h += '<div class="mm-sec" id="mm-sec-ly"><div class="mm-sec-h">' + mmEsc(tr('sec.ly')) + '<small>' + CF_LAYERS.length + '</small></div>';
     const mineL = shared && SH.dr.id && SH.present ? drawnLayers()[0] : null;       // the row of my drawing: the first of my layers
@@ -790,7 +798,16 @@
     const o = { method: method, credentials: 'same-origin' };
     if (body != null) { o.body = body; o.headers = { 'Content-Type': 'application/json' }; }
     if (keepalive) o.keepalive = true;
-    return fetch(url, o);
+    return fetch(url, o).catch(function (e) { throw new NetErr(e); });       // a request that does not go through is a network error
+  }
+  /* what interrupts the sharing: a request that fails, an answer that cannot be read, a status nobody expects. Any other exception is a fault of this page: said once, in the console, and nothing more */
+  function NetErr(e) { this.net = true; this.cause = e; }
+  async function bodyOf(r, how) {
+    try { return await (how === 'json' ? r.json() : r.text()); } catch (e) { throw new NetErr(e); }
+  }
+  function fault(e) {
+    if (e && e.net) { lost('net'); return; }
+    if (!SH.logged) { SH.logged = true; try { console.error('Mission Map, sharing:', e); } catch (x) { /* no console */ } }
   }
   async function detailOf(r) {
     try { const j = await r.json(); return isObj(j) && typeof j.detail === 'string' ? j.detail : ''; } catch (e) { return ''; }
@@ -823,7 +840,7 @@
       return isObj(me) ? me : null;
     } catch (e) { return null; } finally { clearTimeout(timer); }
   }
-  /* the callsign, as the Ready Room writes it (callsign() of its app.js): the prefixes of the squadron's roles taken off the front of a name, over and over */
+  /* the callsign, as the Ready Room writes it (callsign() of its app.js): the role prefixes taken off the front of a name, over and over */
   function escTok(t) { return String(t).replace(/[.^$*+?{}()|[\]\\-]/g, '\\$&').replace(/\s+/g, '\\s*'); }
   function setMe(me) {
     SH.me = me;
@@ -910,7 +927,14 @@
         try { m = JSON.parse(e.data); } catch (x) { m = null; }
         if (isObj(m) && m.type === 'invalidate' && m.scope === 'depots' && String(m.event_id).toLowerCase() === SH.event && m.occ_date === SH.occ) syncList();
       };
-      es.onopen = function () { if (SH.es === es) restored(false); };
+      let first = true;
+      es.onopen = function () {
+        if (SH.es !== es) return;
+        const was = SH.off;
+        restored(false);
+        if (first && !was) syncList();       // what was deposited between the first list and the opening of the stream shows without waiting for a message
+        first = false;
+      };
       es.onerror = function () { if (SH.es === es) lost('net'); };
     } catch (e) { lost('net'); }
   }
@@ -927,7 +951,7 @@
         try {
           if (!SH.init && !(await initMission())) continue;
           await listOnce();
-        } catch (e) { lost('net'); }
+        } catch (e) { fault(e); }
       } while (SH.again && !SH.denied);
     } finally { SH.busy = false; document.documentElement.removeAttribute('data-mm-sync'); }
   }
@@ -954,6 +978,7 @@
     return true;
   }
   async function listOnce() {
+    const sent = SH.dr.done;       // the drawings sent before this list was asked for
     const r = await api('GET', listUrl());
     if (r.status === 401) { lost('session'); return; }
     if (r.status === 403 || r.status === 404) { deny(await detailOf(r)); return; }
@@ -971,12 +996,14 @@
       const g = await api('GET', '/api/depots/' + enc(d.id));
       if (g.status === 401) { lost('session'); return; }
       if (g.status !== 200) { SH.cache.delete(d.id); continue; }
-      SH.cache.set(d.id, parseDeposit(d, await g.text()));
+      SH.cache.set(d.id, parseDeposit(d, await bodyOf(g, 'text')));
     }
     const live = new Set(deps.map(function (d) { return d.id; }));
     Array.from(SH.cache.keys()).forEach(function (k) { if (!live.has(k)) SH.cache.delete(k); });
     restored(true);
-    applyShared(deps);
+    const stale = SH.dr.done !== sent;       // a drawing of mine was sent while this list was on its way: it says nothing of it
+    applyShared(deps, stale);
+    if (stale) SH.again = true;
   }
   /* what a deposit's content gives: a package reduced (or its refusal), the layers of a layers file */
   function parseDeposit(dep, text) {
@@ -1004,14 +1031,15 @@
     clearTimeout(SH.dr.timer); SH.dr.timer = 0;
     if (SH.es) { try { SH.es.close(); } catch (e) { /* closed */ } SH.es = null; }
     ST.pk = []; SH.cache.clear(); SH.layerDep.clear(); SH.rawIds.clear(); SH.deps = []; SH.sig = '';
-    CF_LAYERS.splice(0, CF_LAYERS.length);
+    SH.others = []; SH.snap = [];
+    CF_LAYERS.splice(0, CF_LAYERS.length); SH.arr = CF_LAYERS;
     layersChanged();
     pillRender();
     renderAll();
   }
 
   /* -- the screen follows the list -- */
-  function applyShared(deps) {
+  function applyShared(deps, stale) {
     const first = !SH.applied;
     const sig = JSON.stringify(deps.map(function (d) { return [d.id, d.kind, d.nom, d.sha256, d.le, !!d.mien, !!d.peut_retirer, d.par && d.par.nom, SH.cache.has(d.id)]; }));
     if (!first && sig === SH.sig) return;
@@ -1031,7 +1059,7 @@
       const last = ST.pk.slice().reverse().find(function (p) { return !p.bad && p.fl.length; });
       if (last && last.theatre !== curTh()) goTheatre(last.theatre);
     }
-    const layersNew = applyLayers(ordered) || first;
+    const layersNew = applyLayers(ordered, stale) || first;
     if (SH.restored) {
       const keys = new Set(allFlights().map(function (f) { return f.key; }));
       oldKeys.forEach(function (k) {
@@ -1060,8 +1088,9 @@
     if (first && !ST.vol) fitAll();
     if (wantVol) setVol(true);
   }
-  /* CF_LAYERS holds the layers of the other deposits (read-only: the Route Planner's tools only change a layer whose source is `drawn`) and my drawing (`drawn`, as it was made) */
-  function applyLayers(ordered) {
+  /* CF_LAYERS holds the layers of the other deposits (read-only: the Route Planner's tools only change a layer whose source is `drawn`) and my drawing (`drawn`, as it was made).
+     `stale`: a drawing of mine was sent while this list was on its way, so the list knows nothing of it: it gives the packages and the layers of the others, and leaves my drawing as it is. */
+  function applyLayers(ordered, stale) {
     const D = SH.dr, calques = ordered.filter(function (d) { return d.kind === 'calque'; });
     const mineDep = SH.deps.find(function (d) { const c = SH.cache.get(d.id); return d.kind === 'calque' && d.mien && c && c.drawn; }) || null;
     SH.layerDep.clear(); SH.rawIds.clear();
@@ -1072,33 +1101,61 @@
       c.layers.forEach(function (l) { SH.rawIds.add(l.id); });
       if (d === mineDep) return;
       if (!c.ro) c.ro = c.layers.map(function (l) { return Object.assign({}, l, { id: 'd' + d.id + ':' + l.id, source: { kind: 'combatflite', file: d.nom } }); });
-      c.ro.forEach(function (l) { l.source.file = d.nom; SH.layerDep.set(l.id, d); others.push(l); });
+      c.ro.forEach(function (l) {
+        l.source.file = d.nom;
+        l.visible = SH.vis.has(l.id) ? SH.vis.get(l.id) : true;       // the eye of this screen; a layer that arrives is visible
+        SH.layerDep.set(l.id, d); others.push(l);
+      });
       from.push(d.id + ':' + d.sha256);
     });
     let drawn = drawnLayers(), adopted = false;
-    if (mineDep) {
+    if (mineDep && !stale) {
       D.id = mineDep.id; D.nom = mineDep.nom;
       const c = SH.cache.get(mineDep.id);
       if (mineDep.sha256 !== D.sha && !D.busy && !D.dirty && c.layers.length) {       // my drawing, changed somewhere else (another device) or found again after a reload
         drawn = c.layers; adopted = true;
+        drawn.forEach(function (l) { if (SH.vis.has(l.id)) l.visible = SH.vis.get(l.id); });
         D.sha = mineDep.sha256; D.body = c.text;
       }
-    } else if (D.id && !D.busy) { D.id = null; D.sha = ''; D.body = ''; D.nom = ''; }
+    } else if (!stale && D.id && !D.busy) { D.id = null; D.sha = ''; D.body = ''; D.nom = ''; }
+    SH.others = others; SH.snap = drawn.slice();
     CF_LAYERS.splice.apply(CF_LAYERS, [0, CF_LAYERS.length].concat(others, drawn));
+    SH.arr = CF_LAYERS;
     if (adopted) D.fp = drawFp();
     const sig = from.join('|');
     const changed = adopted || sig !== SH.laySig;       // the layers are drawn again only when the deposits that give them changed: never under a hand that is drawing
     SH.laySig = sig;
     return changed;
   }
+  /* In the shared and the choose modes CF_LAYERS holds the layers of the other deposits, and the layers drawn on this page: nothing else. The envelopes of persistLayers and of drawLayers call this:
+     a layer of another deposit that the Route Planner took away (the × of its panel, « Tout effacer », its layers read again after another tab wiped them) comes back from the cache,
+     and a layer that comes from neither a deposit nor the drawing tool of this page (the layers of the device) goes. Returns true when it had to put things right. */
+  function guardLayers(fromPersist) {
+    if (!SH.decided || SH.mode === 'local' || SH.guarding) return false;
+    if (!fromPersist && CF_LAYERS === SH.arr) return false;       // drawLayers: the array is the one this page set, nothing was swapped behind its back
+    SH.guarding = true;
+    try {
+      const mine = fromPersist ? CF_LAYERS.filter(function (l) { return l && l.source && l.source.kind === 'drawn' && SH.others.indexOf(l) < 0; }) : SH.snap;
+      const want = SH.others.concat(mine), have = new Set(CF_LAYERS);
+      SH.arr = CF_LAYERS;
+      if (fromPersist) { SH.snap = mine; CF_LAYERS.forEach(function (l) { if (l && l.id) SH.vis.set(l.id, !!l.visible); }); }       // the eye of the screen is kept from one list to the next
+      if (want.length === CF_LAYERS.length && want.every(function (l) { return have.has(l); })) return false;
+      CF_LAYERS.splice.apply(CF_LAYERS, [0, CF_LAYERS.length].concat(want));
+      return true;
+    } finally { SH.guarding = false; }
+  }
 
   /* -- my drawing: one `calque` deposit per pilot and per occurrence -- */
   function drawnLayers() { return CF_LAYERS.filter(function (l) { return l.source && l.source.kind === 'drawn'; }); }
-  function drawFp() { return JSON.stringify(drawnLayers()); }
+  /* what is deposited: my drawn layers, every one visible (the eye is a setting of the screen, never shared); the fingerprint is made of the same */
+  function drawnOut() { return drawnLayers().map(function (l) { return Object.assign({}, l, { visible: true }); }); }
+  function drawFp() { return JSON.stringify(drawnOut()); }
   let drChain = Promise.resolve();
+  /* one request of my drawing at a time; `done` counts those that are over (a list that started before one of them is over must not touch the drawing) */
   function drExclusive(fn) {
     SH.dr.busy++;
-    const p = drChain.then(fn, fn);
+    const run = function () { return Promise.resolve().then(fn).finally(function () { SH.dr.done++; }); };
+    const p = drChain.then(run, run);
     drChain = p.then(function () { SH.dr.busy--; }, function () { SH.dr.busy--; });
     return p;
   }
@@ -1106,8 +1163,11 @@
   function drawingChanged() {
     const D = SH.dr;
     if (SH.mode !== 'shared' || SH.denied || !SH.present) return;
-    clearTimeout(D.timer); D.timer = 0;
-    if (drawFp() === D.fp) { D.dirty = false; return; }
+    const fp = drawFp();
+    if (fp === D.fp) { clearTimeout(D.timer); D.timer = 0; D.dirty = false; D.last = fp; return; }
+    if (D.timer && fp === D.last) return;       // what is deposited did not change (the eye of a layer, say): the 3 s run on
+    D.last = fp;
+    clearTimeout(D.timer);
     D.dirty = true;
     D.timer = setTimeout(function () { D.timer = 0; drExclusive(function () { return sendDrawing(false); }); }, DRAW_MS);
   }
@@ -1122,7 +1182,7 @@
     if (SH.off || SH.denied || !SH.present) return;
     const fp = drawFp();
     if (fp === D.fp) { D.dirty = drawFp() !== D.fp; return; }
-    const layers = drawnLayers(), has = layers.some(function (l) { return l.items.length > 0; });
+    const layers = drawnOut(), has = layers.some(function (l) { return l.items.length > 0; });
     try {
       if (!has) {                          // nothing drawn any more: the deposit goes
         if (D.id) {
@@ -1140,12 +1200,12 @@
       else r = await api('POST', listUrl() + '?kind=calque&nom=' + enc(tr('share.drawing', { name: callsign(SH.me && SH.me.name) })), body, ka);
       if (r.status === 404 && D.id) { D.id = null; D.sha = ''; D.body = ''; D.nom = ''; return sendDrawing(keep); }       // someone took the deposit away: a new one
       if (r.status !== 200 && r.status !== 201) { const t = await errText(r); if (t) showToast(t, { type: 'err' }); return; }
-      const j = await r.json();
+      const j = await bodyOf(r, 'json');
       D.id = j.id; D.sha = j.sha256; D.body = body; D.fp = fp;
       if (!D.nom) D.nom = tr('share.drawing', { name: callsign(SH.me && SH.me.name) });
       SH.cache.set(D.id, { sha: D.sha, text: body, red: null, sig: '', layers: [], drawn: true, ro: null });
       D.dirty = drawFp() !== D.fp;
-    } catch (e) { lost('net'); }
+    } catch (e) { fault(e); }
   }
   /* renaming my drawing: the name of the deposit, its content as it is */
   function renameOpen() {
@@ -1163,12 +1223,12 @@
     await drExclusive(async function () {
       if (!D.id) return;
       try {
-        const r = await api('PUT', '/api/depots/' + enc(D.id) + '?nom=' + enc(name), D.body || JSON.stringify({ format: LAYERS_FORMAT, layers: drawnLayers() }));
+        const r = await api('PUT', '/api/depots/' + enc(D.id) + '?nom=' + enc(name), D.body || JSON.stringify({ format: LAYERS_FORMAT, layers: drawnOut() }));
         if (r.status !== 200) { const t = await errText(r); if (t) showToast(t, { type: 'err' }); return; }
         D.nom = name;
         SH.ren = null;
         panel();
-      } catch (e) { showToast(tr('share.later'), { type: 'err' }); }
+      } catch (e) { if (e && e.net) showToast(tr('share.later'), { type: 'err' }); else fault(e); }
     });
   }
 
@@ -1419,8 +1479,8 @@
     document.addEventListener('keydown', function (e) {
       if (!e.target || e.target.id !== 'mm-ren') return;
       if (e.key === 'Enter') { e.preventDefault(); renameDrawing(e.target.value); }
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); renameClose(); }
-    });
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); renameClose(); }
+    }, true);       // in capture: the Escape of the field is the field's, whoever else listens
     document.addEventListener('input', function (e) { if (SH.ren && e.target && e.target.id === 'mm-ren') SH.ren.value = e.target.value; });
     document.addEventListener('change', function (e) {
       const t = e.target, k = t && t.dataset ? t.dataset.fl : null;
@@ -1508,6 +1568,7 @@
        otherwise /api/me decides, and the panel shows neither package nor layer until it has */
     const cand = shareCandidate();
     if (!cand) { boot('local'); return; }
+    installWrappers();       // until the mode is decided they are the Route Planner's own functions
     applyBrand();
     fetchMe().then(function (me) {
       if (!me) { boot('local'); return; }
@@ -1517,6 +1578,8 @@
     });
   }
   function installWrappers() {
+    if (SH.wrapped) return;
+    SH.wrapped = true;
     /* a change of language by the Route Planner redraws what Mission Map writes */
     const rpSetLang = window.setLang;
     window.setLang = function () {
@@ -1528,10 +1591,16 @@
        in the shared mode the envelope also sees the drawing change, to deposit it */
     const rpPersist = window.persistLayers, rpDraw = window.drawLayers;
     window.persistLayers = function () {
-      if (SH.mode !== 'local') { scheduleRender(); drawingChanged(); return true; }
-      const r = rpPersist.apply(this, arguments); scheduleRender(); return r;
+      if (!SH.decided || SH.mode === 'local') { const r = rpPersist.apply(this, arguments); scheduleRender(); return r; }       // until the mode is known, the Route Planner's own function
+      const fixed = guardLayers(true);
+      if (fixed) rpDraw.call(this);
+      scheduleRender(); drawingChanged();
+      return true;
     };
-    window.drawLayers = function () { const r = rpDraw.apply(this, arguments); scheduleRender(); return r; };
+    window.drawLayers = function () {
+      if (SH.decided && SH.mode !== 'local' && guardLayers(false)) { layersChanged(); return undefined; }       // the layers were swapped behind this page's back: put right, drawn by layersChanged
+      const r = rpDraw.apply(this, arguments); scheduleRender(); return r;
+    };
   }
   function boot(mode) {
     SH.mode = mode; SH.decided = true;
@@ -1552,7 +1621,7 @@
     /* choose or shared: nothing of the device's files is shown nor written; the layers of the device leave the page's list (in place), and only what the mission gives comes in */
     installWrappers();
     ST.th = curTh();
-    CF_LAYERS.splice(0, CF_LAYERS.length);
+    CF_LAYERS.splice(0, CF_LAYERS.length); SH.arr = CF_LAYERS;
     layersChanged();
     applyBrand();
     wakeText();

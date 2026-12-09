@@ -180,7 +180,7 @@ def tmp_copy(files):
 def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', path='/outils/mission-map/', query='', state=None, seed=None, init=None, wait=True, clock=False, setup=None):
     """A page of the built file served by a fake Ready Room: the page itself by route.fulfill under host + path, /api/* by a state kept in Python (the routes and the codes of the server),
     the stream by an EventSource replaced before the page's scripts run. Every other request is aborted and counted (page.mm_blocked).
-    setup(srv) runs before the page loads. page.mm_srv is the state and its tools: me, missions, depots[(event, occ)] (the most recent first), lecteur, force[key] = (status, detail), down = {keys} (network failure), log (every /api/ request:
+    setup(srv) runs before the page loads. page.mm_srv is the state and its tools: me, missions, depots[(event, occ)] (the most recent first), lecteur, force[key] = (status, detail), down = {keys} (network failure), hold = {keys} (the answers of those requests are made at once, and kept until release()), log (every /api/ request:
     {m, path, q, body}), add(...), sse(msg) / sse_fail() / sse_open() (what the page's EventSource receives), invalidate(event, occ); keys: me, missions, list, get, post, put, delete."""
     import hashlib
     import types
@@ -214,13 +214,27 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
     def public(d):
         return {k: v for k, v in d.items() if not k.startswith('_')}
 
+    srv.__dict__.setdefault('hold', set())
+    srv.held = []
+    cur = {}
+
     def respond(route, status, obj=None, raw=None):
-        if raw is not None:
-            route.fulfill(status=status, body=raw, content_type='application/json')
-        elif obj is None:
-            route.fulfill(status=status, body='')
+        def go():
+            if raw is not None:
+                route.fulfill(status=status, body=raw, content_type='application/json')
+            elif obj is None:
+                route.fulfill(status=status, body='')
+            else:
+                route.fulfill(status=status, body=_json.dumps(obj), content_type='application/json')
+        if cur.get('key') in srv.hold:        # the answer is made now (the state as it is), and goes out at srv.release()
+            srv.held.append(go)
         else:
-            route.fulfill(status=status, body=_json.dumps(obj), content_type='application/json')
+            go()
+
+    def release():
+        while srv.held:
+            srv.held.pop(0)()
+    srv.release = release
     import json as _json
     html = DIST.read_bytes()
     ctx = browser.new_context(viewport={'width': w, 'height': h}, has_touch=touch, is_mobile=touch, locale=lang, device_scale_factor=1, timezone_id='Europe/Paris')
@@ -243,6 +257,7 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
             key = {'GET': 'list', 'POST': 'post'}.get(req.method)
         elif len(parts) == 3 and parts[1] == 'depots':
             key = {'GET': 'get', 'PUT': 'put', 'DELETE': 'delete'}.get(req.method)
+        cur['key'] = key
         if key is None:
             return respond(route, 404, {'detail': 'Introuvable'})
         if key in srv.down:
