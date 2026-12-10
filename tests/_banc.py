@@ -45,6 +45,11 @@ def record(name, data):
         json.dump(data, f, ensure_ascii=False, indent=1)
 
 
+# The messages that Mission Map shows through the toast of the Route Planner, noted in window.__t: the spy is laid on RPMM (a copy of it with its own showToast, which calls the original), where the page reads showToast.
+SPY_TOAST = ("window.__t = []; { const o = RPMM.showToast; window.RPMM = Object.freeze(Object.assign({}, RPMM, "
+             "{ showToast: function (m) { window.__t.push(String(m)); return o.apply(this, arguments); } })); } 0")
+
+
 def noise(text):
     """The console messages that are not errors of the page: its external requests are blocked on purpose."""
     return 'Failed to load resource' in text

@@ -15,7 +15,7 @@ Between two releases, the hosted version shows its build number at the bottom of
 
 **On the Route Planner of DCS Mission Plan 2.3.0**
 - The Germany Cold War map has the airfields, stands and towns of DCS 2.9.32, with 20 new airfields.
-- The Afghanistan map shows its 26 airfields.
+- The Afghanistan map shows its 26 airfields, and flight packages made on it now open, where they were refused.
 
 ## MM-V1.1.0 — 2026-12-10
 

@@ -257,7 +257,7 @@ def test_f_interruption_and_return(shared):
     settle(pg)
     flights = pg.evaluate("document.querySelectorAll('.mm-trace').length")
     assert flights >= 2 and not pg.evaluate("document.querySelector('#mm-share').classList.contains('off')")
-    pg.evaluate("window.__t = []; const o = window.showToast; window.showToast = function (m) { window.__t.push(String(m)); return o.apply(this, arguments); }; 0")
+    pg.evaluate(_banc.SPY_TOAST)
     srv.sse_fail()
     srv.sse_fail()
     srv.sse_fail()

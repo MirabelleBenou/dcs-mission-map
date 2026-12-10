@@ -686,7 +686,7 @@ def test_storage_full_is_told_once(pages):
     init = """(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
       if (String(k).indexOf('mm_') === 0 || String(k).indexOf('mm.mm_') === 0) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; })();"""
     pg = pages(1280, 800, False, init=init)
-    pg.evaluate("window.__t = []; const o = showToast; window.showToast = function (m) { __t.push(String(m)); return o.apply(this, arguments); };")
+    pg.evaluate(_banc.SPY_TOAST)
     open_files(pg, ['package_caesar.json'])
     open_files(pg, ['package_sokol_grach.json'])
     assert [f['name'] for f in flights(pg)] == ['CAESAR', 'SOKOL', 'GRACH'] and len(traces(pg)) == 3
@@ -697,7 +697,7 @@ def test_storage_full_is_told_once(pages):
 def test_storage_absent(pages):
     init = "Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } });"
     pg = pages(1280, 800, False, init=init)
-    pg.evaluate("window.__t = []; const o = showToast; window.showToast = function (m) { __t.push(String(m)); return o.apply(this, arguments); };")
+    pg.evaluate(_banc.SPY_TOAST)
     open_files(pg, ['package_caesar.json'])
     assert [f['name'] for f in flights(pg)] == ['CAESAR'] and len(traces(pg)) == 1
     assert len([m for m in pg.evaluate('__t') if m.startswith('Stockage plein ou absent')]) == 1
@@ -809,7 +809,7 @@ def test_no_recentring_on_a_wide_screen(pages):
 
 def test_a_theatre_without_projection_is_refused(pages, tmp_path):
     pg = pages(1280, 800, False)
-    names = ['Iraq', 'Afghanistan', 'MarianaIslandsWWII']
+    names = ['Iraq', 'MarianaIslandsWWII']
     known = pg.evaluate("(names) => names.map(t => [t, THEATRES.some(x => x.id === t), dissTheatreOk(t)])", names)
     assert [k for k in known if k[1] and k[2]] == [], known                 # none of them has a projection
     for n in names:
@@ -817,6 +817,12 @@ def test_a_theatre_without_projection_is_refused(pages, tmp_path):
         p.write_text(json.dumps(pkg('x', [fl_json('A', GOOD)], theatre=n)), encoding='utf-8')
         open_files(pg, [p])
         assert toast(pg) == '%s.json : théâtre inconnu ou sans projection DCS (%s).' % (n, n) and flights(pg) == [], n
+    # Afghanistan has its projection (Mission Plan 2.3.0): its package opens, without the refusal, and its flight is listed
+    assert pg.evaluate("[THEATRES.some(x => x.id === 'Afghanistan'), dissTheatreOk('Afghanistan')]") == [True, True]
+    p = tmp_path / 'Afghanistan.json'
+    p.write_text(json.dumps(pkg('x', [fl_json('A', GOOD)], theatre='Afghanistan')), encoding='utf-8')
+    open_files(pg, [p])
+    assert 'sans projection' not in toast(pg) and len(flights(pg)) == 1
 
 
 def test_a_point_that_does_not_project_is_left_out(pages, tmp_path):
@@ -864,7 +870,7 @@ def test_the_storage_warning_is_not_covered(pages, tmp_path):
     init = """(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
       if (String(k).indexOf('mm_') === 0 || String(k).indexOf('mm.mm_') === 0) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; })();"""
     pg = pages(1280, 800, False, init=init)
-    pg.evaluate("window.__t = []; const o = showToast; window.showToast = function (m) { __t.push(String(m)); return o.apply(this, arguments); };")
+    pg.evaluate(_banc.SPY_TOAST)
     (tmp_path / 'bad.json').write_text('not json', encoding='utf-8')
     open_files(pg, ['package_caesar.json', tmp_path / 'bad.json'])
     shown = [m for m in pg.evaluate('__t') if m != 'null']                      # the Route Planner also calls showToast to clear it
