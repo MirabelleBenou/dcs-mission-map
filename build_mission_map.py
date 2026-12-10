@@ -29,11 +29,14 @@ PICTO = os.path.join(HERE, 'assets', 'brand', 'pictogramme.svg')
 TITLE = 'Mission Map'
 DEV_MARK = 'data-dev-build'      # only a build with DEV_BUILD > 0 carries it: the release action refuses a page that contains it
 
-# What mm/*.js may use of the Route Planner: the closed list (declared at the head of its script), and window.RPMM.
-CLOSED_FUNCTIONS = ['dcsToLl', 'rtmCompute', 'dissTheatreOk', 'dissRot', 'impZipText', 'zipFindEntry', 'cfRead', 'cfLayer', 'cfMerge',
-                    'persistLayers', 'layersChanged', 'drawLayers', 'showToast', 'setLang']
-CLOSED_VARIABLES = ['CF_LAYERS', 'THEATRES', 'CURRENT_LANG', 'map']
-RPMM_NAMES = ['setTheatre', 'toMGRS', 'toDMS', 'legInfo', 'declAt', 'navYear', 'rpDissD0', 'dissCells', 'dissKind', 'fmtDist', 'fmtVar', 'map', 'state', 'ready', 'version', 'contract']
+# What mm/*.js may use of the Route Planner: everything goes through window.RPMM (contract 2, MIN_CONTRACT or more). The closed list left is the three globals that mm/*.js wraps
+# (the Route Planner calls them by their global names, declared at the head of its script) and L (Leaflet); their originals are taken from RPMM.
+MIN_CONTRACT = 2
+CLOSED_FUNCTIONS = ['persistLayers', 'drawLayers', 'setLang']
+CLOSED_VARIABLES = []
+RPMM_NAMES = ['setTheatre', 'toMGRS', 'toDMS', 'legInfo', 'declAt', 'navYear', 'rpDissD0', 'dissCells', 'dissKind', 'fmtDist', 'fmtVar',
+              'dcsToLl', 'rtmCompute', 'dissTheatreOk', 'dissRot', 'impZipText', 'zipFindEntry', 'cfRead', 'cfLayer', 'cfMerge', 'persistLayers', 'layersChanged', 'drawLayers', 'showToast', 'setLang',
+              'map', 'state', 'layers', 'lang', 'theatres', 'ready', 'version', 'contract']
 
 
 def die(msg):
@@ -82,7 +85,7 @@ def version_js():
 
 
 def verify_names(html):
-    """Every name of the closed list, and every name of RPMM, must exist in the page: otherwise the build fails."""
+    """The contract of window.RPMM must be MIN_CONTRACT or more; every name of the closed list, and every name of RPMM, must exist in the page: otherwise the build fails."""
     missing = []
     for n in CLOSED_FUNCTIONS:
         if not re.search(r'(?m)^(?:async\s+)?function\s+%s\s*\(' % re.escape(n), html):
@@ -97,6 +100,11 @@ def verify_names(html):
         missing.append('window.RPMM')
     else:
         body = m.group(1)
+        c = re.search(r'(?<![\w$])contract\s*:\s*(\d+)', body)
+        if not c:
+            die('window.RPMM of the clone has no "contract: <n>" (the build stops)')
+        if int(c.group(1)) < MIN_CONTRACT:
+            die('window.RPMM of the clone is at contract %s, Mission Map needs %d or more (the build stops)' % (c.group(1), MIN_CONTRACT))
         for n in RPMM_NAMES:
             if not re.search(r'(?<![\w$])%s(?![\w$])' % re.escape(n), body):
                 missing.append('RPMM.' + n)

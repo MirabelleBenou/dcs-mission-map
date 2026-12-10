@@ -107,7 +107,7 @@ def test_open_the_five_pieces(pages, size):
     assert pg.evaluate('CF_LAYERS.length') == 1
     foot = pg.text_content('#mm-foot')
     ver = pg.evaluate('[MM_BUILD.version, RPMM.version, Object.isFrozen(MM_BUILD), RPMM.contract]')
-    assert foot == 'Mission Map %s · Route Planner %s' % (ver[0], ver[1]) and ver[2] is True and ver[3] == 1
+    assert foot == 'Mission Map %s · Route Planner %s' % (ver[0], ver[1]) and ver[2] is True and ver[3] == 2
     # what the license asks of every interface: the attribution, with its link (a new tab), in English in both languages
     assert pg.text_content('#mm-attr').strip() == 'Based on Mission Map by MirabelleBenou — https://github.com/MirabelleBenou/dcs-mission-map'
     assert pg.evaluate('(a => [a.href, a.target])(document.querySelector("#mm-attr a"))') == ['https://github.com/MirabelleBenou/dcs-mission-map', '_blank']
@@ -874,11 +874,11 @@ def test_the_storage_warning_is_not_covered(pages, tmp_path):
 
 
 def test_the_contract_is_checked(pages, tmp_path):
-    """mm.js starts only on contract 1: with another one the page tells it and nothing else of Mission Map is there."""
+    """mm.js starts from contract 2 on: with an earlier one the page tells it and nothing else of Mission Map is there."""
     page = tmp_path / 'other.html'
     html = DIST.read_text(encoding='utf-8')
-    assert html.count('contract: 1,') == 1
-    page.write_text(html.replace('contract: 1,', 'contract: 2,'), encoding='utf-8')
+    assert html.count('contract: 2,') == 1
+    page.write_text(html.replace('contract: 2,', 'contract: 1,'), encoding='utf-8')
     pg = pages(1280, 800, False, url=page.as_uri(), mm=False)
     pg.wait_for_function("() => document.getElementById('toast') && document.getElementById('toast').textContent.indexOf('contract') >= 0", timeout=15000)
     assert pg.query_selector('#mm-panel') is None and pg.query_selector('#mm-vol') is None

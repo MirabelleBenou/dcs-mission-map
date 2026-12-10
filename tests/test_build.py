@@ -116,13 +116,15 @@ def clone_copy(mp, tmp_path_factory):
     return d
 
 
-CASES = [('zipFindEntry', 'build_route_planner.py', 'function zipFindEntry(', 'function zipFindEntryX('),
-         ('rtmCompute', 'route_timing_block.py', 'function rtmCompute(', 'function rtmComputeX('),
-         ('dcsToLl', 'projection_block.py', 'function dcsToLl(', 'function dcsToLlX('),
-         ('dissRot', 'diss_block.py', 'function dissRot(', 'function dissRotX('),
-         ('impZipText', 'import_block.py', 'function impZipText(', 'function impZipTextX('),
-         ('CF_LAYERS', 'build_route_planner.py', 'let CF_LAYERS = [];', 'let CF_LAYERSX = [];'),
-         ('THEATRES', 'build_route_planner.py', 'const THEATRES = [', 'const THEATRESX = ['),
+CASES = [('persistLayers', 'build_route_planner.py', 'function persistLayers(', 'function persistLayersX('),
+         ('drawLayers', 'build_route_planner.py', 'function drawLayers(', 'function drawLayersX('),
+         ('setLang', 'build_route_planner.py', 'function setLang(', 'function setLangX('),
+         ('RPMM.dcsToLl', 'build_route_planner.py', 'dcsToLl, rtmCompute,', 'rtmCompute,'),
+         ('RPMM.rtmCompute', 'build_route_planner.py', 'rtmCompute, dissTheatreOk,', 'dissTheatreOk,'),
+         ('RPMM.showToast', 'build_route_planner.py', 'drawLayers, showToast, setLang,', 'drawLayers, setLang,'),
+         ('RPMM.layers', 'build_route_planner.py', '    layers: () => CF_LAYERS,\n', ''),
+         ('RPMM.lang', 'build_route_planner.py', '    lang: () => CURRENT_LANG,\n', ''),
+         ('RPMM.theatres', 'build_route_planner.py', '    theatres: () => THEATRES,\n', ''),
          ('RPMM.fmtVar', 'build_route_planner.py', 'fmtDist, fmtVar,', 'fmtDist,')]
 
 
@@ -198,9 +200,12 @@ def test_dev_mark_in_the_running_page(browser, mp, dev):
 
 # ---------------------------------------------------------------- what mm/*.js calls of the Route Planner
 
-CLOSED = {'dcsToLl', 'rtmCompute', 'dissTheatreOk', 'dissRot', 'impZipText', 'zipFindEntry', 'cfRead', 'cfLayer', 'cfMerge', 'CF_LAYERS', 'persistLayers', 'layersChanged',
-          'drawLayers', 'showToast', 'THEATRES', 'CURRENT_LANG', 'setLang', 'map', 'L'}
-RPMM_KEYS = {'contract', 'version', 'setTheatre', 'toMGRS', 'toDMS', 'legInfo', 'declAt', 'navYear', 'rpDissD0', 'dissCells', 'dissKind', 'fmtDist', 'fmtVar', 'map', 'state', 'ready'}
+CLOSED = {'persistLayers', 'drawLayers', 'setLang', 'L'}          # the three globals that mm/*.js wraps, and Leaflet
+CONTRACT_FUNCTIONS = ['dcsToLl', 'rtmCompute', 'dissTheatreOk', 'dissRot', 'impZipText', 'zipFindEntry', 'cfRead', 'cfLayer', 'cfMerge', 'persistLayers', 'layersChanged',
+                      'drawLayers', 'showToast', 'setLang']
+CONTRACT_NAMES = CONTRACT_FUNCTIONS + ['CF_LAYERS', 'CURRENT_LANG', 'THEATRES']          # what the contract 2 of RPMM gives: the functions, and layers(), lang(), theatres()
+RPMM_KEYS = {'contract', 'version', 'setTheatre', 'toMGRS', 'toDMS', 'legInfo', 'declAt', 'navYear', 'rpDissD0', 'dissCells', 'dissKind', 'fmtDist', 'fmtVar', 'map', 'state', 'ready',
+             'layers', 'lang', 'theatres', *CONTRACT_FUNCTIONS}
 
 
 def strip_js(src):
@@ -258,7 +263,7 @@ def test_mm_uses_only_rpmm_and_the_closed_list(tmp_path):
     page = tmp_path / 'profile.html'
     _banc.build_page(page)                                  # the Route Planner alone: what it declares
     fn, var = rp_names(page.read_text(encoding='utf-8'))
-    assert 'rtmCompute' in fn and 'CF_LAYERS' in var and 'showToast' in fn         # the reading of the page works
+    assert 'rtmCompute' in fn and 'CF_LAYERS' in var and 'showToast' in fn         # the reading of the page works (the Route Planner still declares them: only Mission Map no longer names them)
     used, bad, rpmm = {}, [], set()
     for js in sorted((ROOT / 'mm').glob('*.js')):
         code = strip_js(js.read_text(encoding='utf-8'))
@@ -280,6 +285,52 @@ def test_mm_uses_only_rpmm_and_the_closed_list(tmp_path):
     assert rpmm <= RPMM_KEYS, rpmm - RPMM_KEYS
     assert used and set(used) <= CLOSED
     _banc.record('closed_list_use', {'used_from_the_closed_list': used, 'rpmm': sorted(rpmm)})
+
+
+def test_mm_names_no_name_of_the_contract_outside_rpmm_and_window():
+    """In the code of mm/*.js (comments and the text of strings left out), a name of the contract 2 is written only as RPMM.<name>, or as window.<name> for the three wrapped globals."""
+    wrapped = {'setLang', 'persistLayers', 'drawLayers'}
+    found, bad = {}, []
+    for js in sorted((ROOT / 'mm').glob('*.js')):
+        code = strip_js(js.read_text(encoding='utf-8'))
+        for m in re.finditer(r'(?<![\w$])(%s)(?![\w$])' % '|'.join(CONTRACT_NAMES), code):
+            before = code[:m.start()]
+            if before.endswith('RPMM.') or (before.endswith('window.') and m.group(1) in wrapped):
+                found[m.group(1)] = found.get(m.group(1), 0) + 1
+            else:
+                bad.append((js.name, m.group(1), code.count('\n', 0, m.start()) + 1))
+    assert bad == [], bad
+    assert {'dcsToLl', 'showToast', 'persistLayers'} <= set(found)                   # the reading of the code works
+    assert 'dropRule' not in (ROOT / 'mm' / 'mm.js').read_text(encoding='utf-8')
+
+
+def test_the_build_stops_on_a_page_that_says_contract_1(mp, tmp_path):
+    """The block window.RPMM of the page says contract 1 (or no contract): the build stops with nothing written."""
+    work = tmp_copy(SOURCES)
+    before = sha(work / 'dist' / 'dcs_mission_map.html')
+    spec = importlib.util.spec_from_file_location('mm_build_contract', work / 'build_mission_map.py')
+    mod = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(work))
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path.remove(str(work))
+    page = tmp_path / 'profile.html'
+    _banc.build_page(page)                                                      # the page of the clone, as the Route Planner gives it
+    html = page.read_text(encoding='utf-8')
+    assert html.count('contract: 2,') == 1
+    mod.verify_names(html)                                                      # contract 2: accepted
+    for bad, said in ((html.replace('contract: 2,', 'contract: 1,'), 'contract 1'), (html.replace('contract: 2,', ''), 'no "contract')):
+        with pytest.raises(SystemExit) as e:
+            mod.verify_names(bad)
+        assert said in str(e.value) and 'the build stops' in str(e.value), str(e.value)
+    # and the whole build, with a Mission Map that wants a later contract than the clone gives: nothing written
+    text = (work / 'build_mission_map.py').read_text(encoding='utf-8')
+    assert 'MIN_CONTRACT = 2\n' in text
+    (work / 'build_mission_map.py').write_text(text.replace('MIN_CONTRACT = 2\n', 'MIN_CONTRACT = 3\n'), encoding='utf-8')
+    r = build(work, mp)
+    assert r.returncode != 0 and 'contract 2, Mission Map needs 3 or more' in r.stderr, r.stderr
+    assert sha(work / 'dist' / 'dcs_mission_map.html') == before                 # nothing written
 
 
 # ---------------------------------------------------------------- the files of the repository

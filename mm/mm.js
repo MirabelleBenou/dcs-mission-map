@@ -1,7 +1,7 @@
 /* Mission Map: the mission map, read-only, on local files (or, opened from a mission of the Squadron Ready Room, on what the pilots present at it share).
-   It runs after the script of the Route Planner (the "Mission Map" profile of DCS Mission Plan), in the same page. It calls only window.RPMM and the closed list
-   of names fixed by build_mission_map.py (dcsToLl, rtmCompute, dissTheatreOk, dissRot, impZipText, zipFindEntry, cfRead, cfMerge, persistLayers, layersChanged, drawLayers,
-   showToast, setLang, CF_LAYERS, THEATRES, CURRENT_LANG, map, L). Everything else here is its own. */
+   It runs after the script of the Route Planner (the "Mission Map" profile of DCS Mission Plan), in the same page. Everything it reads or calls of the Route Planner goes
+   through window.RPMM (contract 2), read afresh at each use. The closed list of names fixed by build_mission_map.py is only L (Leaflet) and the three globals that this page
+   wraps (setLang, persistLayers, drawLayers): the Route Planner calls them by their global names, and its own functions are taken from RPMM. Everything else here is its own. */
 (function () {
   'use strict';
 
@@ -105,7 +105,7 @@
     }
   };
   function tr(k, a) {
-    const d = TX[CURRENT_LANG] || TX.fr;
+    const d = TX[RPMM.lang()] || TX.fr;
     let s = d[k] != null ? d[k] : TX.fr[k];
     if (s == null) return k;
     if (a) s = s.replace(/\{(\w+)\}/g, function (m, x) { return a[x] != null ? a[x] : ''; });
@@ -135,7 +135,7 @@
     return 'T+' + Math.floor(m / 60) + ':' + pad2(m % 60);
   }
   function altTxt(q) { return Math.round(q.alt) + ' ' + (q.altType === 'RADIO' ? tr('m.agl') : tr('m')); }
-  function theatreKnown(id) { return typeof id === 'string' && THEATRES.some(function (x) { return x.id === id; }); }
+  function theatreKnown(id) { return typeof id === 'string' && RPMM.theatres().some(function (x) { return x.id === id; }); }
   function curTh() { return RPMM.state().theatre; }
   /* the label of a theatre as the list of the Route Planner writes it, then its identifier when that says something more */
   function thName(id) {
@@ -207,7 +207,7 @@
     if (ST.storeWarned) return;
     if (ST.busy) { ST.storePending = true; return; }
     ST.storeWarned = true;
-    showToast(tr('err.store'), { type: 'err' });
+    RPMM.showToast(tr('err.store'), { type: 'err' });
   }
   function persist() {
     if (!ST.ready) return;
@@ -241,12 +241,12 @@
   }
   /* a point whose coordinates do not project (the latitude or the longitude is not a finite number) is unreadable: it is left out like a point without x/y */
   function projects(theatre, q) {
-    try { const c = dcsToLl(theatre, q.x, q.y); return !!c && isFinite(c.lat) && isFinite(c.lon) && typeof c.lat === 'number' && typeof c.lon === 'number'; } catch (e) { return false; }
+    try { const c = RPMM.dcsToLl(theatre, q.x, q.y); return !!c && isFinite(c.lat) && isFinite(c.lon) && typeof c.lat === 'number' && typeof c.lon === 'number'; } catch (e) { return false; }
   }
   /* a package file's JSON -> { theatre, missionDate, flights } (the reduced form), or { err, args } */
   function reducePackage(d, file) {
     if (!isObj(d) || FORMATS.indexOf(d.format) < 0) return { err: 'err.format', args: { file: file } };
-    if (!theatreKnown(d.theatre) || !dissTheatreOk(d.theatre)) return { err: 'err.theatre', args: { file: file, theatre: String(d.theatre) } };
+    if (!theatreKnown(d.theatre) || !RPMM.dissTheatreOk(d.theatre)) return { err: 'err.theatre', args: { file: file, theatre: String(d.theatre) } };
     const flights = [];
     (Array.isArray(d.flights) ? d.flights : []).forEach(function (f) {
       if (!isObj(f) || typeof f.groupName !== 'string' || f.groupName.trim() === '') return;
@@ -258,7 +258,7 @@
   }
   /* a package kept by a previous visit -> the same, or null */
   function cleanStored(p) {
-    if (!isObj(p) || typeof p.id !== 'string' || !theatreKnown(p.theatre) || !dissTheatreOk(p.theatre) || !Array.isArray(p.flights)) return null;
+    if (!isObj(p) || typeof p.id !== 'string' || !theatreKnown(p.theatre) || !RPMM.dissTheatreOk(p.theatre) || !Array.isArray(p.flights)) return null;
     const flights = [];
     p.flights.forEach(function (f) {
       if (!isObj(f) || typeof f.name !== 'string' || !Array.isArray(f.points)) return;
@@ -280,12 +280,12 @@
       const o = { key: key, pkg: p, name: f.name, type: f.type, n: f.n, points: f.points, noRoute: f.points.length < 2, ll: [], el: [], tp: [], total: 0 };
       if (!o.noRoute) {
         const P = f.points.map(function (q, i) {
-          const c = dcsToLl(p.theatre, q.x, q.y), pt = { lat: c.lat, lon: c.lon };
+          const c = RPMM.dcsToLl(p.theatre, q.x, q.y), pt = { lat: c.lat, lon: c.lon };
           if (i >= 1 && q.speed > 0) pt.gs = Math.round(q.speed * 3.6);
           return pt;
         });
         o.ll = P.map(function (pt) { return [pt.lat, pt.lon]; });
-        o.el = rtmCompute(P, 220, 15).el;
+        o.el = RPMM.rtmCompute(P, 220, 15).el;
         o.tp = o.el.map(tplus);
         o.total = o.el[o.el.length - 1];
       }
@@ -298,7 +298,7 @@
   function isOther(p) { return SH.mode === 'shared' && !!SH.theatre && !p.bad && p.theatre !== SH.theatre; }
   function shownFlights() { return allFlights().filter(function (f) { return f.pkg.theatre === curTh() && !isOther(f.pkg); }); }
   function flightOf(key) { return allFlights().find(function (f) { return f.key === key; }) || null; }
-  function total() { return ST.pk.length + CF_LAYERS.filter(function (l) { return l.source && l.source.kind === 'combatflite'; }).length; }
+  function total() { return ST.pk.length + RPMM.layers().filter(function (l) { return l.source && l.source.kind === 'combatflite'; }).length; }
 
   /* ---------- colours: in the order the flights are opened, then round again; a flight keeps its colour while it is open ---------- */
   function giveColors(p) {
@@ -322,9 +322,9 @@
     if (/\.cf$/i.test(file.name)) return { cf: true };
     if (!zip) return { text: readText(bytes) };
     let text = null;
-    try { text = await impZipText(bytes); } catch (e) { return { err: 'err.read' }; }
+    try { text = await RPMM.impZipText(bytes); } catch (e) { return { err: 'err.read' }; }
     if (text !== null) return { text: text };
-    if (zipFindEntry(bytes)) return { cf: true };
+    if (RPMM.zipFindEntry(bytes)) return { cf: true };
     return { err: 'err.read' };
   }
   async function openOne(file, replaceId) {
@@ -404,15 +404,15 @@
   /* a CombatFlite layer: cfRead, cfMerge, layersChanged; the RP draws it and keeps it */
   async function openCf(file, bytes) {
     let r;
-    try { r = await cfRead(bytes, file.name); } catch (e) { return { err: e && e.message === 'nods' ? 'err.cfBrowser' : 'err.cf' }; }
+    try { r = await RPMM.cfRead(bytes, file.name); } catch (e) { return { err: e && e.message === 'nods' ? 'err.cfBrowser' : 'err.cf' }; }
     if (!r || !Array.isArray(r.layers) || !r.layers.length) return { err: 'err.cf' };
     const raw = String(r.theatre == null ? '' : r.theatre).trim().toLowerCase();
-    const th = THEATRES.find(function (x) { return x.id.toLowerCase() === raw; });
-    const fresh = r.layers.filter(function (l) { return !CF_LAYERS.some(function (x) { return x.id === l.id; }); });
+    const th = RPMM.theatres().find(function (x) { return x.id.toLowerCase() === raw; });
+    const fresh = r.layers.filter(function (l) { return !RPMM.layers().some(function (x) { return x.id === l.id; }); });
     if (!fresh.length) return { err: 'err.dupLayer' };
     if (total() + fresh.length > MAX_ITEMS) return { err: 'err.max' };
-    cfMerge(fresh);
-    layersChanged();
+    RPMM.cfMerge(fresh);
+    RPMM.layersChanged();
     if (th) ST.want = th.id;
     return { ok: true, layers: true };
   }
@@ -439,7 +439,7 @@
       const bad = msgs.length > 0;
       if (moved) msgs.push(moved);
       if (msgs.length) {
-        showToast(msgs.join(' '), { type: bad ? 'err' : 'ok' });
+        RPMM.showToast(msgs.join(' '), { type: bad ? 'err' : 'ok' });
         if (ST.storePending) ST.storeWarned = true;
       }
       ST.storePending = false;
@@ -452,7 +452,7 @@
   /* ---------- the file picker ---------- */
   function picker(replaceId) {
     if (SH.mode === 'choose' || SH.denied) return;                                                  // nothing is opened on a menu, nor on a refusal
-    if (SH.mode === 'shared' && !SH.present) { showToast(tr('share.maybe'), { type: 'err' }); return; }       // a reader sees what is shared, and shares nothing
+    if (SH.mode === 'shared' && !SH.present) { RPMM.showToast(tr('share.maybe'), { type: 'err' }); return; }       // a reader sees what is shared, and shares nothing
     const inp = $('mm-file');
     inp.value = '';
     inp.multiple = !replaceId;
@@ -463,9 +463,9 @@
   /* ---------- the map ---------- */
   function isHidden(f) { return ST.hidden.has(f.key) && !(ST.vol && ST.mine === f.key); }
   function clearDraw() {
-    ST.lyr.forEach(function (g) { map.removeLayer(g); });
+    ST.lyr.forEach(function (g) { RPMM.map().removeLayer(g); });
     ST.lyr = [];
-    if (ST.leg) { map.removeLayer(ST.leg); ST.leg = null; }
+    if (ST.leg) { RPMM.map().removeLayer(ST.leg); ST.leg = null; }
   }
   function tag(layer, key, i) {
     const el = layer.getElement && layer.getElement();
@@ -496,7 +496,7 @@
         L.tooltip({ permanent: true, direction: 'right', offset: [8, 0], className: 'mm-lbl' }).setLatLng(f.ll[i])
           .setContent((i === 0 ? mmEsc(f.name) + ' · ' : '') + mmEsc(q.name) + (ST.vol || mine ? '<em>' + seen[k].join(' · ') + '</em>' : '')).addTo(g);
       });
-      g.addTo(map);
+      g.addTo(RPMM.map());
       tagged.forEach(function (t) { tag(t[0], f.key, t[1]); });
       ST.lyr.push(g);
     });
@@ -506,20 +506,20 @@
       if (a && b) ST.leg = L.layerGroup([
         L.polyline([a, b], { color: '#ffe08a', weight: 11, opacity: 0.35, interactive: false, className: 'mm-leg-halo' }),
         L.polyline([a, b], { color: '#ffe08a', weight: 3, opacity: 1, dashArray: '2 8', interactive: false, className: 'mm-leg' }),
-        L.circleMarker(b, { radius: 13, color: '#ffe08a', weight: 3, fill: false, interactive: false, className: 'mm-next-ring' })]).addTo(map);
+        L.circleMarker(b, { radius: 13, color: '#ffe08a', weight: 3, fill: false, interactive: false, className: 'mm-next-ring' })]).addTo(RPMM.map());
     }
   }
   function fitAll() {
     const pts = [];
     shownFlights().forEach(function (f) { if (!f.noRoute && !isHidden(f)) f.ll.forEach(function (ll) { pts.push(ll); }); });
-    if (pts.length) map.fitBounds(pts, { padding: [30, 30], animate: false });
+    if (pts.length) RPMM.map().fitBounds(pts, { padding: [30, 30], animate: false });
   }
 
   /* ---------- the panel ---------- */
   function armed(id) { return ST.arm && ST.arm.id === id && ST.arm.until > Date.now(); }
   /* what the list of layers shows: the panel is drawn again only when this changes (never at each frame of a freehand stroke) */
   function layersSig() {
-    return JSON.stringify(CF_LAYERS.map(function (l) {
+    return JSON.stringify(RPMM.layers().map(function (l) {
       const it = (l.items || []).find(function (x) { return typeof x.color === 'string'; });
       return [l.id, l.name, !!l.visible, it ? it.color : null, l.source ? l.source.kind : null, l.source ? l.source.file : null];
     }));
@@ -530,7 +530,7 @@
     if (SH.mode === 'choose') { $('mm-body').innerHTML = chooseHtml(); return; }
     if (SH.mode === 'shared' && SH.denied) { $('mm-body').innerHTML = deniedHtml(); return; }
     const shared = SH.mode === 'shared', byMission = shared && !!SH.theatre;
-    const here = byMission ? ST.pk : shared ? ST.pk.filter(function (p) { return p.bad || p.theatre === curTh(); }) : pkHere(), nFl = shownFlights().length, one = CURRENT_LANG === 'fr' ? nFl < 2 : nFl === 1;
+    const here = byMission ? ST.pk : shared ? ST.pk.filter(function (p) { return p.bad || p.theatre === curTh(); }) : pkHere(), nFl = shownFlights().length, one = RPMM.lang() === 'fr' ? nFl < 2 : nFl === 1;
     let h = shared ? bandHtml() : '<p class="mm-local">' + mmEsc(tr('local')) + '</p>';
     h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(tr(one ? 'n.fl.1' : 'n.fl.n', { n: nFl })) + '</small></div>';
     here.forEach(function (p) {
@@ -570,9 +570,9 @@
     }).filter(Boolean);
     if (oth.length && !byMission) h += '<p class="mm-oth">' + mmEsc(tr('th.other')) + ' ' + oth.join(' · ') + '</p>';
     h += '</div>';
-    h += '<div class="mm-sec" id="mm-sec-ly"><div class="mm-sec-h">' + mmEsc(tr('sec.ly')) + '<small>' + CF_LAYERS.length + '</small></div>';
+    h += '<div class="mm-sec" id="mm-sec-ly"><div class="mm-sec-h">' + mmEsc(tr('sec.ly')) + '<small>' + RPMM.layers().length + '</small></div>';
     const mineL = shared && SH.dr.id && SH.present ? drawnLayers()[0] : null;       // the row of my drawing: the first of my layers
-    CF_LAYERS.forEach(function (l) {
+    RPMM.layers().forEach(function (l) {
       const drawn = l.source && l.source.kind === 'drawn', arm = armed('ly:' + l.id);
       const it = l.items.find(function (x) { return typeof x.color === 'string'; });
       const dep = shared ? SH.layerDep.get(l.id) : null, ren = SH.ren && l === mineL;
@@ -618,13 +618,13 @@
   /* the airfield a point stands on: the nearest icon of the airfields pane within 3 km, measured by Leaflet alone (the position of the icon, then the distance); the Route Planner opens its charts when the icon is clicked */
   const AF_NEAR = 3000;
   function airfieldAt(ll) {
-    const pane = map.getPane('airfields');
+    const pane = RPMM.map().getPane('airfields');
     let best = null;
     if (!pane || !ll) return null;
     Array.from(pane.querySelectorAll('.af-icon')).forEach(function (el) {
       const pos = L.DomUtil.getPosition(el), name = el.getAttribute('title');
       if (!pos || !name) return;
-      const d = map.distance(map.layerPointToLatLng(pos), ll);
+      const d = RPMM.map().distance(RPMM.map().layerPointToLatLng(pos), ll);
       if (d <= AF_NEAR && (!best || d < best.d)) best = { el: el, name: name, d: d };
     });
     return best;
@@ -636,7 +636,7 @@
   function fiche() {
     const el = $('mm-fiche'), sp = selPoint(), f = sp ? flightOf(sp.key) : null;
     if (!ST.vol || !ST.fiche || !f || !f.points[sp.i]) { el.hidden = true; return null; }
-    const i = sp.i, q = f.points[i], P = function (k) { return { lat: f.ll[k][0], lon: f.ll[k][1] }; }, p = P(i), fr = CURRENT_LANG === 'fr', th = f.pkg.theatre;
+    const i = sp.i, q = f.points[i], P = function (k) { return { lat: f.ll[k][0], lon: f.ll[k][1] }; }, p = P(i), fr = RPMM.lang() === 'fr', th = f.pkg.theatre;
     let ys = null;
     try { ys = RPMM.navYear(); } catch (e) { ys = null; }
     const dv = RPMM.declAt(p, ys), mag = dv != null;       /* magnetic heading and the variation only when the Route Planner really computes a variation */
@@ -651,8 +651,8 @@
       rows.leg = '<div class="mf-r big" data-f="leg"><small>' + mmEsc(tr('f.leg', { a: i - 1, b: i }) + ' · ' + tr(mag ? 'f.hdg.m' : 'f.hdg.t')) + '</small><b>' + mmEsc(lg.cap + '° · ' + RPMM.fmtDist(lg.km)) + '</b></div>';
     }
     const kind = RPMM.dissKind(f.type);
-    if (kind && dissTheatreOk(th) && i > 0) {
-      const o = P(0), d0 = RPMM.rpDissD0(o), c = RPMM.dissCells(th, o, p, dissRot(kind, d0), CURRENT_LANG);
+    if (kind && RPMM.dissTheatreOk(th) && i > 0) {
+      const o = P(0), d0 = RPMM.rpDissD0(o), c = RPMM.dissCells(th, o, p, RPMM.dissRot(kind, d0), RPMM.lang());
       rows.diss = '<div class="mf-r big" data-f="diss"><small>' + mmEsc(tr('f.diss', { name: f.points[0].name }) + tr(kind === 'mag' ? 'f.north.m' : 'f.north.g')) + '</small><b>' + mmEsc(c.fwd + ' · ' + c.right) + '</b></div>';
     }
     rows.alt = '<div class="mf-r three" data-f="alt"><span><small>' + mmEsc(tr('f.alt')) + '</small>' + mmEsc(altTxt(q)) + '</span><span><small>' + mmEsc(tr('f.t')) + '</small>' + mmEsc(f.tp[i]) + '</span>' +
@@ -672,10 +672,10 @@
   /* on a phone, the map goes to the point above the card */
   function recenter(sp) {
     if (!sp || !mqPhone() || !ST.vol) return;
-    map.invalidateSize({ animate: false });
-    const mr = map.getContainer().getBoundingClientRect(), fr = $('mm-fiche').getBoundingClientRect();
-    const visH = Math.max(40, Math.min(mr.height, fr.top - mr.top)), pt = map.latLngToContainerPoint(sp.f.ll[sp.i]);
-    map.panBy([pt.x - mr.width / 2, pt.y - visH / 2], { animate: false });
+    RPMM.map().invalidateSize({ animate: false });
+    const mr = RPMM.map().getContainer().getBoundingClientRect(), fr = $('mm-fiche').getBoundingClientRect();
+    const visH = Math.max(40, Math.min(mr.height, fr.top - mr.top)), pt = RPMM.map().latLngToContainerPoint(sp.f.ll[sp.i]);
+    RPMM.map().panBy([pt.x - mr.width / 2, pt.y - visH / 2], { animate: false });
   }
   function renderVol(center) {
     persistVol();
@@ -756,9 +756,9 @@
     btn.setAttribute('aria-pressed', String(on));
     if (on) { ST.sel = null; ST.fiche = true; wakeText(); wakeRequest(); }
     else wakeRelease();
-    map.invalidateSize({ animate: false });
+    RPMM.map().invalidateSize({ animate: false });
     renderVol(on);
-    setTimeout(function () { map.invalidateSize({ animate: false }); }, 50);
+    setTimeout(function () { RPMM.map().invalidateSize({ animate: false }); }, 50);
   }
 
   /* ---------- the theatre is the Route Planner's: whoever changes it (the list, the bar, another tab, this page), the panel and the map follow ---------- */
@@ -778,14 +778,6 @@
     document.body.classList.toggle('mm-jour', on);
     try { if (on) localStorage.setItem(KEYS.day, '1'); else localStorage.removeItem(KEYS.day); } catch (e) { warnStore(); }
     band();
-  }
-  /* the profile of the Route Planner hides the themes and makes the theatre inert: Mission Map takes those two rules out of the page */
-  function dropRule(sel) {
-    Array.from(document.styleSheets).forEach(function (sh) {
-      let rs;
-      try { rs = sh.cssRules; } catch (e) { return; }
-      for (let i = rs.length - 1; i >= 0; i--) if (rs[i].selectorText === sel) sh.deleteRule(i);
-    });
   }
 
   /* ---------- the sharing through the Squadron Ready Room ----------
@@ -860,7 +852,7 @@
     return isNaN(d.getTime()) ? null : d;
   }
   function timeTxt(d) { return d ? pad2(d.getHours()) + ':' + pad2(d.getMinutes()) : ''; }
-  function dateTxt(d) { return d ? (d.getDate() + ' ' + (MONTHS[CURRENT_LANG] || MONTHS.fr)[d.getMonth()]).toUpperCase() : ''; }
+  function dateTxt(d) { return d ? (d.getDate() + ' ' + (MONTHS[RPMM.lang()] || MONTHS.fr)[d.getMonth()]).toUpperCase() : ''; }
   /* the name of a theatre as the list of the Route Planner writes it */
   function thLabel(id) {
     const o = Array.from($('theatre').options).find(function (x) { return x.value === id; }), lbl = o ? o.textContent.trim() : '';
@@ -892,7 +884,7 @@
     SH.off = true;
     pillRender();
     if (!was || (session && !SH.toldSession)) {
-      showToast(tr(session ? 'share.session' : 'share.lost'), { type: 'err' });
+      RPMM.showToast(tr(session ? 'share.session' : 'share.lost'), { type: 'err' });
       if (session) SH.toldSession = true;
     }
     if (!SH.retry) retryLater();
@@ -911,7 +903,7 @@
     SH.off = false; SH.toldSession = false;
     clearTimeout(SH.retry); SH.retry = 0;
     pillRender();
-    showToast(tr('share.back'), { type: 'ok' });
+    RPMM.showToast(tr('share.back'), { type: 'ok' });
     if (SH.es && SH.es.readyState === 2) { SH.es = null; openStream(); }       // a stream the browser gave up on (a 401) is opened again
     if (!fromList) syncList();
     flushDrawing(false);
@@ -1017,7 +1009,7 @@
       c.layers = [];
       if (isObj(d) && d.format === LAYERS_FORMAT && Array.isArray(d.layers)) d.layers.forEach(function (x) {
         let l = null;
-        try { l = cfLayer(x); } catch (e) { l = null; }
+        try { l = RPMM.cfLayer(x); } catch (e) { l = null; }
         if (l) c.layers.push(l);
       });
       c.drawn = c.layers.length > 0 && c.layers.every(function (l) { return l.source.kind === 'drawn'; });
@@ -1032,8 +1024,8 @@
     if (SH.es) { try { SH.es.close(); } catch (e) { /* closed */ } SH.es = null; }
     ST.pk = []; SH.cache.clear(); SH.layerDep.clear(); SH.rawIds.clear(); SH.deps = []; SH.sig = '';
     SH.others = []; SH.snap = [];
-    CF_LAYERS.splice(0, CF_LAYERS.length); SH.arr = CF_LAYERS;
-    layersChanged();
+    RPMM.layers().splice(0, RPMM.layers().length); SH.arr = RPMM.layers();
+    RPMM.layersChanged();
     pillRender();
     renderAll();
   }
@@ -1081,7 +1073,7 @@
     const nCol = Object.keys(ST.colors).length;
     ST.pk.forEach(giveColors);
     clampMine();
-    if (layersNew) layersChanged();
+    if (layersNew) RPMM.layersChanged();
     pillRender();
     if (Object.keys(ST.colors).length !== nCol) persist();
     renderAll();
@@ -1119,8 +1111,8 @@
       }
     } else if (!stale && D.id && !D.busy) { D.id = null; D.sha = ''; D.body = ''; D.nom = ''; }
     SH.others = others; SH.snap = drawn.slice();
-    CF_LAYERS.splice.apply(CF_LAYERS, [0, CF_LAYERS.length].concat(others, drawn));
-    SH.arr = CF_LAYERS;
+    RPMM.layers().splice.apply(RPMM.layers(), [0, RPMM.layers().length].concat(others, drawn));
+    SH.arr = RPMM.layers();
     if (adopted) D.fp = drawFp();
     const sig = from.join('|');
     const changed = adopted || sig !== SH.laySig;       // the layers are drawn again only when the deposits that give them changed: never under a hand that is drawing
@@ -1132,21 +1124,21 @@
      and a layer that comes from neither a deposit nor the drawing tool of this page (the layers of the device) goes. Returns true when it had to put things right. */
   function guardLayers(fromPersist) {
     if (!SH.decided || SH.mode === 'local' || SH.guarding) return false;
-    if (!fromPersist && CF_LAYERS === SH.arr) return false;       // drawLayers: the array is the one this page set, nothing was swapped behind its back
+    if (!fromPersist && RPMM.layers() === SH.arr) return false;       // drawLayers: the array is the one this page set, nothing was swapped behind its back
     SH.guarding = true;
     try {
-      const mine = fromPersist ? CF_LAYERS.filter(function (l) { return l && l.source && l.source.kind === 'drawn' && SH.others.indexOf(l) < 0; }) : SH.snap;
-      const want = SH.others.concat(mine), have = new Set(CF_LAYERS);
-      SH.arr = CF_LAYERS;
-      if (fromPersist) { SH.snap = mine; CF_LAYERS.forEach(function (l) { if (l && l.id) SH.vis.set(l.id, !!l.visible); }); }       // the eye of the screen is kept from one list to the next
-      if (want.length === CF_LAYERS.length && want.every(function (l) { return have.has(l); })) return false;
-      CF_LAYERS.splice.apply(CF_LAYERS, [0, CF_LAYERS.length].concat(want));
+      const mine = fromPersist ? RPMM.layers().filter(function (l) { return l && l.source && l.source.kind === 'drawn' && SH.others.indexOf(l) < 0; }) : SH.snap;
+      const want = SH.others.concat(mine), have = new Set(RPMM.layers());
+      SH.arr = RPMM.layers();
+      if (fromPersist) { SH.snap = mine; RPMM.layers().forEach(function (l) { if (l && l.id) SH.vis.set(l.id, !!l.visible); }); }       // the eye of the screen is kept from one list to the next
+      if (want.length === RPMM.layers().length && want.every(function (l) { return have.has(l); })) return false;
+      RPMM.layers().splice.apply(RPMM.layers(), [0, RPMM.layers().length].concat(want));
       return true;
     } finally { SH.guarding = false; }
   }
 
   /* -- my drawing: one `calque` deposit per pilot and per occurrence -- */
-  function drawnLayers() { return CF_LAYERS.filter(function (l) { return l.source && l.source.kind === 'drawn'; }); }
+  function drawnLayers() { return RPMM.layers().filter(function (l) { return l.source && l.source.kind === 'drawn'; }); }
   /* what is deposited: my drawn layers, every one visible (the eye is a setting of the screen, never shared); the fingerprint is made of the same */
   function drawnOut() { return drawnLayers().map(function (l) { return Object.assign({}, l, { visible: true }); }); }
   function drawFp() { return JSON.stringify(drawnOut()); }
@@ -1187,7 +1179,7 @@
       if (!has) {                          // nothing drawn any more: the deposit goes
         if (D.id) {
           const r = await api('DELETE', '/api/depots/' + enc(D.id), null, keep);
-          if (r.status !== 204 && r.status !== 404) { const t = await errText(r); if (t) showToast(t, { type: 'err' }); return; }
+          if (r.status !== 204 && r.status !== 404) { const t = await errText(r); if (t) RPMM.showToast(t, { type: 'err' }); return; }
           SH.cache.delete(D.id);
           D.id = null; D.sha = ''; D.body = ''; D.nom = '';
         }
@@ -1199,7 +1191,7 @@
       if (D.id) r = await api('PUT', '/api/depots/' + enc(D.id), body, ka);
       else r = await api('POST', listUrl() + '?kind=calque&nom=' + enc(tr('share.drawing', { name: callsign(SH.me && SH.me.name) })), body, ka);
       if (r.status === 404 && D.id) { D.id = null; D.sha = ''; D.body = ''; D.nom = ''; return sendDrawing(keep); }       // someone took the deposit away: a new one
-      if (r.status !== 200 && r.status !== 201) { const t = await errText(r); if (t) showToast(t, { type: 'err' }); return; }
+      if (r.status !== 200 && r.status !== 201) { const t = await errText(r); if (t) RPMM.showToast(t, { type: 'err' }); return; }
       const j = await bodyOf(r, 'json');
       D.id = j.id; D.sha = j.sha256; D.body = body; D.fp = fp;
       if (!D.nom) D.nom = tr('share.drawing', { name: callsign(SH.me && SH.me.name) });
@@ -1224,11 +1216,11 @@
       if (!D.id) return;
       try {
         const r = await api('PUT', '/api/depots/' + enc(D.id) + '?nom=' + enc(name), D.body || JSON.stringify({ format: LAYERS_FORMAT, layers: drawnOut() }));
-        if (r.status !== 200) { const t = await errText(r); if (t) showToast(t, { type: 'err' }); return; }
+        if (r.status !== 200) { const t = await errText(r); if (t) RPMM.showToast(t, { type: 'err' }); return; }
         D.nom = name;
         SH.ren = null;
         panel();
-      } catch (e) { if (e && e.net) showToast(tr('share.later'), { type: 'err' }); else fault(e); }
+      } catch (e) { if (e && e.net) RPMM.showToast(tr('share.later'), { type: 'err' }); else fault(e); }
     });
   }
 
@@ -1246,7 +1238,7 @@
         if (r.err) msgs.push(tr(r.err, r.args)); else if (r.text) msgs.push(r.text);
         if (SH.off) break;
       }
-      if (msgs.length) showToast(msgs.join(' '), { type: 'err' });
+      if (msgs.length) RPMM.showToast(msgs.join(' '), { type: 'err' });
     } finally {
       ST.busy = false;
       document.documentElement.removeAttribute('data-mm-busy');
@@ -1262,7 +1254,7 @@
     if (c.cf) {
       if (replaceId) return { err: 'err.replaceKind' };
       let r;
-      try { r = await cfRead(bytes, file.name); } catch (e) { return { err: e && e.message === 'nods' ? 'err.cfBrowser' : 'err.cf' }; }
+      try { r = await RPMM.cfRead(bytes, file.name); } catch (e) { return { err: e && e.message === 'nods' ? 'err.cfBrowser' : 'err.cf' }; }
       if (!r || !Array.isArray(r.layers) || !r.layers.length) return { err: 'err.cf' };
       if (r.layers.every(function (l) { return SH.rawIds.has(l.id); })) return { err: 'err.dupLayer' };
       kind = 'calque'; body = JSON.stringify({ format: LAYERS_FORMAT, layers: r.layers });
@@ -1290,10 +1282,10 @@
   }
   async function shareRemove(dep) {
     let r;
-    try { r = await api('DELETE', '/api/depots/' + enc(dep.id)); } catch (e) { showToast(tr('share.later'), { type: 'err' }); return; }
+    try { r = await api('DELETE', '/api/depots/' + enc(dep.id)); } catch (e) { RPMM.showToast(tr('share.later'), { type: 'err' }); return; }
     if (r.status === 204 || r.status === 404) return;       // the screen follows the next list
     const t = await errText(r);
-    if (t) showToast(t, { type: 'err' });
+    if (t) RPMM.showToast(t, { type: 'err' });
   }
 
   /* -- the modes -- */
@@ -1326,7 +1318,7 @@
     return [typeof m.titre === 'string' && m.titre ? m.titre : tr('share.title'), dateTxt(d), timeTxt(d)].filter(Boolean).join(' · ');
   }
   function bandHtml() {
-    return '<div class="mm-mission"><b>' + mmEsc(missionHead()) + '</b>' + mmEsc(tr('share.band', { p: ST.pk.length, c: CF_LAYERS.length })) + '<br>' + mmEsc(tr('share.all')) +
+    return '<div class="mm-mission"><b>' + mmEsc(missionHead()) + '</b>' + mmEsc(tr('share.band', { p: ST.pk.length, c: RPMM.layers().length })) + '<br>' + mmEsc(tr('share.all')) +
       '<span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.choose')) + '</button></span></div>';
   }
   function deniedHtml() {
@@ -1392,8 +1384,8 @@
       }
       if (act === 'remove') { removePackage(id); persist(); renderAll(); if (!ST.vol) fitAll(); }
       else {
-        const k = CF_LAYERS.findIndex(function (l) { return l.id === id; });
-        if (k >= 0) { CF_LAYERS.splice(k, 1); layersChanged(); }
+        const k = RPMM.layers().findIndex(function (l) { return l.id === id; });
+        if (k >= 0) { RPMM.layers().splice(k, 1); RPMM.layersChanged(); }
         panel();
       }
       return;
@@ -1407,8 +1399,8 @@
     if (act === 'eye') { if (ST.hidden.has(key)) ST.hidden.delete(key); else ST.hidden.add(key); persist(); panel(); draw(); return; }
     if (act === 'pts') { if (ST.open.has(key)) ST.open.delete(key); else ST.open.add(key); panel(); return; }
     if (act === 'lyeye') {
-      const l = CF_LAYERS.find(function (x) { return x.id === id; });
-      if (l) { l.visible = !l.visible; persistLayers(); drawLayers(); panel(); }
+      const l = RPMM.layers().find(function (x) { return x.id === id; });
+      if (l) { l.visible = !l.visible; window.persistLayers(); window.drawLayers(); panel(); }
       return;
     }
     if (act === 'vol') { setVol(!ST.vol, true); return; }
@@ -1554,11 +1546,7 @@
 
   function start() {
     chrome();
-    dropRule('#theatre, [aria-controls="tbm-list-theatre"]'); dropRule('[aria-controls="tbm-list-theme"]');
-    const tsel = $('theatre'), tbtn = document.querySelector('[aria-controls="tbm-list-theatre"]');
-    [tsel, tbtn].forEach(function (e) { if (e) e.removeAttribute('tabindex'); });
-    if (tbtn) tbtn.removeAttribute('aria-disabled');
-    window.dispatchEvent(new Event('resize'));                          // the bar of the Route Planner is made again, with the themes in it
+    const tsel = $('theatre');
     tsel.addEventListener('change', onTheatre);
     window.addEventListener('storage', onTheatre);
     const fb = document.querySelector('.rp-full-btn');
@@ -1581,7 +1569,7 @@
     if (SH.wrapped) return;
     SH.wrapped = true;
     /* a change of language by the Route Planner redraws what Mission Map writes */
-    const rpSetLang = window.setLang;
+    const rpSetLang = RPMM.setLang;
     window.setLang = function () {
       const r = rpSetLang.apply(this, arguments);
       try { onLang(); } catch (e) { /* the page keeps working */ }
@@ -1589,7 +1577,7 @@
     };
     /* the Route Planner draws on its layers (the drawing tool): the list of layers follows. Outside the local mode its file (the layers of the device) is never written;
        in the shared mode the envelope also sees the drawing change, to deposit it */
-    const rpPersist = window.persistLayers, rpDraw = window.drawLayers;
+    const rpPersist = RPMM.persistLayers, rpDraw = RPMM.drawLayers;
     window.persistLayers = function () {
       if (!SH.decided || SH.mode === 'local') { const r = rpPersist.apply(this, arguments); scheduleRender(); return r; }       // until the mode is known, the Route Planner's own function
       const fixed = guardLayers(true);
@@ -1598,7 +1586,7 @@
       return true;
     };
     window.drawLayers = function () {
-      if (SH.decided && SH.mode !== 'local' && guardLayers(false)) { layersChanged(); return undefined; }       // the layers were swapped behind this page's back: put right, drawn by layersChanged
+      if (SH.decided && SH.mode !== 'local' && guardLayers(false)) { RPMM.layersChanged(); return undefined; }       // the layers were swapped behind this page's back: put right, drawn by layersChanged
       const r = rpDraw.apply(this, arguments); scheduleRender(); return r;
     };
   }
@@ -1621,8 +1609,8 @@
     /* choose or shared: nothing of the device's files is shown nor written; the layers of the device leave the page's list (in place), and only what the mission gives comes in */
     installWrappers();
     ST.th = curTh();
-    CF_LAYERS.splice(0, CF_LAYERS.length); SH.arr = CF_LAYERS;
-    layersChanged();
+    RPMM.layers().splice(0, RPMM.layers().length); SH.arr = RPMM.layers();
+    RPMM.layersChanged();
     applyBrand();
     wakeText();
     panel();
@@ -1633,7 +1621,11 @@
 
   if (window.RPMM && window.RPMM.ready) {
     window.RPMM.ready.then(function () {
-      if (window.RPMM.contract !== 1) { showToast('Mission Map: unsupported Route Planner contract (' + window.RPMM.contract + ').', { type: 'err' }); return; }
+      if (!(window.RPMM.contract >= 2)) {
+        const msg = 'Mission Map: unsupported Route Planner contract (' + window.RPMM.contract + ').';
+        if (typeof RPMM.showToast === 'function') RPMM.showToast(msg, { type: 'err' }); else console.error(msg);       // a contract 1 has no showToast in RPMM
+        return;
+      }
       start();
     });
   }

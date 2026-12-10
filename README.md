@@ -76,7 +76,7 @@ Mission Map is the Route Planner of [DCS Mission Plan](https://github.com/Mirabe
 
 ```
 git clone https://github.com/MirabelleBenou/dcs-mission-plan mp
-git -C mp checkout cf92832cc82f6599f78a19be45ca50eaa9267c80
+git -C mp checkout a2b7c7fa1274e9c9b0ddb54271de950aaf04a098
 python3 -B build_mission_map.py --mp mp            # writes dist/dcs_mission_map.html
 python3 -B build_mission_map.py --mp mp --check    # builds in a temporary folder and compares with dist/
 ```

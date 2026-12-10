@@ -11,6 +11,12 @@ Each release is a GitHub release tagged `MM-V<major>.<minor>.<patch>`:
 
 Between two releases, the hosted version shows its build number at the bottom of the panel — `MM-V1.0.0+3` is the third update since 1.0.0. A released file shows none.
 
+## Unreleased
+
+**On the Route Planner of DCS Mission Plan 2.3.0**
+- The Germany Cold War map has the airfields, stands and towns of DCS 2.9.32, with 20 new airfields.
+- The Afghanistan map shows its 26 airfields.
+
 ## MM-V1.1.0 — 2026-12-10
 
 **Shared through the Squadron Ready Room**
