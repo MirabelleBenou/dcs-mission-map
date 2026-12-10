@@ -11,7 +11,7 @@ Each release is a GitHub release tagged `MM-V<major>.<minor>.<patch>`:
 
 Between two releases, the hosted version shows its build number at the bottom of the panel — `MM-V1.0.0+3` is the third update since 1.0.0. A released file shows none.
 
-## Unreleased
+## MM-V1.1.0 — 2026-12-10
 
 **Shared through the Squadron Ready Room**
 - Opened from a mission of the Squadron Ready Room, Mission Map shares it: the flight packages and layers that the pilots present at the mission open are dropped into it, and everyone sees them, live, with who dropped each one.
