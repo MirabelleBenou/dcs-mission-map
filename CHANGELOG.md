@@ -21,6 +21,9 @@ Between two releases, the hosted version shows its build number at the bottom of
 **Flight mode**
 - At night, the coordinates bubble and the MGRS strip are in the red of flight mode, and neither is hidden behind the card of a point.
 
+**Shared through the Squadron Ready Room**
+- *Remove*, next to *Rename*, takes your whole shared drawing away in one go, for everyone; it also goes from your other devices.
+
 ## MM-V1.1.0 — 2026-12-10
 
 **Shared through the Squadron Ready Room**

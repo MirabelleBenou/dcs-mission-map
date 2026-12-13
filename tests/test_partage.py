@@ -318,3 +318,104 @@ def test_h_the_local_files_do_not_change_in_a_shared_session(shared):
     settle(pg)
     assert pg.evaluate("CF_LAYERS.every(l => l.id !== 'L1')")                # the layer of the device is not in the page's list
     assert pg.evaluate("ks => ks.map(k => __realLS.getItem(k))", list(keys)) == before
+
+
+# ---------------------------------------------------------------- (i) removing my own drawing
+
+def mine_row(page):
+    """The buttons of the row of my drawing: the first of my layers."""
+    return page.evaluate("""() => { const l = drDrawn()[0]; const r = l && document.querySelector('[data-mm-ly="' + l.id + '"]');
+      return r ? { id: l.id, acts: [...r.querySelectorAll('.mm-fl-b button')].map(b => b.dataset.mm) } : null; }""")
+
+
+def until(page, js, tries=60):
+    for _ in range(tries):
+        if page.evaluate(js):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError('never true: ' + js)
+
+
+def test_i_remove_takes_my_whole_drawing_away(shared):
+    pg = shared(1280, 800, False, query=QUERY, clock=True)
+    srv = pg.mm_srv
+    draw_point(pg)
+    draw_point(pg, 35.2, 33.3)
+    pg.clock.fast_forward(3500)
+    pg.wait_for_timeout(150)
+    settle(pg)
+    refresh(pg)                                                               # the server says it has my deposit
+    row = mine_row(pg)
+    assert row['acts'] == ['lyeye', 'rename', 'drrm']                       # Remove comes after Rename
+    mine_dep = [d for d in srv.depots[(srv.EV, srv.OC)] if d['mien']][0]
+    sel = '[data-mm-ly="%s"] [data-mm=drrm]' % row['id']
+    assert pg.text_content(sel) == 'Retirer' and 'mm-ly-rm' in pg.get_attribute(sel, 'class')
+    pg.click(sel)
+    assert pg.text_content(sel) == 'Confirmer' and 'arm' in pg.get_attribute(sel, 'class').split()
+    assert reqs(srv, 'DELETE') == []                                          # the first press sends nothing
+    draw_point(pg, 35.3, 33.4)                                                # a change waits for its 3 s: Remove cancels it
+    pg.click(sel)
+    until(pg, "drDrawn().length === 0")
+    dels = reqs(srv, 'DELETE')
+    assert len(dels) == 1 and dels[0]['path'] == '/api/depots/' + mine_dep['id']
+    assert [d for d in srv.depots[(srv.EV, srv.OC)] if d['mien']] == []
+    assert pg.query_selector('[data-mm=drrm]') is None and pg.query_selector('[data-mm=rename]') is None
+    n_post, n_put = len(reqs(srv, 'POST')), len(reqs(srv, 'PUT'))
+    pg.clock.fast_forward(5000)
+    pg.wait_for_timeout(150)
+    settle(pg)
+    assert len(reqs(srv, 'POST')) == n_post and len(reqs(srv, 'PUT')) == n_put and len(reqs(srv, 'DELETE')) == 1
+    draw_point(pg, 35.4, 33.5)
+    pg.clock.fast_forward(3500)
+    pg.wait_for_timeout(150)
+    settle(pg)
+    posts = reqs(srv, 'POST')
+    assert len(posts) == n_post + 1 and posts[-1]['q'] == {'kind': 'calque', 'nom': 'Dessin de GROM'}
+    assert [len(l['items']) for l in json.loads(posts[-1]['body'])['layers']] == [1]
+    refresh(pg)
+    assert len(reqs(srv, 'PUT')) == n_put and mine_row(pg)['acts'] == ['lyeye', 'rename', 'drrm']
+
+
+def test_j_my_other_device_follows_the_removal(shared):
+    a = shared(1280, 800, False, query=QUERY, clock=True)
+    srv = a.mm_srv
+    draw_point(a)
+    a.clock.fast_forward(3500)
+    a.wait_for_timeout(150)
+    settle(a)
+    refresh(a)
+    b = shared(1280, 800, False, query=QUERY, clock=True, state=srv)
+    settle(b)
+    assert b.evaluate("drDrawn().map(l => l.items.length)") == [1]            # my drawing, found again on the other device
+
+    def poke(p):
+        p.evaluate("([e, o]) => __sse.emit({ type: 'invalidate', scope: 'depots', event_id: e, occ_date: o })", [srv.EV, srv.OC])
+        p.wait_for_timeout(100)
+        settle(p)
+
+    def remove(p):
+        p.click('[data-mm-ly="%s"] [data-mm=drrm]' % mine_row(p)['id'])
+        p.click('[data-mm=drrm]')
+        until(p, "drDrawn().length === 0")
+    # a change waiting on the other device: the removal does not take it away, it goes as a new deposit
+    draw_point(b, 35.2, 33.3)
+    remove(a)
+    poke(b)
+    assert b.evaluate("drDrawn().reduce((n, l) => n + l.items.length, 0)") == 2
+    n_post = len(reqs(srv, 'POST'))
+    b.clock.fast_forward(3500)
+    b.wait_for_timeout(150)
+    settle(b)
+    assert len(reqs(srv, 'POST')) == n_post + 1 and len([d for d in srv.depots[(srv.EV, srv.OC)] if d['mien']]) == 1
+    poke(b)
+    # nothing waiting: the drawing goes from the screen, and nothing is sent
+    poke(a)
+    assert a.evaluate("drDrawn().reduce((n, l) => n + l.items.length, 0)") == 2
+    remove(a)
+    n_post, n_put = len(reqs(srv, 'POST')), len(reqs(srv, 'PUT'))
+    poke(b)
+    assert b.evaluate("drDrawn().length") == 0 and b.query_selector('[data-mm=drrm]') is None
+    b.clock.fast_forward(5000)
+    b.wait_for_timeout(150)
+    settle(b)
+    assert len(reqs(srv, 'POST')) == n_post and len(reqs(srv, 'PUT')) == n_put

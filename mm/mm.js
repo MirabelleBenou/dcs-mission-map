@@ -573,18 +573,18 @@
     h += '<div class="mm-sec" id="mm-sec-ly"><div class="mm-sec-h">' + mmEsc(tr('sec.ly')) + '<small>' + RPMM.layers().length + '</small></div>';
     const mineL = shared && SH.dr.id && SH.present ? drawnLayers()[0] : null;       // the row of my drawing: the first of my layers
     RPMM.layers().forEach(function (l) {
-      const drawn = l.source && l.source.kind === 'drawn', arm = armed('ly:' + l.id);
+      const drawn = l.source && l.source.kind === 'drawn', mine = l === mineL, arm = armed((mine ? 'dr:' : 'ly:') + l.id);
       const it = l.items.find(function (x) { return typeof x.color === 'string'; });
       const dep = shared ? SH.layerDep.get(l.id) : null, ren = SH.ren && l === mineL;
       const eye = '<button type="button" data-mm="lyeye" data-id="' + mmEsc(l.id) + '" class="' + (l.visible ? '' : 'off') + '" aria-pressed="' + !!l.visible + '" title="' + mmEsc(tr('fl.eye')) + '">' + (l.visible ? '●' : '◌') + '</button>';
-      const rm = shared ? (!drawn && dep && dep.peut_retirer) : !drawn;
+      const rm = shared ? (mine || (!drawn && dep && dep.peut_retirer)) : !drawn;
       h += '<div class="mm-pk" data-mm-ly="' + mmEsc(l.id) + '"><div class="mm-fl"><span class="mm-sw" style="background:' + mmEsc(it ? it.color : '#8a1c12') + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(l.name) + '</span><br>' +
         (ren ? '<input type="text" id="mm-ren" class="mm-ren-in" maxlength="120" autocomplete="off" spellcheck="false" aria-label="' + mmEsc(tr('share.rename')) + '" value="' + mmEsc(SH.ren.value) + '">'
           : '<span class="mm-fl-t">' + mmEsc(drawn ? (l === mineL ? SH.dr.nom : tr('src.drawn')) : l.source.file) + '</span>') +
         '</span><span class="mm-fl-b">' +
         (ren ? '<button type="button" data-mm="ren-ok" title="OK" aria-label="OK">✓</button><button type="button" data-mm="ren-no" title="' + mmEsc(tr('f.close')) + '" aria-label="' + mmEsc(tr('f.close')) + '">✕</button>'
           : eye + (l === mineL ? '<button type="button" class="mm-ren-bt" data-mm="rename">' + mmEsc(tr('share.rename')) + '</button>' : '') +
-            (rm ? '<button type="button" class="mm-ly-rm ' + (arm ? 'arm' : '') + '" data-mm="lyrm" data-id="' + mmEsc(l.id) + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '')) +
+            (rm ? '<button type="button" class="mm-ly-rm ' + (arm ? 'arm' : '') + '" data-mm="' + (mine ? 'drrm' : 'lyrm') + '" data-id="' + mmEsc(l.id) + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '')) +
         '</span></div></div>';
     });
     h += '</div>' + (shared && !SH.present ? '<p class="mm-note mm-maybe">' + mmEsc(tr('share.maybe')) + '</p>'
@@ -1152,7 +1152,7 @@
       });
       from.push(d.id + ':' + d.sha256);
     });
-    let drawn = drawnLayers(), adopted = false;
+    let drawn = drawnLayers(), adopted = false, cleared = false;
     if (mineDep && !stale) {
       D.id = mineDep.id; D.nom = mineDep.nom;
       const c = SH.cache.get(mineDep.id);
@@ -1161,13 +1161,17 @@
         drawn.forEach(function (l) { if (SH.vis.has(l.id)) l.visible = SH.vis.get(l.id); });
         D.sha = mineDep.sha256; D.body = c.text;
       }
-    } else if (!stale && D.id && !D.busy) { D.id = null; D.sha = ''; D.body = ''; D.nom = ''; }
+    } else if (!stale && D.id && !D.busy) {
+      const gone = !D.dirty && !ordered.some(function (d) { return d.id === D.id; });       // the list no longer carries my deposit (removed from another device, or by a manager) and nothing of mine waits to be sent: the drawing goes with it
+      D.id = null; D.sha = ''; D.body = ''; D.nom = '';
+      if (gone) { drawn = []; cleared = true; }
+    }
     SH.others = others; SH.snap = drawn.slice();
     RPMM.layers().splice.apply(RPMM.layers(), [0, RPMM.layers().length].concat(others, drawn));
     SH.arr = RPMM.layers();
-    if (adopted) D.fp = drawFp();
+    if (adopted || cleared) { D.fp = drawFp(); D.last = D.fp; }
     const sig = from.join('|');
-    const changed = adopted || sig !== SH.laySig;       // the layers are drawn again only when the deposits that give them changed: never under a hand that is drawing
+    const changed = adopted || cleared || sig !== SH.laySig;       // the layers are drawn again only when the deposits that give them changed: never under a hand that is drawing
     SH.laySig = sig;
     return changed;
   }
@@ -1273,6 +1277,37 @@
         SH.ren = null;
         panel();
       } catch (e) { if (e && e.net) RPMM.showToast(tr('share.later'), { type: 'err' }); else fault(e); }
+    });
+  }
+
+  /* removing my drawing: the whole deposit goes, for everyone, and every layer I drew leaves this screen with it */
+  async function removeDrawing() {
+    const D = SH.dr;
+    if (!D.id) return;
+    await drExclusive(async function () {
+      if (!D.id) return;
+      const pending = !!D.timer;
+      clearTimeout(D.timer); D.timer = 0;       // the send that waited is cancelled
+      try {
+        const r = await api('DELETE', '/api/depots/' + enc(D.id));
+        if (r.status !== 204 && r.status !== 404) {
+          const t = await errText(r);
+          if (t) RPMM.showToast(t, { type: 'err' });
+          if (pending) drawingChanged();       // nothing changed: what waited goes on waiting
+          return;
+        }
+        SH.cache.delete(D.id);
+        const ls = RPMM.layers();
+        for (let k = ls.length - 1; k >= 0; k--) if (ls[k].source && ls[k].source.kind === 'drawn') ls.splice(k, 1);
+        SH.snap = []; SH.ren = null;
+        D.id = null; D.sha = ''; D.body = ''; D.nom = '';
+        D.fp = drawFp(); D.last = D.fp; D.dirty = false;       // the fingerprint of the empty drawing: nothing goes back
+        RPMM.layersChanged();
+        panel();
+      } catch (e) {
+        if (pending) drawingChanged();
+        if (e && e.net) RPMM.showToast(tr('share.later'), { type: 'err' }); else fault(e);
+      }
     });
   }
 
@@ -1418,8 +1453,8 @@
     if (act === 'rename') { renameOpen(); return; }
     if (act === 'ren-ok') { renameDrawing($('mm-ren') ? $('mm-ren').value : ''); return; }
     if (act === 'ren-no') { renameClose(); return; }
-    if (act === 'remove' || act === 'lyrm') {
-      const aid = (act === 'remove' ? 'pk:' : 'ly:') + id;
+    if (act === 'remove' || act === 'lyrm' || act === 'drrm') {
+      const aid = (act === 'remove' ? 'pk:' : act === 'drrm' ? 'dr:' : 'ly:') + id;
       if (!armed(aid)) {
         ST.arm = { id: aid, until: Date.now() + ARM_MS };
         clearTimeout(ST.armTimer);
@@ -1428,6 +1463,7 @@
         return;
       }
       clearTimeout(ST.armTimer); ST.arm = null;
+      if (act === 'drrm') { panel(); removeDrawing(); return; }
       if (SH.mode === 'shared') {       // removing is removing the deposit: the screen follows the next list
         const dep = act === 'remove' ? (ST.pk.find(function (x) { return x.id === id; }) || {}).dep : SH.layerDep.get(id);
         if (dep) shareRemove(dep);
