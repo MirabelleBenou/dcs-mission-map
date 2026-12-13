@@ -741,6 +741,57 @@
     mapFullTo(false);
   }
 
+  /* the coordinates strip of the Route Planner (#co-bar, a control of the bottom right corner of the map): in flight mode it stands in the bottom left corner, away from the card of a point,
+     and it goes back to where it was, in its corner, when the mode closes. Moved in the DOM only: the control and its code stay the Route Planner's */
+  function coBarPlace(on) {
+    const bar = document.getElementById('co-bar'), left = RPMM.map().getContainer().querySelector('.leaflet-bottom.leaflet-left');
+    if (!bar) return;
+    if (on) {
+      if (!left || bar.parentNode === left) return;
+      ST.coHome = { parent: bar.parentNode, next: bar.nextSibling };
+      left.insertBefore(bar, left.firstChild);
+    } else if (ST.coHome) {
+      const h = ST.coHome;
+      ST.coHome = null;
+      h.parent.insertBefore(bar, h.next && h.next.parentNode === h.parent ? h.next : h.parent.firstChild);
+    }
+  }
+  /* the coordinates bubble of the Route Planner (popup of class co-popup) opened in flight mode where the card of a point stands: the map moves, without animation, just enough for the bubble
+     to stand above the card or to its left, 8 px clear of it, whichever asks the least; the bubble never leaves the top or the left of the map (the margins of the bubble's own autopan: 72 px, 64 px);
+     if there is no room, the map stays. Leaflet's own autopan (the bubble near an edge) runs first: the check is made when it is over */
+  const CO_GAP = 8, CO_TOP = 72, CO_LEFT = 64;
+  function coRect(pop) {
+    const el = pop.getElement && pop.getElement();
+    if (!el) return null;
+    const parts = [el.querySelector('.leaflet-popup-content-wrapper'), el.querySelector('.leaflet-popup-tip-container')].filter(Boolean).map(function (e) { return e.getBoundingClientRect(); });
+    if (!parts.length) return null;
+    return { left: Math.min.apply(null, parts.map(function (r) { return r.left; })), top: Math.min.apply(null, parts.map(function (r) { return r.top; })),
+      right: Math.max.apply(null, parts.map(function (r) { return r.right; })), bottom: Math.max.apply(null, parts.map(function (r) { return r.bottom; })) };
+  }
+  function coClear(pop) {
+    if (!ST.vol || !pop.isOpen()) return;
+    const fe = $('mm-fiche'), b = coRect(pop);
+    if (!fe || fe.hidden || !b) return;
+    const f = fe.getBoundingClientRect(), m = RPMM.map().getContainer().getBoundingClientRect();
+    if (!(f.width > 0 && f.height > 0) || b.right <= f.left || b.left >= f.right || b.bottom <= f.top || b.top >= f.bottom) return;       // the rectangles do not cut
+    const up = b.bottom - f.top + CO_GAP, lf = b.right - f.left + CO_GAP;
+    const upOk = b.top - up >= m.top + CO_TOP, lfOk = b.left - lf >= m.left + CO_LEFT;
+    if (upOk && (!lfOk || up <= lf)) RPMM.map().panBy([0, up], { animate: false });
+    else if (lfOk) RPMM.map().panBy([lf, 0], { animate: false });
+  }
+  function coBubble() {
+    const map = RPMM.map();
+    let auto = false;
+    map.on('autopanstart', function () { auto = true; });
+    map.on('popupopen', function (ev) {
+      const pop = ev.popup, was = auto;
+      auto = false;
+      if (!ST.vol || !pop || !pop.options || String(pop.options.className).split(/\s+/).indexOf('co-popup') < 0) return;
+      if (was) map.once('moveend', function () { coClear(pop); });
+      else coClear(pop);
+    });
+  }
+
   function setVol(on, gesture) {
     const btn = $('mm-vol');
     if (on) {
@@ -754,6 +805,7 @@
     ST.vol = on; ST.cfg = false;
     document.body.classList.toggle('mm-vol', on);
     btn.setAttribute('aria-pressed', String(on));
+    coBarPlace(on);
     if (on) { ST.sel = null; ST.fiche = true; wakeText(); wakeRequest(); }
     else wakeRelease();
     RPMM.map().invalidateSize({ animate: false });
@@ -1552,6 +1604,7 @@
     const fb = document.querySelector('.rp-full-btn');
     if (fb) fb.addEventListener('click', function () { if (ST.syn) return; if (mapFull()) fsAsk(); else fsLeave(); });
     window.addEventListener('focus', onTheatre);
+    coBubble();
     /* the mode is decided once, here, before restore(): a page that is not served by the Ready Room at its address, or asked to stay local, is local at once (no request at all);
        otherwise /api/me decides, and the panel shows neither package nor layer until it has */
     const cand = shareCandidate();

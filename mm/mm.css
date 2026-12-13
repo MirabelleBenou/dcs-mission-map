@@ -178,3 +178,15 @@ body.mm-jour .mm-band .c.next { border-color: var(--amber-dark, #8a5e15); backgr
 body.mm-jour .mm-fiche { border-color: var(--amber-dark, #8a5e15); }
 body.mm-jour .mf-charts { background: var(--paper, #d8c9a5); color: var(--ink, #1f1c16); border-top-color: var(--paper-dark, #b8a77c); }
 body.mm-jour .mm-wake.ok { color: var(--amber-dark, #8a5e15); }
+/* The coordinates of a point (bubble and strip of the Route Planner) in the red of flight mode at night; by day, and outside flight mode, they stay as the Route Planner draws them */
+body.mm-vol:not(.mm-jour) .co-popup .leaflet-popup-content-wrapper { background: #140c0a; color: #ffb9a6; border: 1px solid #5a1a12; }
+body.mm-vol:not(.mm-jour) .co-popup .leaflet-popup-tip { background: #140c0a; }
+body.mm-vol:not(.mm-jour) .co-popup .co-h, body.mm-vol:not(.mm-jour) .co-popup .co-k { color: #e07a62; }
+body.mm-vol:not(.mm-jour) .co-popup .co-v { color: #ffb9a6; }
+body.mm-vol:not(.mm-jour) .co-popup .co-row { border-top-color: rgba(212, 85, 63, .3); }
+body.mm-vol:not(.mm-jour) .co-popup a.leaflet-popup-close-button { color: #d4553f; }
+body.mm-vol:not(.mm-jour) .co-popup a.leaflet-popup-close-button:hover, body.mm-vol:not(.mm-jour) .co-popup a.leaflet-popup-close-button:focus-visible { color: #ffd9cc; }
+body.mm-vol:not(.mm-jour) .co-popup .co-cp { color: #d4553f; border-color: #5a1a12; background: transparent; }
+body.mm-vol:not(.mm-jour) .co-popup .co-cp:hover, body.mm-vol:not(.mm-jour) .co-popup .co-cp:focus-visible { background: #7a1e12; color: #ffd9cc; }
+body.mm-vol:not(.mm-jour) .co-popup .co-cp.ok { background: #7a1e12; border-color: #d4553f; color: #ffd9cc; }
+body.mm-vol:not(.mm-jour) .co-bar { background: rgba(20, 10, 8, .88); border-color: #5a1a12; color: #ffb9a6; }

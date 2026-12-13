@@ -13,9 +13,13 @@ Between two releases, the hosted version shows its build number at the bottom of
 
 ## Unreleased
 
-**On the Route Planner of DCS Mission Plan 2.3.0**
+**On the Route Planner of DCS Mission Plan 2.4.0**
 - The Germany Cold War map has the airfields, stands and towns of DCS 2.9.32, with 20 new airfields.
 - The Afghanistan map shows its 26 airfields, and flight packages made on it now open, where they were refused.
+- Right-click the map, or long-press it on a touch screen, to get the coordinates of that point: MGRS, degrees and decimal minutes, degrees, minutes and seconds, and the ground elevation where Relief is on, each with its *Copy* button. With a mouse, a strip at the bottom of the map shows the MGRS under the pointer.
+
+**Flight mode**
+- At night, the coordinates bubble and the MGRS strip are in the red of flight mode, and neither is hidden behind the card of a point.
 
 ## MM-V1.1.0 — 2026-12-10
 

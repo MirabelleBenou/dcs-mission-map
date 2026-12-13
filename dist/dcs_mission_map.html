@@ -1015,6 +1015,24 @@ path.rp-turn-bad { stroke: var(--mp-sig-orange-line); }
 #rp-alt[hidden], #rp-alt-x[hidden] { display: none; }
 #rp-alt .rp-alt-l { opacity: .75; }
 #rp-alt b { font-weight: 700; }
+/* Coordonnées d'un point : le bandeau du pointeur (souris seulement, en bas à droite : le bas gauche est aux Menaces et à la Règle) et la bulle du clic droit ou de l'appui long */
+.co-bar { font: 500 12px var(--f-ui); letter-spacing: .03em; padding: 4px 8px; background: rgba(26,28,20,.88); color: #e8dcb8; border: 1px solid var(--amber); border-radius: 2px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.co-bar[hidden] { display: none; }
+.co-bar .co-bk { opacity: .75; margin-right: 6px; }
+@media (hover: none) { .co-bar { display: none; } }
+@media print { .co-bar { display: none !important; } }
+.co-popup .leaflet-popup-content { min-width: 230px; }
+.co-h { font: 700 11px var(--f-ui); letter-spacing: .12em; text-transform: uppercase; margin: 0 34px 8px 0; color: var(--ink); }
+.co-row { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 4px 8px; padding: 5px 0; border-top: 1px dashed rgba(0,0,0,.25); }
+.co-k { font: 700 10px var(--f-ui); letter-spacing: .08em; opacity: .7; }
+.co-v { font-family: var(--f-typewriter); font-size: 13px; white-space: nowrap; user-select: all; -webkit-user-select: all; font-variant-numeric: tabular-nums; }
+.co-cp { font: 600 11px var(--f-ui); min-height: 32px; min-width: 64px; padding: 0 10px; border: 1px solid var(--ink); background: transparent; color: var(--ink); border-radius: 2px; cursor: pointer; }
+.co-cp:hover, .co-cp:focus-visible { background: var(--ink); color: var(--paper-light); }
+.co-cp.ok { background: var(--amber); border-color: var(--amber-dark); color: var(--ink); }
+@media (pointer: coarse) { .co-cp { min-height: 40px; } }
+@media (max-width: 500px) { .co-row { padding: 2px 0; gap: 2px 6px; } .co-h { margin-bottom: 4px; } .co-popup .leaflet-popup-content { margin: 8px 10px 8px; } }
+/* La bulle compacte : la carte est plus étroite que la bulle large ; valeur sur deux lignes, bouton à icône */
+.co-compact .co-p { display: block; }
 #rp-alt-x { position: absolute; left: 0; top: 0; z-index: 500; pointer-events: none; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--amber); border-radius: 50%; }
 .panel { overflow-y: auto; padding: 16px; background: var(--olive-deep); counter-reset: sec; }
 
@@ -2737,6 +2755,18 @@ body.mm-jour .mm-band .c.next { border-color: var(--amber-dark, #8a5e15); backgr
 body.mm-jour .mm-fiche { border-color: var(--amber-dark, #8a5e15); }
 body.mm-jour .mf-charts { background: var(--paper, #d8c9a5); color: var(--ink, #1f1c16); border-top-color: var(--paper-dark, #b8a77c); }
 body.mm-jour .mm-wake.ok { color: var(--amber-dark, #8a5e15); }
+/* The coordinates of a point (bubble and strip of the Route Planner) in the red of flight mode at night; by day, and outside flight mode, they stay as the Route Planner draws them */
+body.mm-vol:not(.mm-jour) .co-popup .leaflet-popup-content-wrapper { background: #140c0a; color: #ffb9a6; border: 1px solid #5a1a12; }
+body.mm-vol:not(.mm-jour) .co-popup .leaflet-popup-tip { background: #140c0a; }
+body.mm-vol:not(.mm-jour) .co-popup .co-h, body.mm-vol:not(.mm-jour) .co-popup .co-k { color: #e07a62; }
+body.mm-vol:not(.mm-jour) .co-popup .co-v { color: #ffb9a6; }
+body.mm-vol:not(.mm-jour) .co-popup .co-row { border-top-color: rgba(212, 85, 63, .3); }
+body.mm-vol:not(.mm-jour) .co-popup a.leaflet-popup-close-button { color: #d4553f; }
+body.mm-vol:not(.mm-jour) .co-popup a.leaflet-popup-close-button:hover, body.mm-vol:not(.mm-jour) .co-popup a.leaflet-popup-close-button:focus-visible { color: #ffd9cc; }
+body.mm-vol:not(.mm-jour) .co-popup .co-cp { color: #d4553f; border-color: #5a1a12; background: transparent; }
+body.mm-vol:not(.mm-jour) .co-popup .co-cp:hover, body.mm-vol:not(.mm-jour) .co-popup .co-cp:focus-visible { background: #7a1e12; color: #ffd9cc; }
+body.mm-vol:not(.mm-jour) .co-popup .co-cp.ok { background: #7a1e12; border-color: #d4553f; color: #ffd9cc; }
+body.mm-vol:not(.mm-jour) .co-bar { background: rgba(20, 10, 8, .88); border-color: #5a1a12; color: #ffb9a6; }
 
 </style>
 </head>
@@ -3094,7 +3124,7 @@ body.mm-jour .mm-wake.ok { color: var(--amber-dark, #8a5e15); }
 'use strict';
 
 /* =====================================================
-   ROUTE PLANNER v2.3.0
+   ROUTE PLANNER v2.4.0
    Une route sur une carte (points posés, saisis par coordonnées
    ou par cap et distance), des points de référence, les noms de lieux,
    les villes et les aérodromes DCS, une recherche sur la carte : caps, distances, vitesse sol et minutage,
@@ -3598,6 +3628,11 @@ const I18N = {
     'relief.err.net': '⚠ Relief indisponible : le serveur des tuiles ne répond pas.',
     'relief.err.fmt': '⚠ Relief indisponible : la description reçue du serveur est illisible.',
     'relief.alt': 'Alt. sol',
+    'co.title': 'Coordonnées',
+    'co.copy': 'Copier',
+    'co.copied': 'Copié',
+    'co.copyx': 'Copier {k}',
+    'co.fail': '⚠ Copie impossible : sélectionnez la valeur et copiez-la à la main.',
     'dsp.threats': 'Menaces',
     'dsp.threats.tip': 'Zones de tir et de détection des symboles ennemis SAM, AAA et Radar qui ont un système',
     'dsp.profile': 'Profil du sol',
@@ -4254,6 +4289,11 @@ const I18N = {
     'relief.err.net': '⚠ Relief unavailable: the tile server does not answer.',
     'relief.err.fmt': '⚠ Relief unavailable: the description received from the server cannot be read.',
     'relief.alt': 'Ground',
+    'co.title': 'Coordinates',
+    'co.copy': 'Copy',
+    'co.copied': 'Copied',
+    'co.copyx': 'Copy {k}',
+    'co.fail': '⚠ Copy failed: select the value and copy it by hand.',
     'dsp.threats': 'Threats',
     'dsp.threats.tip': 'Firing and detection zones of hostile SAM, AAA and Radar symbols that have a system',
     'dsp.profile': 'Ground profile',
@@ -7671,7 +7711,7 @@ function rpReload() {
 function setTheatre(id) {
   const wasDcs = S.ui.layer === 'dcs' || !!ourLayer(S.ui.layer) || isPaper(S.ui.layer);
   const changed = S.theatre !== theatreOf(id).id;
-  if (changed) { RL.pts.length = 0; rsetSwitch(theatreOf(id).id); }      /* la règle mesure sur la carte d'un théâtre : elle ne passe pas à l'autre ; les routes de l'ancien se masquent, celles du nouveau reviennent */
+  if (changed) { coClose(); RL.pts.length = 0; rsetSwitch(theatreOf(id).id); }      /* la règle mesure sur la carte d'un théâtre : elle ne passe pas à l'autre ; les routes de l'ancien se masquent, celles du nouveau reviennent */
   S.theatre = theatreOf(id).id;
   mpTheatreWrite(S.theatre);
   persistState();
@@ -8067,7 +8107,15 @@ function ownTilesDir(own) { return own.path.split('/')[0]; }
 function ownTilesExt(own) { const m = /\.([a-z0-9]+)$/.exec(own.path); return m ? m[1] : ''; }
 function ownTilesInt(v) { return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 22; }
 function ownTilesNum(v, lo, hi) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi; }
-/* Le fichier lu, nettoyé ({ edition, passages: [{ minNativeZoom, maxNativeZoom, bounds }] }), ou null s'il n'est pas valide ; un champ inconnu s'ignore */
+/* Un rectangle [[sud, ouest], [nord, est]] (celui de bounds, ou une zone) : sa copie, ou null s'il n'est pas valide (deux coins de deux nombres, latitudes -90…90, longitudes -180…180, sud < nord, ouest < est) */
+function ownTilesRect(b) {
+  if (!Array.isArray(b) || b.length !== 2 || !Array.isArray(b[0]) || !Array.isArray(b[1]) || b[0].length !== 2 || b[1].length !== 2) return null;
+  if (!ownTilesNum(b[0][0], -90, 90) || !ownTilesNum(b[1][0], -90, 90) || !ownTilesNum(b[0][1], -180, 180) || !ownTilesNum(b[1][1], -180, 180)) return null;
+  if (!(b[0][0] < b[1][0]) || !(b[0][1] < b[1][1])) return null;
+  return [[b[0][0], b[0][1]], [b[1][0], b[1][1]]];
+}
+/* Le fichier lu, nettoyé ({ edition, passages: [{ minNativeZoom, maxNativeZoom, bounds, zones? }] }), ou null s'il n'est pas valide ; un champ inconnu s'ignore.
+   zones (facultatif, d'un passage) : les rectangles réellement capturés, un tableau non vide de rectangles écrits comme bounds ; un seul défaut rend tout le fichier non valide ; absent, l'objet nettoyé n'a pas de clé zones */
 function ownTilesClean(j, own) {
   if (!j || typeof j !== 'object' || Array.isArray(j) || j.format !== OT_FORMAT) return null;
   if (typeof j.edition !== 'string' || !/^\d{8}(-[a-z])?$/.test(j.edition)) return null;
@@ -8075,14 +8123,21 @@ function ownTilesClean(j, own) {
   if (!Array.isArray(j.passages) || !j.passages.length) return null;
   const out = [];
   for (let i = 0; i < j.passages.length; i++) {
-    const ps = j.passages[i], b = ps && ps.bounds;
+    const ps = j.passages[i];
     if (!ps || typeof ps !== 'object' || Array.isArray(ps)) return null;
     if (!ownTilesInt(ps.minNativeZoom) || !ownTilesInt(ps.maxNativeZoom) || ps.minNativeZoom > ps.maxNativeZoom) return null;
-    if (!Array.isArray(b) || b.length !== 2 || !Array.isArray(b[0]) || !Array.isArray(b[1]) || b[0].length !== 2 || b[1].length !== 2) return null;
-    if (!ownTilesNum(b[0][0], -90, 90) || !ownTilesNum(b[1][0], -90, 90) || !ownTilesNum(b[0][1], -180, 180) || !ownTilesNum(b[1][1], -180, 180)) return null;
-    if (!(b[0][0] < b[1][0]) || !(b[0][1] < b[1][1])) return null;
+    const bounds = ownTilesRect(ps.bounds);
+    if (!bounds) return null;
+    let zones = null;
+    if (Object.prototype.hasOwnProperty.call(ps, 'zones')) {
+      if (!Array.isArray(ps.zones) || !ps.zones.length) return null;
+      zones = [];
+      for (let k = 0; k < ps.zones.length; k++) { const z = ownTilesRect(ps.zones[k]); if (!z) return null; zones.push(z); }
+    }
     if (out.length && ps.minNativeZoom <= out[out.length - 1].maxNativeZoom) return null;       /* du plus large au plus fin, sans niveaux natifs qui se chevauchent */
-    out.push({ minNativeZoom: ps.minNativeZoom, maxNativeZoom: ps.maxNativeZoom, bounds: [[b[0][0], b[0][1]], [b[1][0], b[1][1]]] });
+    const o = { minNativeZoom: ps.minNativeZoom, maxNativeZoom: ps.maxNativeZoom, bounds: bounds };
+    if (zones) o.zones = zones;
+    out.push(o);
   }
   return { edition: j.edition, passages: out };
 }
@@ -8179,6 +8234,19 @@ const DcsTileLayer = L.TileLayer.extend({
   }
 });
 
+/* Couche d'un passage fin de nos tuiles : une tuile n'est demandée que si son emprise touche (bords compris) une des zones réellement capturées (option zones), en plus de bounds */
+const ZonedTileLayer = L.TileLayer.extend({
+  initialize: function (url, options) {
+    L.TileLayer.prototype.initialize.call(this, url, options);
+    this._zones = (this.options.zones || []).map(z => L.latLngBounds(z));
+  },
+  _isValidTile: function (coords) {
+    if (!L.TileLayer.prototype._isValidTile.call(this, coords)) return false;
+    const tb = this._tileCoordsToBounds(coords);
+    return this._zones.some(z => z.intersects(tb));
+  }
+});
+
 function tileLayersFor(id) {
   const attribution = attrText(id);
   if (id === 'topo') return [L.tileLayer(TOPO_URL, { subdomains: 'abc', maxNativeZoom: 17, maxZoom: 18, attribution: attribution })];
@@ -8187,9 +8255,13 @@ function tileLayersFor(id) {
     const file = OT.got.get(ownTilesDir(own));
     if (file) {        /* le fichier tuiles.json lu et valide : une couche par passage, du plus large au plus fin, avec l'édition (?e=) */
       const base = PUBLIC_TILES + ownTilesDir(own) + '/{z}/{x}/{y}.' + ownTilesExt(own) + '?e=' + file.edition;
-      return file.passages.map((ps, i) => L.tileLayer(base, Object.assign(
-        { minNativeZoom: ps.minNativeZoom, maxNativeZoom: ps.maxNativeZoom, maxZoom: 18, bounds: [[ps.bounds[0][0], ps.bounds[0][1]], [ps.bounds[1][0], ps.bounds[1][1]]], attribution: attribution },
-        i > 0 ? { minZoom: ps.minNativeZoom } : {})));
+      return file.passages.map((ps, i) => {
+        const opts = Object.assign(
+          { minNativeZoom: ps.minNativeZoom, maxNativeZoom: ps.maxNativeZoom, maxZoom: 18, bounds: [[ps.bounds[0][0], ps.bounds[0][1]], [ps.bounds[1][0], ps.bounds[1][1]]], attribution: attribution },
+          i > 0 ? { minZoom: ps.minNativeZoom } : {});
+        if (ps.zones) { opts.zones = ps.zones.map(z => [[z[0][0], z[0][1]], [z[1][0], z[1][1]]]); return new ZonedTileLayer(base, opts); }
+        return L.tileLayer(base, opts);
+      });
     }
     return [L.tileLayer(PUBLIC_TILES + own.path, { minNativeZoom: own.minNativeZoom, maxNativeZoom: own.maxNativeZoom, maxZoom: own.maxZoom, bounds: own.bounds, attribution: attribution })];
   }
@@ -8671,6 +8743,151 @@ function reliefAltRender() {
   b.style.top = Math.round(top) + 'px';
   x.hidden = s.kind !== 'touch';
   if (!x.hidden) { x.style.left = Math.round(s.pt.x - 7) + 'px'; x.style.top = Math.round(s.pt.y - 7) + 'px'; }
+}
+
+/* ============= COORDONNÉES D'UN POINT ============= */
+/* Un clic droit (un appui long au toucher : le navigateur ou Leaflet donne « contextmenu ») ouvre une bulle au point de la carte sous le pointeur : MGRS, DDM, DMS et, avec le relief, l'altitude
+   du sol, chaque ligne avec son bouton « Copier » ; à la souris, un bandeau en bas à droite donne le MGRS sous le pointeur. Rien de cela n'est un réglage : rien n'est écrit dans le fichier de travail. */
+const CO = { pop: null, ll: null, box: null, altM: null, altV: null, eat: false, ll0: null, raf: 0, bar: null };
+
+/* « N33°39.072' E036°06.229' » : degrés (2 ou 3 chiffres), minutes décimales sur 6 signes (3 décimales), comme la carte F10 ; arrondi au total, jamais 60,000 minutes */
+function fmtDdm(v, pos, neg, w) {
+  const h = v < 0 ? neg : pos;
+  const tot = Math.round(Math.abs(v) * 60000);
+  const d = Math.floor(tot / 60000), mm = (tot % 60000) / 1000;
+  return h + String(d).padStart(w, '0') + '°' + mm.toFixed(3).padStart(6, '0') + "'";
+}
+function toDDM(lat, lon) { return fmtDdm(lat, 'N', 'S', 2) + ' ' + fmtDdm(lon, 'E', 'W', 3); }
+
+/* Copie le texte : le presse-papiers de l'API, à défaut un champ caché et execCommand ; réussi, le bouton dit « Copié » 1,2 s */
+function coCopy(btn, text) {
+  const done = () => {
+    btn.textContent = t('co.copied');
+    btn.classList.add('ok'); btn.removeAttribute('aria-label');
+    clearTimeout(btn._coT);
+    btn._coT = setTimeout(() => { coBtnFace(btn); btn.classList.remove('ok'); btn.setAttribute('aria-label', btn._coName()); }, 1200);
+  };
+  const old = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    if (ok) done(); else showToast(t('co.fail'), { type: 'err' });
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old();
+}
+
+/* Une ligne : libellé, valeur, bouton ; le bouton copie la valeur telle qu'elle est affichée à ce moment */
+function coBtnFace(c) { c.textContent = t('co.copy'); }
+function coRow(box, k, v, cut) {
+  const r = document.createElement('div'); r.className = 'co-row';
+  const a = document.createElement('span'); a.className = 'co-k'; a.textContent = k;
+  const b = document.createElement('span'); b.className = 'co-v';
+  const i = cut && box.classList.contains('co-compact') ? cut(v) : -1;
+  if (i > 0) {   /* deux moitiés et l'espace entre elles : textContent reste la valeur d'une ligne */
+    const p1 = document.createElement('span'); p1.className = 'co-p'; p1.textContent = v.slice(0, i);
+    const p2 = document.createElement('span'); p2.className = 'co-p'; p2.textContent = v.slice(i + 1);
+    b.appendChild(p1); b.appendChild(document.createTextNode(' ')); b.appendChild(p2);
+  } else b.textContent = v;
+  const c = document.createElement('button'); c.type = 'button'; c.className = 'co-cp';
+  c.textContent = t('co.copy');
+  c._coName = () => t('co.copyx', { k: k });
+  c.setAttribute('aria-label', c._coName());
+  c.addEventListener('click', ev => { ev.stopPropagation(); coCopy(c, b.textContent); });
+  r.appendChild(a); r.appendChild(b); r.appendChild(c); box.appendChild(r);
+  return b;
+}
+function coAltText(m) { return altValue(m) + ' ' + t(S.units.altitude === 'ft' ? 'u.ft' : 'u.m'); }
+
+function coClose() { if (CO.pop) { const p = CO.pop; CO.pop = null; if (map) map.closePopup(p); } }
+
+function coOpen(ll) {
+  coClose();
+  const W = map.getSize().x, compact = W < 460;
+  const box = document.createElement('div'); if (compact) box.className = 'co-compact';
+  const h = document.createElement('div'); h.className = 'co-h'; h.textContent = t('co.title'); box.appendChild(h);
+  const sp2 = v => { const j = v.indexOf(' '); return j < 0 ? -1 : v.indexOf(' ', j + 1); };
+  const sp1 = v => v.indexOf(' ');
+  coRow(box, 'MGRS', toMGRS(ll.lat, ll.lng), sp2);
+  coRow(box, 'DDM', toDDM(ll.lat, ll.lng), sp1);
+  coRow(box, 'DMS', toDMS(ll.lat, ll.lng), sp1);
+  const pop = L.popup({ className: 'cf-popup co-popup', maxWidth: compact ? Math.max(160, W - 96) : 340, minWidth: compact ? Math.min(230, W - 96) : 230, closeOnClick: false, autoPanPaddingTopLeft: [64, 72], autoPanPaddingBottomRight: [16, 16] }).setLatLng(ll).setContent(box);
+  CO.pop = pop; CO.ll = ll; CO.box = box; CO.compact = compact; CO.altM = null; CO.altV = null;
+  pop.openOn(map);
+  if (reliefReadable()) reliefAltAt(ll.lat, ll.lng).then(m => {
+    if (m === null || CO.pop !== pop || !pop.isOpen()) return;       /* la bulle s'est fermée ou déplacée pendant la lecture */
+    CO.altM = m;
+    CO.altV = coRow(box, t('relief.alt'), coAltText(m));
+    pop.update();
+  });
+}
+
+/* L'unité d'altitude change bulle ouverte : la valeur du sol se réécrit (la langue ferme la bulle, voir setLang) */
+function coAltSync() { if (CO.pop && CO.altV && CO.altM !== null) CO.altV.textContent = coAltText(CO.altM); }
+
+/* Le bandeau : au plus une mise à jour par image */
+function coBarDraw() {
+  CO.raf = 0;
+  const bar = CO.bar, ll = CO.ll0;
+  if (!bar || !ll) return;
+  const m = toMGRS(ll.lat, ll.lng);
+  if (!m) { bar.hidden = true; return; }
+  bar.textContent = '';
+  const k = document.createElement('span'); k.className = 'co-bk'; k.textContent = 'MGRS';
+  bar.appendChild(k); bar.appendChild(document.createTextNode(m));
+  bar.hidden = false;
+}
+function coBarHide() { CO.ll0 = null; if (CO.bar) CO.bar.hidden = true; }
+
+/* La carte est touchée en dehors de ses contrôles, de la bulle et des cartouches posés sur elle : un point de la carte (fond, marqueur, symbole, route) */
+function coOnMap(ev) {
+  const tg = ev.target;
+  if (!tg || !tg.closest) return false;
+  const c = map.getContainer();
+  return (tg === c || !!tg.closest('.leaflet-map-pane')) && !tg.closest('.leaflet-popup, .leaflet-control-container');
+}
+
+function coBind() {
+  const Ctl = L.Control.extend({
+    options: { position: 'bottomright' },
+    onAdd: function () { const d = L.DomUtil.create('div', 'co-bar'); d.hidden = true; d.setAttribute('aria-hidden', 'true'); return d; }
+  });
+  const ctl = new Ctl().addTo(map);
+  CO.bar = ctl.getContainer();
+  CO.bar.id = 'co-bar';
+  const mc = map.getContainer();
+  mc.addEventListener('mousemove', ev => {
+    if (ev.pointerType && ev.pointerType !== 'mouse') return;
+    if (!coOnMap(ev)) { coBarHide(); return; }
+    CO.ll0 = map.mouseEventToLatLng(ev);
+    if (!CO.raf) CO.raf = requestAnimationFrame(coBarDraw);
+  });
+  mc.addEventListener('mouseleave', coBarHide);
+  /* Le geste : « contextmenu », sauf en mode Dessin ; le menu du navigateur ne s'ouvre pas sur la carte (il reste aux champs de texte, aux contrôles et à la bulle) */
+  mc.addEventListener('contextmenu', ev => {
+    if (!coOnMap(ev)) return;
+    ev.preventDefault();
+    if (tapMode === 'draw') return;
+    coOpen(map.mouseEventToLatLng(ev));
+  });
+  /* Un clic sur la carte ferme la bulle et ne fait rien d'autre (onMapClick le sait par CO.eat) */
+  map.on('preclick', () => {
+    if (!CO.pop) return;
+    CO.eat = true;
+    setTimeout(() => { CO.eat = false; }, 0);
+    coClose();
+  });
+  map.on('popupclose', ev => { if (ev.popup === CO.pop) CO.pop = null; });
+  /* La carte change de taille, bulle ouverte : si elle passe de l'autre côté du seuil des 460 px, la bulle se rouvre au même point, dans la bonne forme */
+  map.on('resize', () => { if (CO.pop && CO.ll && (map.getSize().x < 460) !== CO.compact) coOpen(CO.ll); });
+  /* Échap ferme la bulle avant les autres : elle prend la touche (en capture), les autres lisent defaultPrevented */
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape' || !CO.pop) return;
+    ev.preventDefault();
+    coClose();
+  }, true);
 }
 
 function reliefLive() { return !!RE.layer && !!RE.meta && RE.key === S.theatre && !!DISP.relief; }
@@ -10650,6 +10867,7 @@ function createMap() {
   createSearchControl();
   createFullControl();
   map.on('click', onMapClick);
+  coBind();
   reliefBind();
   /* Le conteneur change de taille (fenêtre, rotation, iframe rendue visible par le shell) */
   const wrap = $('map');
@@ -11210,6 +11428,7 @@ function addAt(lat, lon, name) {
 }
 
 function onMapClick(ev) {
+  if (CO.eat) { CO.eat = false; return; }       /* ce clic a fermé la bulle des coordonnées : il ne fait rien d'autre */
   if (tapMode === 'draw') { drMapClick(ev); return; }
   if (tapMode === 'ruler') { rlTap(ev.latlng); return; }
   if (tapMode === 'read' && !SR.open) reliefTap(ev);       /* un toucher qui n'ouvre rien (et qui ne ferme pas la recherche) : l'altitude du sol (relief) ; la souris l'a déjà au pointeur */
@@ -18101,7 +18320,7 @@ function unChoose(k) {
   } else if (k === 'm' || k === 'ft') {
     S.units.altitude = k;
     mpUnitsWrite();
-    persistState(); renderPts(); renderRefs(); renderNav(); drawDecor(); syncControls();
+    persistState(); renderPts(); renderRefs(); renderNav(); drawDecor(); syncControls(); coAltSync();
   }
 }
 
@@ -20233,7 +20452,7 @@ else init();
   };
   window.RPMM = Object.freeze({
     contract: 2,
-    version: "MP-V2.3.0",
+    version: "MP-V2.4.0",
     setTheatre, toMGRS, toDMS, legInfo, declAt, navYear, rpDissD0, dissCells, dissKind, fmtDist, fmtVar,
     dcsToLl, rtmCompute, dissTheatreOk, dissRot, impZipText, zipFindEntry, cfRead, cfLayer, cfMerge, persistLayers, layersChanged, drawLayers, showToast, setLang,
     map: () => map,
@@ -21326,7 +21545,7 @@ e)}finally{URL.revokeObjectURL(e)}}else globalThis.eval(n)}var dC=class{construc
 </script>
 
 <script data-profile-add="js">
-window.MM_BUILD = Object.freeze({ version: "MM-V1.1.0+1", dev: 1 });
+window.MM_BUILD = Object.freeze({ version: "MM-V1.1.0+2", dev: 2 });
 window.MM_BUILD_MARK = function (el) { el.setAttribute("data-dev-build", ""); };
 
 window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMzYwIiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjM2MCI+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTc4IiBmaWxsPSIjQzlBNjRBIi8+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTUyIiBmaWxsPSIjMjYzODVGIi8+CjxnIGZpbGw9IiNDOUE2NEEiPjxwYXRoIGQ9Ik0xMzQuMCwxNjkuMCBRODYuNywxNDMuNiAzOS41LDE3MS4zIFE4Ni43LDE4OS4yIDEzNC4wLDE5OS40IFoiLz48cGF0aCBkPSJNMTM0LjAsMTk1LjAgUTEwMS4xLDE4My44IDY4LjIsMjE0LjYgUTEwMS4xLDIxOS44IDEzNC4wLDIxOS4wIFoiLz48cGF0aCBkPSJNMjI2LjAsMTY5LjAgUTI3My4zLDE0My42IDMyMC41LDE3MS4zIFEyNzMuMywxODkuMiAyMjYuMCwxOTkuNCBaIi8+PHBhdGggZD0iTTIyNi4wLDE5NS4wIFEyNTguOSwxODMuOCAyOTEuOCwyMTQuNiBRMjU4LjksMjE5LjggMjI2LjAsMjE5LjAgWiIvPjwvZz4KPHBhdGggZD0iTTE4MC4wMCw5Ni4wMCBMMTk4LjgxLDE1MC4xMSBMMjU2LjA4LDE1MS4yOCBMMjEwLjQzLDE4NS44OSBMMjI3LjAyLDI0MC43MiBMMTgwLjAwLDIwOC4wMCBMMTMyLjk4LDI0MC43MiBMMTQ5LjU3LDE4NS44OSBMMTAzLjkyLDE1MS4yOCBMMTYxLjE5LDE1MC4xMSBaIiBmaWxsPSIjQzlBNjRBIiBzdHJva2U9IiMyNjM4NUYiIHN0cm9rZS13aWR0aD0iMTAiIHBhaW50LW9yZGVyPSJzdHJva2UiLz4KPC9zdmc+Cg==" });
@@ -22074,6 +22293,57 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     mapFullTo(false);
   }
 
+  /* the coordinates strip of the Route Planner (#co-bar, a control of the bottom right corner of the map): in flight mode it stands in the bottom left corner, away from the card of a point,
+     and it goes back to where it was, in its corner, when the mode closes. Moved in the DOM only: the control and its code stay the Route Planner's */
+  function coBarPlace(on) {
+    const bar = document.getElementById('co-bar'), left = RPMM.map().getContainer().querySelector('.leaflet-bottom.leaflet-left');
+    if (!bar) return;
+    if (on) {
+      if (!left || bar.parentNode === left) return;
+      ST.coHome = { parent: bar.parentNode, next: bar.nextSibling };
+      left.insertBefore(bar, left.firstChild);
+    } else if (ST.coHome) {
+      const h = ST.coHome;
+      ST.coHome = null;
+      h.parent.insertBefore(bar, h.next && h.next.parentNode === h.parent ? h.next : h.parent.firstChild);
+    }
+  }
+  /* the coordinates bubble of the Route Planner (popup of class co-popup) opened in flight mode where the card of a point stands: the map moves, without animation, just enough for the bubble
+     to stand above the card or to its left, 8 px clear of it, whichever asks the least; the bubble never leaves the top or the left of the map (the margins of the bubble's own autopan: 72 px, 64 px);
+     if there is no room, the map stays. Leaflet's own autopan (the bubble near an edge) runs first: the check is made when it is over */
+  const CO_GAP = 8, CO_TOP = 72, CO_LEFT = 64;
+  function coRect(pop) {
+    const el = pop.getElement && pop.getElement();
+    if (!el) return null;
+    const parts = [el.querySelector('.leaflet-popup-content-wrapper'), el.querySelector('.leaflet-popup-tip-container')].filter(Boolean).map(function (e) { return e.getBoundingClientRect(); });
+    if (!parts.length) return null;
+    return { left: Math.min.apply(null, parts.map(function (r) { return r.left; })), top: Math.min.apply(null, parts.map(function (r) { return r.top; })),
+      right: Math.max.apply(null, parts.map(function (r) { return r.right; })), bottom: Math.max.apply(null, parts.map(function (r) { return r.bottom; })) };
+  }
+  function coClear(pop) {
+    if (!ST.vol || !pop.isOpen()) return;
+    const fe = $('mm-fiche'), b = coRect(pop);
+    if (!fe || fe.hidden || !b) return;
+    const f = fe.getBoundingClientRect(), m = RPMM.map().getContainer().getBoundingClientRect();
+    if (!(f.width > 0 && f.height > 0) || b.right <= f.left || b.left >= f.right || b.bottom <= f.top || b.top >= f.bottom) return;       // the rectangles do not cut
+    const up = b.bottom - f.top + CO_GAP, lf = b.right - f.left + CO_GAP;
+    const upOk = b.top - up >= m.top + CO_TOP, lfOk = b.left - lf >= m.left + CO_LEFT;
+    if (upOk && (!lfOk || up <= lf)) RPMM.map().panBy([0, up], { animate: false });
+    else if (lfOk) RPMM.map().panBy([lf, 0], { animate: false });
+  }
+  function coBubble() {
+    const map = RPMM.map();
+    let auto = false;
+    map.on('autopanstart', function () { auto = true; });
+    map.on('popupopen', function (ev) {
+      const pop = ev.popup, was = auto;
+      auto = false;
+      if (!ST.vol || !pop || !pop.options || String(pop.options.className).split(/\s+/).indexOf('co-popup') < 0) return;
+      if (was) map.once('moveend', function () { coClear(pop); });
+      else coClear(pop);
+    });
+  }
+
   function setVol(on, gesture) {
     const btn = $('mm-vol');
     if (on) {
@@ -22087,6 +22357,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     ST.vol = on; ST.cfg = false;
     document.body.classList.toggle('mm-vol', on);
     btn.setAttribute('aria-pressed', String(on));
+    coBarPlace(on);
     if (on) { ST.sel = null; ST.fiche = true; wakeText(); wakeRequest(); }
     else wakeRelease();
     RPMM.map().invalidateSize({ animate: false });
@@ -22885,6 +23156,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     const fb = document.querySelector('.rp-full-btn');
     if (fb) fb.addEventListener('click', function () { if (ST.syn) return; if (mapFull()) fsAsk(); else fsLeave(); });
     window.addEventListener('focus', onTheatre);
+    coBubble();
     /* the mode is decided once, here, before restore(): a page that is not served by the Ready Room at its address, or asked to stay local, is local at once (no request at all);
        otherwise /api/me decides, and the panel shows neither package nor layer until it has */
     const cand = shareCandidate();
