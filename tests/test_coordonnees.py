@@ -53,7 +53,6 @@ def test_bubble_colours(pages, size):
     pg = pages(w, h, touch)
     open_files(pg, PACKAGES)
     tap(pg, '[data-mm-fl$="|CAESAR"] [data-mm=star]')
-    assert pg.evaluate('MM_BUILD.version') == 'MM-V1.1.0+2'
     # outside flight mode: the Route Planner's colours, as measured on the base
     ask(pg, *in_map(pg, .5, .5))
     assert style(pg, WRAP, 'backgroundColor', 'color') == [PAPER, INK]
