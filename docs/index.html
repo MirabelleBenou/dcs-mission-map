@@ -21549,8 +21549,8 @@ e)}finally{URL.revokeObjectURL(e)}}else globalThis.eval(n)}var dC=class{construc
 </script>
 
 <script data-profile-add="js">
-window.MM_BUILD = Object.freeze({ version: "MM-V1.2.1", dev: 0 });
-window.MM_BUILD_MARK = function () {};
+window.MM_BUILD = Object.freeze({ version: "MM-V1.2.1+1", dev: 1 });
+window.MM_BUILD_MARK = function (el) { el.setAttribute("data-dev-build", ""); };
 
 window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMzYwIiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjM2MCI+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTc4IiBmaWxsPSIjQzlBNjRBIi8+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTUyIiBmaWxsPSIjMjYzODVGIi8+CjxnIGZpbGw9IiNDOUE2NEEiPjxwYXRoIGQ9Ik0xMzQuMCwxNjkuMCBRODYuNywxNDMuNiAzOS41LDE3MS4zIFE4Ni43LDE4OS4yIDEzNC4wLDE5OS40IFoiLz48cGF0aCBkPSJNMTM0LjAsMTk1LjAgUTEwMS4xLDE4My44IDY4LjIsMjE0LjYgUTEwMS4xLDIxOS44IDEzNC4wLDIxOS4wIFoiLz48cGF0aCBkPSJNMjI2LjAsMTY5LjAgUTI3My4zLDE0My42IDMyMC41LDE3MS4zIFEyNzMuMywxODkuMiAyMjYuMCwxOTkuNCBaIi8+PHBhdGggZD0iTTIyNi4wLDE5NS4wIFEyNTguOSwxODMuOCAyOTEuOCwyMTQuNiBRMjU4LjksMjE5LjggMjI2LjAsMjE5LjAgWiIvPjwvZz4KPHBhdGggZD0iTTE4MC4wMCw5Ni4wMCBMMTk4LjgxLDE1MC4xMSBMMjU2LjA4LDE1MS4yOCBMMjEwLjQzLDE4NS44OSBMMjI3LjAyLDI0MC43MiBMMTgwLjAwLDIwOC4wMCBMMTMyLjk4LDI0MC43MiBMMTQ5LjU3LDE4NS44OSBMMTAzLjkyLDE1MS4yOCBMMTYxLjE5LDE1MC4xMSBaIiBmaWxsPSIjQzlBNjRBIiBzdHJva2U9IiMyNjM4NUYiIHN0cm9rZS13aWR0aD0iMTAiIHBhaW50LW9yZGVyPSJzdHJva2UiLz4KPC9zdmc+Cg==" });
 
@@ -22570,6 +22570,11 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       list = j.missions;
     } else if (r.status !== 403) { lost('net'); return false; }
     SH.mission = list.find(function (m) { return isObj(m) && String(m.event_id).toLowerCase() === SH.event && m.occ_date === SH.occ; }) || null;
+    if (!SH.mission) {       // not within the week the list covers: the occurrence itself says whether I am present at it
+      const out = await presentOutside();
+      if (out === 401) { lost('session'); return false; }
+      SH.mission = out || null;
+    }
     SH.present = !!SH.mission;
     const name = SH.mission && typeof SH.mission.map_name === 'string' ? SH.mission.map_name : '';
     const th = Object.prototype.hasOwnProperty.call(THEATRE_OF, name) ? THEATRE_OF[name] : '';
@@ -22579,6 +22584,20 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     pillRender();
     drawingChanged();             // a drawing made before the mission was read goes now
     return true;
+  }
+  /* a mission outside the window of my missions: read once, from the occurrence. The mission as the page names it if I am in its roster of the present; 401 for a session that is gone; otherwise null (a reader, as before) */
+  async function presentOutside() {
+    const id = SH.me && SH.me.id != null ? String(SH.me.id) : '';
+    if (!id) return null;
+    try {
+      const r = await api('GET', '/api/events/' + enc(SH.event) + '/occurrences/' + enc(SH.occ));
+      if (r.status === 401) return 401;
+      if (r.status !== 200) return null;
+      const j = await r.json();
+      if (!isObj(j) || !isObj(j.roster) || !Array.isArray(j.roster.present)) return null;
+      if (!j.roster.present.some(function (e) { return isObj(e) && e.profile_id != null && String(e.profile_id) === id; })) return null;
+      return { event_id: SH.event, occ_date: SH.occ, titre: j.title, debut: j.start_at_utc, map_name: j.map_name };
+    } catch (e) { return null; }       // a failed or unreadable answer leaves the page a reader, and does not cut the sharing
   }
   async function listOnce() {
     const sent = SH.dr.done;       // the drawings sent before this list was asked for

@@ -1014,6 +1014,11 @@
       list = j.missions;
     } else if (r.status !== 403) { lost('net'); return false; }
     SH.mission = list.find(function (m) { return isObj(m) && String(m.event_id).toLowerCase() === SH.event && m.occ_date === SH.occ; }) || null;
+    if (!SH.mission) {       // not within the week the list covers: the occurrence itself says whether I am present at it
+      const out = await presentOutside();
+      if (out === 401) { lost('session'); return false; }
+      SH.mission = out || null;
+    }
     SH.present = !!SH.mission;
     const name = SH.mission && typeof SH.mission.map_name === 'string' ? SH.mission.map_name : '';
     const th = Object.prototype.hasOwnProperty.call(THEATRE_OF, name) ? THEATRE_OF[name] : '';
@@ -1023,6 +1028,20 @@
     pillRender();
     drawingChanged();             // a drawing made before the mission was read goes now
     return true;
+  }
+  /* a mission outside the window of my missions: read once, from the occurrence. The mission as the page names it if I am in its roster of the present; 401 for a session that is gone; otherwise null (a reader, as before) */
+  async function presentOutside() {
+    const id = SH.me && SH.me.id != null ? String(SH.me.id) : '';
+    if (!id) return null;
+    try {
+      const r = await api('GET', '/api/events/' + enc(SH.event) + '/occurrences/' + enc(SH.occ));
+      if (r.status === 401) return 401;
+      if (r.status !== 200) return null;
+      const j = await r.json();
+      if (!isObj(j) || !isObj(j.roster) || !Array.isArray(j.roster.present)) return null;
+      if (!j.roster.present.some(function (e) { return isObj(e) && e.profile_id != null && String(e.profile_id) === id; })) return null;
+      return { event_id: SH.event, occ_date: SH.occ, titre: j.title, debut: j.start_at_utc, map_name: j.map_name };
+    } catch (e) { return null; }       // a failed or unreadable answer leaves the page a reader, and does not cut the sharing
   }
   async function listOnce() {
     const sent = SH.dr.done;       // the drawings sent before this list was asked for

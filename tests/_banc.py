@@ -186,7 +186,7 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
     """A page of the built file served by a fake Ready Room: the page itself by route.fulfill under host + path, /api/* by a state kept in Python (the routes and the codes of the server),
     the stream by an EventSource replaced before the page's scripts run. Every other request is aborted and counted (page.mm_blocked).
     setup(srv) runs before the page loads. page.mm_srv is the state and its tools: me, missions, depots[(event, occ)] (the most recent first), lecteur, force[key] = (status, detail), down = {keys} (network failure), hold = {keys} (the answers of those requests are made at once, and kept until release()), log (every /api/ request:
-    {m, path, q, body}), add(...), sse(msg) / sse_fail() / sse_open() (what the page's EventSource receives), invalidate(event, occ); keys: me, missions, list, get, post, put, delete."""
+    {m, path, q, body}), add(...), sse(msg) / sse_fail() / sse_open() (what the page's EventSource receives), invalidate(event, occ); keys: me, missions, occ (the detail of an occurrence, from srv.occ), list, get, post, put, delete."""
     import hashlib
     import types
     from urllib.parse import urlsplit, parse_qs
@@ -195,6 +195,7 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
     srv.__dict__.setdefault('me', {'id': '1', 'name': '[P1] GROM', 'name_prefixes': ['P1', 'P2', 'P3'], 'invite': None})
     srv.__dict__.setdefault('missions', [{'event_id': EV, 'occ_date': OC, 'titre': 'Op. Anchor', 'debut': '2026-12-12T20:00:00+00:00', 'map_name': 'Syria', 'paquets': 0, 'calques': 0}])
     srv.__dict__.setdefault('depots', {})
+    srv.__dict__.setdefault('occ', {})       # (event, occ) -> the detail of the occurrence ({title, start_at_utc, map_name, roster: {present, maybe, absent}}); absent: 404
     srv.__dict__.setdefault('lecteur', True)
     srv.__dict__.setdefault('force', {})
     srv.__dict__.setdefault('down', set())
@@ -258,6 +259,8 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
             key = 'me'
         elif u.path == '/api/missions/miennes':
             key = 'missions'
+        elif len(parts) == 5 and parts[1] == 'events' and parts[3] == 'occurrences' and req.method == 'GET':
+            key = 'occ'
         elif len(parts) == 6 and parts[1] == 'events' and parts[3] == 'occurrences' and parts[5] == 'depots':
             key = {'GET': 'list', 'POST': 'post'}.get(req.method)
         elif len(parts) == 3 and parts[1] == 'depots':
@@ -274,6 +277,9 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
             return respond(route, 200, srv.me) if srv.me is not None else respond(route, 401, {'detail': 'Non connecté'})
         if key == 'missions':
             return respond(route, 200, {'missions': srv.missions})
+        if key == 'occ':
+            o = srv.occ.get((parts[2], parts[4]))
+            return respond(route, 200, o) if o is not None else respond(route, 404, {'detail': 'Occurrence introuvable'})
         if key == 'list':
             ev, oc = parts[2], parts[4]
             if not srv.lecteur:

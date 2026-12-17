@@ -441,3 +441,36 @@ def test_j_my_other_device_follows_the_removal(shared):
     b.wait_for_timeout(150)
     settle(b)
     assert len(reqs(srv, 'POST')) == n_post and len(reqs(srv, 'PUT')) == n_put
+
+
+# ---------------------------------------------------------------- (k) a pilot present at a mission outside the window of "My missions"
+
+def _outside(roster_key):
+    """A mission that is not in my missions (the week the list covers): the occurrence says where I am in its roster."""
+    def setup(srv):
+        srv.missions = []
+        srv.occ[(srv.EV, srv.OC)] = {'title': 'Op. Far Away', 'start_at_utc': '2027-01-20T19:00:00+00:00', 'map_name': 'Syria',
+                                     'roster': {'present': [], 'maybe': [], 'absent': [], roster_key: [{'profile_id': '1', 'name': '[P1] GROM'}]}}
+    return setup
+
+
+def test_k_present_outside_the_week_deposits_a_maybe_stays_a_reader(shared):
+    """Present in the roster of an occurrence out of the week: the title and day of the mission, no note of the maybe, a package goes to the list. Maybe: a reader, nothing sent.
+    A mission within the week: the occurrence is never read."""
+    pg = shared(1280, 800, False, query=QUERY, setup=_outside('present'))
+    settle(pg)
+    assert 'Op. Far Away · 20 JANV. · 20:00' in pg.text_content('.mm-mission') and pg.query_selector('.mm-maybe') is None
+    assert len(reqs(pg.mm_srv, 'GET', r'/occurrences/[^/]+$')) == 1
+    _banc.open_files(pg, ['package_caesar.json'])
+    posts = reqs(pg.mm_srv, 'POST')
+    assert len(posts) == 1 and posts[0]['q'] == {'kind': 'paquet', 'nom': 'package_caesar.json'} and posts[0]['body'] == CAESAR
+    rd = shared(1280, 800, False, query=QUERY, setup=_outside('maybe'))
+    settle(rd)
+    assert rd.query_selector('.mm-maybe') is not None and 'Op. Far Away' not in rd.text_content('.mm-mission')
+    assert len(reqs(rd.mm_srv, 'GET', r'/occurrences/[^/]+$')) == 1
+    _banc.tap(rd, '#btn-open')              # a reader: the toast of the maybe, no file picker
+    rd.wait_for_function("() => document.querySelector('#toast').textContent.includes('peut-être')")
+    assert reqs(rd.mm_srv, 'POST') == []
+    inside = shared(1280, 800, False, query=QUERY)
+    settle(inside)
+    assert inside.query_selector('.mm-maybe') is None and reqs(inside.mm_srv, 'GET', r'/occurrences/[^/]+$') == []
