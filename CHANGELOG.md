@@ -11,7 +11,7 @@ Each release is a GitHub release tagged `MM-V<major>.<minor>.<patch>`:
 
 Between two releases, the hosted version shows its build number at the bottom of the panel — `MM-V1.0.0+3` is the third update since 1.0.0. A released file shows none.
 
-## Unreleased
+## MM-V1.2.1 — 2026-12-17
 
 - Opened from the Ready Room, Mission Map on your local files now has a *My missions* button that takes you back to your missions of the week.
 - In flight mode, the point card no longer runs off a short screen, such as a phone held sideways: it stays within the visible area, scrolls inside, and its ✕ is always in reach.
