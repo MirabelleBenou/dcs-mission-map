@@ -142,9 +142,11 @@ body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
 @media (max-width: 599.98px) { body.mm-vol .app { bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important; } }
 /* The card of the selected point (flight mode) */
 .mm-fiche { position: fixed; right: 12px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 1200; width: 400px; max-width: calc(100vw - 24px);
-  background: rgba(16,8,6,.95); border: 2px solid #d4553f; color: #ffb9a6; font-family: var(--f-ui); }
+  background: rgba(16,8,6,.95); border: 2px solid #d4553f; color: #ffb9a6; font-family: var(--f-ui);
+  max-height: calc(100vh - var(--mp-top, 60px) - 100px - env(safe-area-inset-bottom, 0px) - 8px);
+  max-height: calc(100dvh - var(--mp-top, 60px) - 100px - env(safe-area-inset-bottom, 0px) - 8px); overflow-y: auto; overscroll-behavior: contain; }
 .mm-fiche[hidden] { display: none; }
-.mf-h { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-bottom: 1px solid #5a1a12; }
+.mf-h { position: sticky; top: 0; z-index: 1; background: #100806; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-bottom: 1px solid #5a1a12; }
 .mf-h b { font: 700 15px var(--f-typewriter, monospace); color: #fff0ea; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mf-sw { width: 18px; height: 6px; border-radius: 3px; flex: none; }
 .mf-h button { margin-left: auto; flex: none; width: 44px; height: 44px; border: 1px solid #5a1a12; background: transparent; color: #d4553f; font: 700 18px var(--f-ui); cursor: pointer; }
@@ -163,12 +165,14 @@ body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
 body.mm-vol .mm-band .c.next { cursor: pointer; }
 body.mm-vol .mm-wake { bottom: auto; top: calc(var(--mp-top, 60px) + 64px); }
 @media (max-width: 599.98px) {
-  .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); }
+  .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(94px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100vh - var(--mp-top, 60px) - 94px - env(safe-area-inset-bottom, 0px) - 8px); max-height: calc(100dvh - var(--mp-top, 60px) - 94px - env(safe-area-inset-bottom, 0px) - 8px); }
   .mf-r.big b { font-size: 20px; }
   .mf-r { padding: 5px 10px; }
 }
 /* Day mode (flight mode without the night red): the strip, the card and the wake mark take the colours of the chosen theme */
 body.mm-jour .mm-band, body.mm-jour .mm-fiche, body.mm-jour .mm-wake { background: var(--paper-light, #e3d6b5); color: var(--ink, #1f1c16); border-color: var(--paper-edge, #8a7a52); }
+body.mm-jour .mf-h { background: var(--paper-light, #e3d6b5); }
 body.mm-jour .mm-band button, body.mm-jour .mf-h button { background: var(--paper, #d8c9a5); color: var(--ink, #1f1c16); border-color: var(--paper-edge, #8a7a52); }
 body.mm-jour .mf-h button[aria-pressed="true"] { background: var(--paper-dark, #b8a77c); }
 body.mm-jour .mm-band .c, body.mm-jour .mf-h, body.mm-jour .mf-r, body.mm-jour .mf-c { border-color: var(--paper-dark, #b8a77c); }

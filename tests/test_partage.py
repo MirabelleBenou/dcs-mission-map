@@ -301,6 +301,28 @@ def test_g_choosing_a_mission(shared):
     assert pg.evaluate("window.__sse.log") == ['/api/stream']
 
 
+# ---------------------------------------------------------------- (g2) back to my missions from the local files
+
+def test_g2_my_missions_button_of_the_local_files(shared):
+    """At the Ready Room's address, the local mode carries My missions (no request before the press, the press leads to the list of missions); anywhere else, no button."""
+    pg = shared(412, 915, True, query='?local=1')
+    pg.wait_for_timeout(300)
+    bt = pg.evaluate("""() => { const b = document.querySelector('.mm-local [data-mm=choose]'), l = document.querySelector('.mm-local'); const r = b.getBoundingClientRect();
+      const rg = document.createRange(); rg.selectNodeContents(l.firstChild); return { text: b.textContent, h: r.height, below: r.top >= rg.getBoundingClientRect().bottom - 0.5,
+        band: l.classList.contains('mm-mission'), sw: document.getElementById('mm-body').scrollWidth, cw: document.getElementById('mm-body').clientWidth }; }""")
+    assert bt == {'text': 'Mes missions', 'h': bt['h'], 'below': True, 'band': False, 'sw': bt['cw'], 'cw': bt['cw']} and bt['h'] >= 44, bt
+    assert pg.mm_srv.log == [] and pg.evaluate("window.__sse.log") == []
+    pg.tap('.mm-local [data-mm=choose]')
+    pg.wait_for_selector('.mm-choix')
+    assert urlsplit(pg.url).path == '/outils/mission-map/' and urlsplit(pg.url).query == '' and len(pg.query_selector_all('.mm-msn')) == 1
+    en = shared(1280, 800, False, lang='en-US', query='?local=1')
+    en.wait_for_timeout(300)
+    assert en.text_content('.mm-local [data-mm=choose]') == 'My missions'
+    other = shared(1280, 800, False, path='/autre/')
+    other.wait_for_timeout(300)
+    assert other.query_selector('.mm-local') is not None and other.query_selector('.mm-local [data-mm=choose]') is None and other.mm_srv.log == []
+
+
 # ---------------------------------------------------------------- (h) the files of the device do not move
 
 def test_h_the_local_files_do_not_change_in_a_shared_session(shared):

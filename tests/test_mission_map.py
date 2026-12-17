@@ -614,6 +614,31 @@ def test_flight_mode(pages, size):
     record('flight_mode_%dx%d' % (w, h), {'band': band_cells(pg), 'fiche_polis': fi, 'map_width': mapw})
 
 
+def test_the_card_stays_inside_a_short_screen(pages):
+    """A short screen held sideways, by night and by day: the card stays between the bar and the foot of the window, scrolls inside, its head (with the cross) stays on top, and a finger on the cross closes it."""
+    rect = """(s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }"""
+    for w, h in ((780, 360), (640, 360), (915, 412)):
+        for day in (False, True):
+            pg = pages(w, h, True, init=WAKE)
+            open_files(pg, ['package_caesar.json'])
+            tap(pg, '[data-mm=star]')
+            tap(pg, '#mm-vol')
+            pg.wait_for_selector('body.mm-vol')
+            if day:
+                pg.evaluate("document.body.classList.add('mm-jour')")
+            bar = pg.evaluate("document.querySelector('.toolbar').getBoundingClientRect().bottom")
+            fi, x = pg.evaluate(rect, '#mm-fiche'), pg.evaluate(rect, '#mm-fiche [data-mm=fx]')
+            assert fi['top'] >= bar - 0.5 and fi['bottom'] <= h + 0.5, (w, h, day, fi, bar)
+            assert x['top'] >= 0 and x['left'] >= 0 and x['bottom'] <= h and x['right'] <= w, (w, h, day, x)
+            sc = pg.evaluate("(() => { const e = document.getElementById('mm-fiche'); e.scrollTop = e.scrollHeight; return { sh: e.scrollHeight, ch: e.clientHeight, top: e.scrollTop }; })()")
+            assert sc['sh'] > sc['ch'] and sc['top'] > 0, (w, h, day, sc)
+            fi2, hd, x2 = pg.evaluate(rect, '#mm-fiche'), pg.evaluate(rect, '#mm-fiche .mf-h'), pg.evaluate(rect, '#mm-fiche [data-mm=fx]')
+            assert fi2 == fi and abs(hd['top'] - fi['top']) <= 2.5 and x2['top'] >= fi['top'] and x2['bottom'] <= h, (w, h, day, fi2, hd, x2)
+            assert pg.evaluate("getComputedStyle(document.querySelector('#mm-fiche .mf-h')).backgroundColor") != 'rgba(0, 0, 0, 0)'
+            tap(pg, '#mm-fiche [data-mm=fx]')
+            assert fiche_text(pg) is None
+
+
 def test_flight_mode_without_wake_lock(pages):
     pg = pages(1280, 800, False, init="Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: undefined });")
     open_files(pg, ['package_caesar.json'])

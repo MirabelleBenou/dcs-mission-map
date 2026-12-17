@@ -2719,9 +2719,11 @@ body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
 @media (max-width: 599.98px) { body.mm-vol .app { bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important; } }
 /* The card of the selected point (flight mode) */
 .mm-fiche { position: fixed; right: 12px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 1200; width: 400px; max-width: calc(100vw - 24px);
-  background: rgba(16,8,6,.95); border: 2px solid #d4553f; color: #ffb9a6; font-family: var(--f-ui); }
+  background: rgba(16,8,6,.95); border: 2px solid #d4553f; color: #ffb9a6; font-family: var(--f-ui);
+  max-height: calc(100vh - var(--mp-top, 60px) - 100px - env(safe-area-inset-bottom, 0px) - 8px);
+  max-height: calc(100dvh - var(--mp-top, 60px) - 100px - env(safe-area-inset-bottom, 0px) - 8px); overflow-y: auto; overscroll-behavior: contain; }
 .mm-fiche[hidden] { display: none; }
-.mf-h { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-bottom: 1px solid #5a1a12; }
+.mf-h { position: sticky; top: 0; z-index: 1; background: #100806; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-bottom: 1px solid #5a1a12; }
 .mf-h b { font: 700 15px var(--f-typewriter, monospace); color: #fff0ea; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mf-sw { width: 18px; height: 6px; border-radius: 3px; flex: none; }
 .mf-h button { margin-left: auto; flex: none; width: 44px; height: 44px; border: 1px solid #5a1a12; background: transparent; color: #d4553f; font: 700 18px var(--f-ui); cursor: pointer; }
@@ -2740,12 +2742,14 @@ body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
 body.mm-vol .mm-band .c.next { cursor: pointer; }
 body.mm-vol .mm-wake { bottom: auto; top: calc(var(--mp-top, 60px) + 64px); }
 @media (max-width: 599.98px) {
-  .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); }
+  .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(94px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100vh - var(--mp-top, 60px) - 94px - env(safe-area-inset-bottom, 0px) - 8px); max-height: calc(100dvh - var(--mp-top, 60px) - 94px - env(safe-area-inset-bottom, 0px) - 8px); }
   .mf-r.big b { font-size: 20px; }
   .mf-r { padding: 5px 10px; }
 }
 /* Day mode (flight mode without the night red): the strip, the card and the wake mark take the colours of the chosen theme */
 body.mm-jour .mm-band, body.mm-jour .mm-fiche, body.mm-jour .mm-wake { background: var(--paper-light, #e3d6b5); color: var(--ink, #1f1c16); border-color: var(--paper-edge, #8a7a52); }
+body.mm-jour .mf-h { background: var(--paper-light, #e3d6b5); }
 body.mm-jour .mm-band button, body.mm-jour .mf-h button { background: var(--paper, #d8c9a5); color: var(--ink, #1f1c16); border-color: var(--paper-edge, #8a7a52); }
 body.mm-jour .mf-h button[aria-pressed="true"] { background: var(--paper-dark, #b8a77c); }
 body.mm-jour .mm-band .c, body.mm-jour .mf-h, body.mm-jour .mf-r, body.mm-jour .mf-c { border-color: var(--paper-dark, #b8a77c); }
@@ -21545,8 +21549,8 @@ e)}finally{URL.revokeObjectURL(e)}}else globalThis.eval(n)}var dC=class{construc
 </script>
 
 <script data-profile-add="js">
-window.MM_BUILD = Object.freeze({ version: "MM-V1.2.0", dev: 0 });
-window.MM_BUILD_MARK = function () {};
+window.MM_BUILD = Object.freeze({ version: "MM-V1.2.0+1", dev: 1 });
+window.MM_BUILD_MARK = function (el) { el.setAttribute("data-dev-build", ""); };
 
 window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMzYwIiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjM2MCI+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTc4IiBmaWxsPSIjQzlBNjRBIi8+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTUyIiBmaWxsPSIjMjYzODVGIi8+CjxnIGZpbGw9IiNDOUE2NEEiPjxwYXRoIGQ9Ik0xMzQuMCwxNjkuMCBRODYuNywxNDMuNiAzOS41LDE3MS4zIFE4Ni43LDE4OS4yIDEzNC4wLDE5OS40IFoiLz48cGF0aCBkPSJNMTM0LjAsMTk1LjAgUTEwMS4xLDE4My44IDY4LjIsMjE0LjYgUTEwMS4xLDIxOS44IDEzNC4wLDIxOS4wIFoiLz48cGF0aCBkPSJNMjI2LjAsMTY5LjAgUTI3My4zLDE0My42IDMyMC41LDE3MS4zIFEyNzMuMywxODkuMiAyMjYuMCwxOTkuNCBaIi8+PHBhdGggZD0iTTIyNi4wLDE5NS4wIFEyNTguOSwxODMuOCAyOTEuOCwyMTQuNiBRMjU4LjksMjE5LjggMjI2LjAsMjE5LjAgWiIvPjwvZz4KPHBhdGggZD0iTTE4MC4wMCw5Ni4wMCBMMTk4LjgxLDE1MC4xMSBMMjU2LjA4LDE1MS4yOCBMMjEwLjQzLDE4NS44OSBMMjI3LjAyLDI0MC43MiBMMTgwLjAwLDIwOC4wMCBMMTMyLjk4LDI0MC43MiBMMTQ5LjU3LDE4NS44OSBMMTAzLjkyLDE1MS4yOCBMMTYxLjE5LDE1MC4xMSBaIiBmaWxsPSIjQzlBNjRBIiBzdHJva2U9IiMyNjM4NUYiIHN0cm9rZS13aWR0aD0iMTAiIHBhaW50LW9yZGVyPSJzdHJva2UiLz4KPC9zdmc+Cg==" });
 
@@ -21606,7 +21610,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       'err.store': 'Stockage plein ou absent : ce que vous ouvrez ne sera pas gardé après un rechargement.',
       'share.pill': 'Partagé · {title}', 'share.pill.off': 'Partage interrompu', 'share.title': 'MISSION DE LA READY ROOM',
       'share.band': 'Partagé par la Ready Room · {p} paquet(s), {c} calque(s)', 'share.all': 'Tout ce qu\'un présent importe est visible de tous.',
-      'share.choose': 'Changer de mission', 'share.local': 'Mes fichiers locaux', 'share.mine.h': 'Mes missions de la semaine', 'share.next': 'PROCHAINE',
+      'share.choose': 'Changer de mission', 'share.local': 'Mes fichiers locaux', 'share.mine.h': 'Mes missions de la semaine', 'share.mine.bt': 'Mes missions', 'share.next': 'PROCHAINE',
       'share.counts': '{p} paquet(s), {c} calque(s)', 'share.none': 'Aucune mission où tu es présent d\'ici 7 jours.', 'share.you': 'Toi', 'share.mine': 'À MOI',
       'share.drawing': 'Dessin de {name}', 'share.rename': 'Renommer', 'share.other': 'Autre théâtre : {theatre} — non tracé.',
       'share.import': '+ Importer un paquet ou un calque',
@@ -21646,7 +21650,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       'err.store': 'Storage full or missing: what you open will not be kept after a reload.',
       'share.pill': 'Shared · {title}', 'share.pill.off': 'Sharing interrupted', 'share.title': 'READY ROOM MISSION',
       'share.band': 'Shared through the Ready Room · {p} package(s), {c} layer(s)', 'share.all': 'Whatever a pilot present imports, everyone sees.',
-      'share.choose': 'Change mission', 'share.local': 'My local files', 'share.mine.h': 'My missions this week', 'share.next': 'NEXT',
+      'share.choose': 'Change mission', 'share.local': 'My local files', 'share.mine.h': 'My missions this week', 'share.mine.bt': 'My missions', 'share.next': 'NEXT',
       'share.counts': '{p} package(s), {c} layer(s)', 'share.none': 'No mission where you are present in the next 7 days.', 'share.you': 'You', 'share.mine': 'MINE',
       'share.drawing': 'Drawing by {name}', 'share.rename': 'Rename', 'share.other': 'Another theatre: {theatre} — not drawn.',
       'share.import': '+ Import a package or a layer',
@@ -22083,7 +22087,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     if (SH.mode === 'shared' && SH.denied) { $('mm-body').innerHTML = deniedHtml(); return; }
     const shared = SH.mode === 'shared', byMission = shared && !!SH.theatre;
     const here = byMission ? ST.pk : shared ? ST.pk.filter(function (p) { return p.bad || p.theatre === curTh(); }) : pkHere(), nFl = shownFlights().length, one = RPMM.lang() === 'fr' ? nFl < 2 : nFl === 1;
-    let h = shared ? bandHtml() : '<p class="mm-local">' + mmEsc(tr('local')) + '</p>';
+    let h = shared ? bandHtml() : '<p class="mm-local">' + mmEsc(tr('local')) + (atShare() ? '<span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.mine.bt')) + '</button></span>' : '') + '</p>';
     h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(tr(one ? 'n.fl.1' : 'n.fl.n', { n: nFl })) + '</small></div>';
     here.forEach(function (p) {
       const arm = armed('pk:' + p.id), other = isOther(p);
@@ -22416,9 +22420,12 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     return (await detailOf(r)) || tr('share.later');
   }
   /* the mode: null (local, decided at once, no request) or the one the address asks for; /api/me decides the rest */
+  function atShare() {
+    try { return /^https?:$/.test(location.protocol) && location.pathname === SHARE_PATH; } catch (e) { return false; }
+  }
   function shareCandidate() {
     try {
-      if (!/^https?:$/.test(location.protocol) || location.pathname !== SHARE_PATH) return null;
+      if (!atShare()) return null;
       const q = new URLSearchParams(location.search);
       if (q.get('local') === '1') return null;
       const ev = q.get('event') || '', oc = q.get('occ') || '';

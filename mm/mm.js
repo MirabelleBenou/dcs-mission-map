@@ -54,7 +54,7 @@
       'err.store': 'Stockage plein ou absent : ce que vous ouvrez ne sera pas gardé après un rechargement.',
       'share.pill': 'Partagé · {title}', 'share.pill.off': 'Partage interrompu', 'share.title': 'MISSION DE LA READY ROOM',
       'share.band': 'Partagé par la Ready Room · {p} paquet(s), {c} calque(s)', 'share.all': 'Tout ce qu\'un présent importe est visible de tous.',
-      'share.choose': 'Changer de mission', 'share.local': 'Mes fichiers locaux', 'share.mine.h': 'Mes missions de la semaine', 'share.next': 'PROCHAINE',
+      'share.choose': 'Changer de mission', 'share.local': 'Mes fichiers locaux', 'share.mine.h': 'Mes missions de la semaine', 'share.mine.bt': 'Mes missions', 'share.next': 'PROCHAINE',
       'share.counts': '{p} paquet(s), {c} calque(s)', 'share.none': 'Aucune mission où tu es présent d\'ici 7 jours.', 'share.you': 'Toi', 'share.mine': 'À MOI',
       'share.drawing': 'Dessin de {name}', 'share.rename': 'Renommer', 'share.other': 'Autre théâtre : {theatre} — non tracé.',
       'share.import': '+ Importer un paquet ou un calque',
@@ -94,7 +94,7 @@
       'err.store': 'Storage full or missing: what you open will not be kept after a reload.',
       'share.pill': 'Shared · {title}', 'share.pill.off': 'Sharing interrupted', 'share.title': 'READY ROOM MISSION',
       'share.band': 'Shared through the Ready Room · {p} package(s), {c} layer(s)', 'share.all': 'Whatever a pilot present imports, everyone sees.',
-      'share.choose': 'Change mission', 'share.local': 'My local files', 'share.mine.h': 'My missions this week', 'share.next': 'NEXT',
+      'share.choose': 'Change mission', 'share.local': 'My local files', 'share.mine.h': 'My missions this week', 'share.mine.bt': 'My missions', 'share.next': 'NEXT',
       'share.counts': '{p} package(s), {c} layer(s)', 'share.none': 'No mission where you are present in the next 7 days.', 'share.you': 'You', 'share.mine': 'MINE',
       'share.drawing': 'Drawing by {name}', 'share.rename': 'Rename', 'share.other': 'Another theatre: {theatre} — not drawn.',
       'share.import': '+ Import a package or a layer',
@@ -531,7 +531,7 @@
     if (SH.mode === 'shared' && SH.denied) { $('mm-body').innerHTML = deniedHtml(); return; }
     const shared = SH.mode === 'shared', byMission = shared && !!SH.theatre;
     const here = byMission ? ST.pk : shared ? ST.pk.filter(function (p) { return p.bad || p.theatre === curTh(); }) : pkHere(), nFl = shownFlights().length, one = RPMM.lang() === 'fr' ? nFl < 2 : nFl === 1;
-    let h = shared ? bandHtml() : '<p class="mm-local">' + mmEsc(tr('local')) + '</p>';
+    let h = shared ? bandHtml() : '<p class="mm-local">' + mmEsc(tr('local')) + (atShare() ? '<span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.mine.bt')) + '</button></span>' : '') + '</p>';
     h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(tr(one ? 'n.fl.1' : 'n.fl.n', { n: nFl })) + '</small></div>';
     here.forEach(function (p) {
       const arm = armed('pk:' + p.id), other = isOther(p);
@@ -864,9 +864,12 @@
     return (await detailOf(r)) || tr('share.later');
   }
   /* the mode: null (local, decided at once, no request) or the one the address asks for; /api/me decides the rest */
+  function atShare() {
+    try { return /^https?:$/.test(location.protocol) && location.pathname === SHARE_PATH; } catch (e) { return false; }
+  }
   function shareCandidate() {
     try {
-      if (!/^https?:$/.test(location.protocol) || location.pathname !== SHARE_PATH) return null;
+      if (!atShare()) return null;
       const q = new URLSearchParams(location.search);
       if (q.get('local') === '1') return null;
       const ev = q.get('event') || '', oc = q.get('occ') || '';
