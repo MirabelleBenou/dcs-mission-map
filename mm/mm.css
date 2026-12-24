@@ -243,7 +243,7 @@ body.mm-vol:not(.mm-jour) .cf-name, body.mm-vol:not(.mm-jour) .cf-pt-nm { color:
 body.mm-vol:not(.mm-jour) .cf-tx { color: var(--mm-n-draw) !important; background: color-mix(in srgb, var(--mm-n-bg) 88%, transparent) !important; border-color: var(--mm-n-draw) !important; }
 body.mm-vol:not(.mm-jour) .cf-pt-icon svg circle:first-child { fill: var(--mm-n-bg); }
 body.mm-vol:not(.mm-jour) .cf-pt-icon svg g { stroke: var(--mm-n-draw); }
-body.mm-vol:not(.mm-jour) .ms-ic svg { filter: invert(1) grayscale(1) contrast(1.8) brightness(.336) sepia(1) hue-rotate(-38deg) saturate(5); }
+body.mm-vol:not(.mm-jour) .ms-ic svg, body.mm-vol:not(.mm-jour) .ms-cat button svg { filter: invert(1) grayscale(1) contrast(1.8) brightness(.336) sepia(1) hue-rotate(-38deg) saturate(5); }
 body.mm-vol:not(.mm-jour) .rl-dot { background: var(--mm-n-mine); border-color: var(--mm-n-bg); }
 body.mm-vol:not(.mm-jour) .leaflet-ruler-pane path.rl-line { stroke: var(--mm-n-mine); }
 body.mm-vol:not(.mm-jour) .rl-label { background: var(--mm-n-bg) !important; color: var(--mm-n-text) !important; border-color: var(--mm-n-line) !important; }
@@ -252,8 +252,12 @@ body.mm-vol:not(.mm-jour) .leaflet-popup:not(.co-popup) .leaflet-popup-content *
 body.mm-vol:not(.mm-jour) .leaflet-popup a.leaflet-popup-close-button, body.mm-vol:not(.mm-jour) .leaflet-popup a.leaflet-popup-close-button * { color: var(--mm-n-label) !important; }
 body.mm-vol:not(.mm-jour) .leaflet-ruler-pane path.rl-halo { stroke: var(--mm-n-bg); }
 body.mm-vol:not(.mm-jour) .co-bar .co-bk, body.mm-vol:not(.mm-jour) .co-popup .co-k, body.mm-vol:not(.mm-jour) .dr-ly.ro { opacity: 1; }
-body.mm-vol:not(.mm-jour) input#dr-ly-name { background: var(--mm-n-bg); color: var(--mm-n-text); border-color: var(--mm-n-line); }
-body.mm-vol:not(.mm-jour) input#dr-ly-name::placeholder { color: var(--mm-n-label); }
+body.mm-vol:not(.mm-jour) .ms-cat button { background: var(--mm-n-bg); color: var(--mm-n-label); border-color: var(--mm-n-line); }
+body.mm-vol:not(.mm-jour) .ms-cat button.on { background: var(--mm-n-press); color: var(--mm-n-text); border-color: var(--mm-n-text); }
+/* the drawing tool: its fields are drawn on "paper", its chosen buttons in an ink written in the Route Planner */
+body.mm-vol:not(.mm-jour) :is(.dr-ui, .dr-sheet) :is(input:not([type="range"], [type="checkbox"]), textarea, select) { background: var(--mm-n-bg); color: var(--mm-n-text); border-color: var(--mm-n-line); }
+body.mm-vol:not(.mm-jour) :is(.dr-ui, .dr-sheet) :is(input, textarea)::placeholder { color: var(--mm-n-label); }
+body.mm-vol:not(.mm-jour) :is(.dr-ui, .dr-sheet) .tb-btn:is(.on, .active, [aria-pressed="true"]) { background: var(--mm-n-press); color: var(--mm-n-text); }
 body.mm-vol:not(.mm-jour) .dr-tool.on { background: var(--mm-n-press); color: var(--mm-n-text); box-shadow: inset 0 -3px 0 var(--mm-n-text); }
 body.mm-vol:not(.mm-jour) .dr-tool.danger { color: var(--mm-n-draw); }
 body.mm-vol:not(.mm-jour) .dr-ly.on { background: var(--mm-n-press); }
