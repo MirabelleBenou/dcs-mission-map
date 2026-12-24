@@ -24620,21 +24620,31 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
   /* No name of the Route Planner is read: everything starts at the 'layeradd' event of the map. A threat circle is known by its class, the seen zone by its pane and its createTile. */
   const TAG_MIN_PX = 24;                // under this radius on the screen the symbol covers the ring: no label
   const TAG_LIFT_PX = 52;               // a label never sits closer than this to the symbol
+  const REDRAW_WAIT_MS = 2500;          // the fire ranges changed: the time left to the Route Planner to redraw the zone by itself
   let threatZone = null, threatTags = function () {};
-  /* The tile of the seen zone, as the Route Planner paints it, becomes the stencil of a hatching. The pattern is 8 px in a tile of 256: the lines run on from one tile to the next */
-  function hatchTile(cv) {
+  /* The tile of the seen zone, as the Route Planner paints it, becomes the stencil of a hatching within the fire ranges, and of a plain veil outside them (what only a radar sees).
+     disks: the fire ranges as [x, y, rx, ry] in the pixels of the tile. The pattern is 8 px in a tile of 256: the lines run on from one tile to the next */
+  function hatchTile(cv, disks) {
     const night = isNight(), ink = getComputedStyle(document.body).getPropertyValue(night ? '--mm-n-draw' : '--mm-thr').trim();
     const pat = document.createElement('canvas');
     pat.width = pat.height = 8;
     const x = pat.getContext('2d');
-    if (!night) { x.fillStyle = ink; x.globalAlpha = 0.16; x.fillRect(0, 0, 8, 8); }       // a light veil by day, none at night
-    x.globalAlpha = night ? 0.6 : 0.85; x.strokeStyle = ink; x.lineWidth = night ? 1.4 : 1.7;
+    x.strokeStyle = ink; x.globalAlpha = night ? 0.6 : 0.85; x.lineWidth = night ? 1.4 : 1.7;
     x.beginPath();
     [[-2, 2, 2, -2], [0, 8, 8, 0], [6, 10, 10, 6]].forEach(function (q) { x.moveTo(q[0], q[1]); x.lineTo(q[2], q[3]); });
     x.stroke();
+    const fire = new Path2D();
+    disks.forEach(function (d) { fire.moveTo(d[0] + d[2], d[1]); fire.ellipse(d[0], d[1], d[2], d[3], 0, 0, 2 * Math.PI); });
+    const paint = document.createElement('canvas');
+    paint.width = cv.width; paint.height = cv.height;
+    const g = paint.getContext('2d');
+    g.fillStyle = ink; g.globalAlpha = night ? 0.1 : 0.16; g.fillRect(0, 0, cv.width, cv.height);       // the veil, everywhere by day
+    g.globalAlpha = 1;
+    if (night) { g.globalCompositeOperation = 'destination-out'; g.fill(fire); g.globalCompositeOperation = 'source-over'; }       // at night, none under the hatching
+    g.clip(fire); g.fillStyle = g.createPattern(pat, 'repeat'); g.fillRect(0, 0, cv.width, cv.height);
     const c = cv.getContext('2d');
     for (let i = 0; i < 3; i++) c.drawImage(cv, 0, 0);       // the tint is translucent: piled up, the stencil is nearly opaque
-    c.globalCompositeOperation = 'source-in'; c.fillStyle = c.createPattern(pat, 'repeat'); c.fillRect(0, 0, cv.width, cv.height);
+    c.globalCompositeOperation = 'source-in'; c.drawImage(paint, 0, 0);
     return cv;
   }
   function threats() {
@@ -24644,6 +24654,22 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     defs.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="mm-hatch" width="10" height="10" patternUnits="userSpaceOnUse">' +
       '<path d="M-2 2L2 -2M0 10L10 0M8 12L12 8"/></pattern></defs></svg>';
     document.body.appendChild(defs.firstChild);
+    const ranges = new Map();       // fire circle -> its bounds
+    let drawn = '', wait = 0;       // the fire ranges the zone was last redrawn with
+    function rangesKey() {
+      return Array.from(ranges.keys(), function (c) { const p = c.getLatLng(); return p.lat + ',' + p.lng + ',' + c.getRadius(); }).sort().join(';');
+    }
+    /* A change of the fire ranges comes with a redraw of the zone by the Route Planner (at once, or when the new grid is in); only when none came is it asked here */
+    function rangesChanged() {
+      clearTimeout(wait);
+      wait = setTimeout(function () { if (threatZone && drawn !== rangesKey()) threatZone.redraw(); }, REDRAW_WAIT_MS);
+    }
+    function disksOf(coords) {
+      return Array.from(ranges.values(), function (b) {
+        const a = map.project(b.getNorthWest(), coords.z), z = map.project(b.getSouthEast(), coords.z);
+        return [(a.x + z.x) / 2 - coords.x * 256, (a.y + z.y) / 2 - coords.y * 256, (z.x - a.x) / 2, (z.y - a.y) / 2];
+      });
+    }
     function itemAt(p) {
       for (const y of RPMM.layers()) if (y.visible) for (const i of y.items) if (i.type === 'symbol' && i.threat && i.lat === p.lat && i.lon === p.lng) return i;
       return null;
@@ -24677,6 +24703,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       l.getElement().classList.add(det ? 'mm-thr-det' : 'mm-thr-fire');
       const edge = L.circle(l.getLatLng(), { pane: 'threats', radius: l.getRadius(), interactive: false, fill: false, className: 'mm-thr-edge' }).addTo(map);
       edge.bringToBack();       // never over a circle nor a hatching
+      if (!det) { ranges.set(l, l.getBounds()); rangesChanged(); }
       if (!det || radar) {
         const top = L.latLng(l.getBounds().getNorth(), l.getLatLng().lng), html = tagHtml(l);
         const tag = { top: top, html: html, marker: L.marker(top, { pane: 'mm-thr-tags', interactive: false, keyboard: false, icon: L.divIcon({ className: 'mm-thr-tag', iconSize: [0, 0], html: '<span>' + html + '</span>' }) }) };
@@ -24686,6 +24713,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       }
       l.once('remove', function () {
         map.removeLayer(edge);
+        if (ranges.delete(l)) rangesChanged();
         if (tags.has(l)) { map.removeLayer(tags.get(l).marker); tags.delete(l); }
       });
     }
@@ -24693,9 +24721,10 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       threatZone = l; pane.classList.add('mm-thr-seen');
       l.once('remove', function () { threatZone = null; pane.classList.remove('mm-thr-seen'); });
       if (l.mmHatched) return;
-      const make = l.createTile;
+      const make = l.createTile, redraw = l.redraw;
       l.mmHatched = true;
-      l.createTile = function (coords) { return hatchTile(make.call(this, coords)); };       // one argument: Leaflet counts them
+      l.createTile = function (coords) { return hatchTile(make.call(this, coords), disksOf(coords)); };       // one argument: Leaflet counts them
+      l.redraw = function () { drawn = rangesKey(); return redraw.call(this); };
       l.redraw();
     }
     function added(l) {

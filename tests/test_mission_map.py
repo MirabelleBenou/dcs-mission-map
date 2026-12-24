@@ -1257,11 +1257,17 @@ CIRCLES = """() => [...document.querySelectorAll('.leaflet-threats-pane path')].
   return { cls: ['mm-thr-fire', 'mm-thr-det', 'mm-thr-edge'].find(c => e.classList.contains(c)), fill: s.fill, width: parseFloat(s.strokeWidth), dash: s.strokeDasharray, stroke: s.stroke }; })"""
 TAGS = "() => [...document.querySelectorAll('.mm-thr-tag')].filter(e => e.style.display !== 'none').map(e => e.textContent).sort()"
 LEFT = "document.querySelectorAll('.leaflet-threats-pane path, .leaflet-threats-pane canvas, .mm-thr-tag').length"
-# the pixels of the tiles of the seen zone: empty, translucent, and the mean colour of those of the hatching
-ZONE = """() => { let empty = 0, veil = 0, ink = 0, mid = 0, rgb = [0, 0, 0];
-  for (const cv of document.querySelectorAll('.leaflet-threats-pane canvas')) { const d = cv.getContext('2d').getImageData(0, 0, 256, 256).data;
-    for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (!a) empty++; else if (a < 80) veil++; else if (a <= 120) mid++; else { ink++; for (let k = 0; k < 3; k++) rgb[k] += d[i + k]; } } }
-  return { empty: empty, veil: veil, ink: ink, painted: veil + mid + ink, rgb: rgb.map(v => Math.round(v / (ink || 1))) }; }"""
+# the pixels of the tiles of the seen zone, told apart by the fire circle drawn (2 px on each side of it left out). Within: empty, translucent, the lines (and their mean
+# colour), the rest; outside: how many are painted, between which alphas
+ZONE = """() => { const fire = [...document.querySelectorAll('.leaflet-threats-pane path.mm-thr-fire')].map(e => e.getBoundingClientRect());
+  const into = { empty: 0, veil: 0, ink: 0, rest: 0, rgb: [0, 0, 0] }, out = { n: 0, min: 255, max: 0 };
+  for (const cv of document.querySelectorAll('.leaflet-threats-pane canvas')) { const d = cv.getContext('2d').getImageData(0, 0, 256, 256).data, b = cv.getBoundingClientRect();
+    for (let i = 0; i < d.length; i += 4) { const a = d[i + 3], x = b.left + ((i / 4) % 256 + .5) * b.width / 256, y = b.top + (Math.floor(i / 1024) + .5) * b.height / 256;
+      const far = fire.map(f => Math.hypot(x - f.left - f.width / 2, y - f.top - f.height / 2) - f.width / 2), depth = Math.min(Infinity, ...far);
+      if (depth > 2) { if (a) { out.n++; out.min = Math.min(out.min, a); out.max = Math.max(out.max, a); } }
+      else if (depth < -2) { if (a > 120) { into.ink++; for (let k = 0; k < 3; k++) into.rgb[k] += d[i + k]; } else { into.rest++; if (!a) into.empty++; else if (a < 80) into.veil++; } } } }
+  into.rgb = into.rgb.map(v => Math.round(v / (into.ink || 1)));
+  return { in: into, out: out }; }"""
 
 
 def threats_display(pg):
@@ -1313,19 +1319,25 @@ def test_threats_without_relief(pages, size):
 
 
 def test_threats_on_a_relief(pages, size):
-    """With a relief (made up here), the seen zone alone is hatched, in the inks of the day then of the night, without a reload."""
+    """With a relief (made up here), the seen zone alone is drawn: hatched within the fire range, a plain veil where only the radar sees, by day then by night, without a reload."""
     w, h, touch = size
     pg = pages(w, h, touch)
     serve_relief(pg.context)
     open_files(pg, ['package_caesar.json', 'layer_zones.cf'])
-    pg.evaluate(ADD_THREATS, [SAM])
+    pg.evaluate(ADD_THREATS, [SAM, RADAR])
 
     def zone(red, green):
-        """The tiles once painted in the ink of that red and green."""
-        pg.wait_for_function("([r, g]) => { const z = (%s)(); return z.ink > 500 && Math.abs(z.rgb[0] - r) < 6 && Math.abs(z.rgb[1] - g) < 6; }" % ZONE, arg=[red, green], timeout=30000)
+        """The tiles once painted in the ink of that red and green, the radar's part included."""
+        pg.wait_for_function("([r, g]) => { const z = (%s)(); return z.out.n > 1000 && z.in.ink > 500 && Math.abs(z.in.rgb[0] - r) < 6 && Math.abs(z.in.rgb[1] - g) < 6; }" % ZONE,
+                             arg=[red, green], timeout=30000)
         return pg.evaluate(ZONE)
+
+    def check(z, veil):
+        assert z['out']['max'] - z['out']['min'] <= 1 and abs(z['out']['max'] - veil) <= 2, z       # out of the fire range: one ink, no hatching
+        assert z['in']['ink'] > 500 and z['in']['rest'] > 500, z                                    # within: the lines, and what is between them
     day = zone(200, 16)
-    assert day['empty'] > 5000 and day['veil'] > day['ink'] / 4, day                  # the hatching, the veil between its lines, and what is not seen
+    check(day, .16 * 252)
+    assert day['in']['empty'] == 0 or day['in']['veil'] > day['in']['ink'] / 4, day
     fire = [c for c in pg.evaluate(CIRCLES) if c['cls'] == 'mm-thr-fire']
     assert len(fire) == 1 and fire[0]['fill'] == 'none', fire
     if w >= 1280:       # the legend: an empty firing circle, a hatched zone, no route seen
@@ -1333,10 +1345,12 @@ def test_threats_on_a_relief(pages, size):
                            "getComputedStyle(document.querySelector('#rp-thr .thr-sw.' + k).parentElement).display !== 'none']; })") == [[False, True], [True, True], [False, False]]
     tap(pg, '#mm-vol')
     night = zone(216, 92)
-    assert night['painted'] < .7 * day['painted'], (day, night)                       # no veil at night: nothing between the lines
+    check(night, .1 * 252)
+    lit = lambda z: z['in']['ink'] + z['in']['rest'] - z['in']['empty']
+    assert lit(night) < .7 * lit(day), (day, night)                                                 # no veil under the hatching at night
     assert [c['stroke'] for c in pg.evaluate(CIRCLES) if c['cls'] == 'mm-thr-fire'] == ['rgb(216, 92, 24)']
     tap(pg, '#mm-band [data-mm=day]')
-    zone(200, 16)
+    check(zone(200, 16), .16 * 252)
     threats_display(pg)
     assert pg.evaluate(LEFT) == 0 and not pg.evaluate("document.querySelector('.leaflet-threats-pane').classList.contains('mm-thr-seen')")
     record('threats_relief_%dx%d' % (w, h), {'day': day, 'night': night})
