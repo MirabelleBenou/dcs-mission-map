@@ -3168,7 +3168,8 @@ body.mm-vol .mm-band { display: grid; position: fixed; left: 0; right: 0; bottom
 .mm-band .c span { font: 400 14px var(--f-typewriter, monospace); color: var(--mm-n-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mm-band .c.next { border-color: var(--mm-n-label); background: var(--mm-n-press); }
 .mm-band .c.next b { font-size: 26px; color: var(--mm-n-mine); }
-.mm-band .c.prev b, .mm-band .c.prev span, .mm-band .c.prev small { color: var(--mm-n-other); }
+.mm-band .c.prev b { color: var(--mm-n-other); }       /* 22 px bold: the only text of the passed point that keeps the fainter red */
+.mm-band .c.prev span, .mm-band .c.prev small { color: var(--mm-n-label); }
 body.mm-jour .mm-band .c.prev { opacity: .55; }
 /* flight mode without a chosen flight: the day/night button and one cell that says so */
 body.mm-vol .mm-band.none { grid-template-columns: 64px 1fr; }
@@ -3229,7 +3230,8 @@ body.mm-vol:not(.mm-jour) { --paper: var(--mm-n-text); --paper-light: var(--mm-n
   --green-radar: var(--mm-n-other); --mp-action: var(--mm-n-press); --mp-on-action: var(--mm-n-text); --mp-text: var(--mm-n-text); --mp-text-2: var(--mm-n-label); --mp-line: var(--mm-n-line); --mp-field-bg: var(--mm-n-bg); --mp-field-fg: var(--mm-n-text); --mp-field-hint: var(--mm-n-label);
   --mp-warn: var(--mm-n-draw); --sb-thumb: var(--mm-n-line); --sb-thumb-h: var(--mm-n-label); }
 /* what the browser and the Route Planner paint by themselves: the focus ring, the selection, the tap highlight, the colours mixed with white on a hovered or chosen row */
-body.mm-vol:not(.mm-jour) :focus-visible { outline: 2px solid var(--mm-n-text) !important; }
+/* the ring goes to the commands: a menu panel or a list that takes the focus keeps what the Route Planner gives it */
+body.mm-vol:not(.mm-jour) :focus-visible:not([role="menu"], [role="listbox"], .tbm-panel, .tbm-list) { outline: 2px solid var(--mm-n-text) !important; }
 body.mm-vol:not(.mm-jour) ::selection { background: var(--mm-n-press); color: var(--mm-n-text); }
 body.mm-vol:not(.mm-jour) * { -webkit-tap-highlight-color: transparent; }
 body.mm-vol:not(.mm-jour) :is(.tbm-opt, .dsp-opt, .tbm-head, .dsp-sub, .dsp-n) { color: var(--mm-n-label) !important; }
@@ -3239,8 +3241,7 @@ body.mm-vol:not(.mm-jour) :is(.tbm-head, .dsp-sub, .sr-row) { border-color: var(
 body.mm-vol:not(.mm-jour) :is(.mm-band .c.next small, .mm-band .c.next span, .mf-h button[aria-pressed="true"], .dsp-n, #tapmode .tb-btn:hover, #tapmode .tb-btn:focus-visible) { color: var(--mm-n-text) !important; }
 body.mm-vol:not(.mm-jour) .dr-hint .tb-btn.go { background: var(--mm-n-press); }
 body.mm-vol:not(.mm-jour) input[type="range"] { background: transparent; }
-body.mm-vol:not(.mm-jour) .dsp-box { background: var(--mm-n-bg) !important; border-color: var(--mm-n-label) !important; }
-body.mm-vol:not(.mm-jour) .dsp-opt[aria-checked="true"] .dsp-box { background: var(--mm-n-press) !important; box-shadow: inset 0 0 0 3px var(--mm-n-press), inset 0 0 0 8px var(--mm-n-label); }
+body.mm-vol:not(.mm-jour) .dsp-opt:not([aria-checked="true"]) .dsp-box { background: var(--mm-n-bg) !important; border-color: var(--mm-n-label) !important; }       /* a ticked box is the Route Planner's: full, its tick dark */
 body.mm-vol:not(.mm-jour) input { accent-color: var(--mm-n-label); }
 body.mm-vol:not(.mm-jour) .toolbar { box-shadow: none !important; }
 body.mm-vol:not(.mm-jour) .mm-picto { display: none !important; }

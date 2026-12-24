@@ -14,7 +14,8 @@ def browser():
     if not _banc.CHROMIUM.exists():
         pytest.fail('Chromium not found: %s (MM_CHROMIUM)' % _banc.CHROMIUM)
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=str(_banc.CHROMIUM), args=['--no-sandbox'])
+        # no subpixel smoothing: where the fonts ask for it, the letters get coloured fringes, which the tests that read pixels would take for colours of the page
+        b = p.chromium.launch(executable_path=str(_banc.CHROMIUM), args=['--no-sandbox', '--disable-lcd-text'])
         yield b
         b.close()
 
