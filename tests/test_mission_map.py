@@ -168,7 +168,7 @@ def test_traces_star_eye_reload(pages, size):
     # ● SOKOL: gone from the map, and from the count
     tap(pg, row('SOKOL') + ' [data-mm=eye]')
     t2 = traces(pg)
-    assert [t['flight'].split('|')[1] for t in t2] == ['CAESAR', 'GRACH', 'BERKUT']
+    assert [t['flight'].split('|')[1] for t in t2] == ['GRACH', 'BERKUT', 'CAESAR']      # my flight is drawn last, the others in the order opened
     assert [f['hidden'] for f in flights(pg)] == [False, True, False, False]
     before = read_state(pg)
     # what is kept, and nothing else of the package
