@@ -531,7 +531,10 @@ def test_flight_mode(pages, size):
     assert (nxt['small'], nxt['name'], nxt['sub']) == ('Prochain · CAESAR', 'WP1', 'T+0:08 · 30 m sol')
     if w >= 600:
         assert [(c['name'], c['sub']) for c in cells if c['cls'] in ('prev', 'after')] == [('AKROTIRI', 'T+0:00 · 0 m'), ('POLIS', 'T+0:21 · 30 m sol')]
-    # the card of the next point
+    # the card of the next point: closed at first on a phone, opened by the strip
+    if w < 720:
+        assert fiche_text(pg) is None
+        tap(pg, '#mm-band [data-mm=fo]')
     fi = fiche_text(pg)
     exp = point_expect(pg, theatre, caesar[1])
     assert fi['head'] == 'CAESAR · 1 · WP1' and fi['mgrs'] == 'MGRS' + exp['mgrs'] and fi['geo'].endswith(exp['dms'])
@@ -597,7 +600,11 @@ def test_flight_mode(pages, size):
     pg = reload(pg)
     pg.wait_for_selector('#mm-band .c.next')
     assert pg.evaluate('document.body.classList.contains("mm-vol")')
-    assert [c for c in band_cells(pg) if c['cls'] == 'next'][0]['name'] == 'POLIS' and fiche_text(pg)['head'] == 'CAESAR · 2 · POLIS'
+    assert [c for c in band_cells(pg) if c['cls'] == 'next'][0]['name'] == 'POLIS'
+    if w < 720:
+        assert fiche_text(pg) is None
+        tap(pg, '#mm-band [data-mm=fo]')
+    assert fiche_text(pg)['head'] == 'CAESAR · 2 · POLIS'
     # the screen: kept on while in flight mode, released on leaving, asked again when the page is back
     pg.wait_for_function('() => __wake.requests === 1')
     sent = pg.evaluate('__wake.requests')
@@ -626,6 +633,7 @@ def test_the_card_stays_inside_a_short_screen(pages):
             tap(pg, '[data-mm=star]')
             tap(pg, '#mm-vol')
             pg.wait_for_selector('body.mm-vol')
+            tap(pg, '#mm-band [data-mm=fo]')                              # a short screen: the card starts closed
             if day:
                 pg.evaluate("document.body.classList.add('mm-jour')")
             bar = pg.evaluate("document.querySelector('.toolbar').getBoundingClientRect().bottom")
@@ -727,6 +735,57 @@ def test_flight_mode_on_a_phone_without_base_map(pages):
         tag, wake = pg.evaluate("['#fallback', '#mm-wake'].map(s => document.querySelector(s).getBoundingClientRect().toJSON())")
         assert tag['width'] > 0 and wake['width'] > 0
         assert max(wake['top'] - tag['bottom'], tag['top'] - wake['bottom'], wake['left'] - tag['right'], tag['left'] - wake['right']) >= 8, (lang, tag, wake)
+
+
+def test_the_card_starts_closed_on_a_phone_and_the_screen_state_fades(pages):
+    pg = pages(412, 915, True, init=WAKE)
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    wake = "(() => { const e = document.getElementById('mm-wake'); return [e.textContent, e.getAttribute('role'), getComputedStyle(e).opacity, getComputedStyle(e).display]; })()"
+    pg.wait_for_function('() => __wake.requests === 1')
+    assert fiche_text(pg) is None
+    assert pg.evaluate(wake) == ['ÉCRAN GARDÉ ALLUMÉ', 'status', '1', 'block']
+    tap(pg, '#mm-band [data-mm=fo]')
+    assert fiche_text(pg)['head'] == 'CAESAR · 1 · WP1'
+    tap(pg, '[data-mm=pass]')                                             # kept open from one point to the next, and when the window turns
+    pg.set_viewport_size({'width': 915, 'height': 412})
+    pg.set_viewport_size({'width': 412, 'height': 915})
+    assert fiche_text(pg)['head'] == 'CAESAR · 2 · POLIS'
+    pg.wait_for_function("() => getComputedStyle(document.getElementById('mm-wake')).opacity === '0'", timeout=8000)
+    pg.evaluate("setLang('en')")                                          # another language does not bring it back
+    assert pg.evaluate(wake) == ['SCREEN KEPT ON', 'status', '0', 'block']
+    pg.evaluate("__wake.sentinels[0].release()")                          # the system lets the screen go: this one stays
+    pg.wait_for_timeout(4500)
+    assert pg.evaluate(wake) == ['SCREEN: SYSTEM SLEEP', 'status', '1', 'block']
+    pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    pg.wait_for_function("() => document.getElementById('mm-wake').textContent === 'SCREEN KEPT ON'")
+    assert pg.evaluate(wake)[2] == '1'
+
+
+@pytest.mark.parametrize('size', [(412, 915, True), (1280, 800, False)], ids=['412x915', '1280x800'])
+def test_the_map_ends_at_the_strip_and_my_flight_is_on_top(pages, size):
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    edges = "[document.getElementById('map').getBoundingClientRect().bottom, document.getElementById('mm-band').getBoundingClientRect().top, map.getSize().y - document.getElementById('map').clientHeight]"
+
+    def meets():
+        bottom, top, stale = pg.evaluate(edges)
+        assert abs(bottom - top) <= 1 and stale == 0, (bottom, top, stale)
+
+    open_files(pg, PACKAGES)
+    tap(pg, '#mm-vol')
+    meets()                                                               # no flight chosen
+    tap(pg, '#mm-vol')
+    tap(pg, row('CAESAR') + ' [data-mm=star]')                            # CAESAR is opened before SOKOL
+    tap(pg, '#mm-vol')
+    meets()
+    last = """(() => ['.mm-halo', '.mm-trace', '.mm-pt', '.leaflet-tooltip.mm-lbl'].map(s => { const all = [...document.querySelectorAll(s)];
+      const mine = e => (e.getAttribute('data-mm-flight') || (e.textContent.includes('CAESAR') ? '|CAESAR' : '')).endsWith('|CAESAR');
+      const i = all.findIndex(mine); return i >= 0 && all.slice(i).every(e => mine(e) || s.includes('lbl')); }))()"""
+    assert pg.evaluate(last) == [True] * 4
+    tap(pg, '#mm-vol')                                                    # outside flight mode, every flight labelled: mine is drawn after the others
+    assert pg.evaluate("(() => { const a = [...document.querySelectorAll('.leaflet-tooltip.mm-lbl.mk-dep')]; return a[a.length - 1].textContent; })()").count('CAESAR') == 1
 
 
 # ---------------------------------------------------------------- storage that is full or missing
@@ -1054,6 +1113,8 @@ def test_my_flight_by_day_and_at_night(pages, size):
     assert my_look(pg) == day
     tap(pg, '#mm-vol')                                                       # entering flight mode redraws at once
     assert my_look(pg) == night
+    if w < 720:
+        tap(pg, '#mm-band [data-mm=fo]')
     card = "[(e => [e.textContent, e.style.backgroundColor, e.style.color])(document.querySelector('#mm-fiche .mf-sw .mm-sw')), document.querySelector('#mm-fiche .mk-line').getAttribute('stroke')]"
     square = "(e => [e.textContent, e.style.backgroundColor, e.style.color])(document.querySelector('.mk-sq'))"
     assert pg.evaluate(card) == [['A', rgb('#ff3a1a'), rgb('#0d0806')], '#ff3a1a']

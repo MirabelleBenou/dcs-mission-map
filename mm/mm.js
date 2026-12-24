@@ -168,7 +168,7 @@
     lyr: [],               // the Leaflet groups drawn for the flights
     dep: { squares: [], labels: [] },      // what stands at the departures, to be laid out: the letter squares and the departure labels
     leg: null,             // the highlighted leg and the ring on the next point
-    wake: null, wakeOn: false, wakeBusy: false,
+    wake: null, wakeOn: false, wakeBusy: false, wakeMsg: null, wakeTimer: 0, bandH: 0,
     ready: false,          // what the page keeps may be written: the device settings have been read (in the shared mode, once the first list is in)
     lsig: '', storeWarned: false, storePending: false, busy: false, pick: null, armTimer: 0, rt: 0
   };
@@ -494,6 +494,7 @@
     clearDraw();
     const night = isNight(), my = ST.vol && ST.mine ? flightOf(ST.mine) : null;
     const leg = my && !my.noRoute && my.ll[ST.next - 1] && my.ll[ST.next] ? [my.ll[ST.next - 1], my.ll[ST.next]] : null;
+    let own = null;
     shownFlights().forEach(function (f) {
       if (f.noRoute || isHidden(f)) return;
       const g = L.layerGroup(), mine = f.key === ST.mine, m = markOf(f, night), tagged = [];
@@ -524,7 +525,10 @@
       g.addTo(RPMM.map());
       tagged.forEach(function (t) { tag(t[0], f.key, t[1]); });
       ST.lyr.push(g);
+      if (mine) own = g;
     });
+    /* my flight above all the others, whatever the order the files were opened in: moved up once drawn, so that the departures keep their layout */
+    if (own) own.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
     if (leg) ST.leg = L.layerGroup([
       L.polyline(leg, { color: '#ffe08a', weight: 3, opacity: 1, dashArray: '2 8', interactive: false, className: 'mm-leg' }),
       L.circleMarker(leg[1], { radius: 13, color: '#ffe08a', weight: 3, fill: false, interactive: false, className: 'mm-next-ring' })]).addTo(RPMM.map());
@@ -735,9 +739,17 @@
     const visH = Math.max(40, Math.min(mr.height, fr.top - mr.top)), pt = RPMM.map().latLngToContainerPoint(sp.f.ll[sp.i]);
     RPMM.map().panBy([pt.x - mr.width / 2, pt.y - visH / 2], { animate: false });
   }
+  /* the map ends where the strip begins: the strip is measured (its safe area included) into --mm-band, which mm.css reads */
+  function bandSize() {
+    const h = $('mm-band').getBoundingClientRect().height;
+    if (!h || h === ST.bandH) return;       // 0: the strip is not shown
+    ST.bandH = h;
+    document.documentElement.style.setProperty('--mm-band', h + 'px');
+    RPMM.map().invalidateSize({ animate: false });
+  }
   function renderVol(center) {
     persistVol();
-    band(); draw();
+    band(); bandSize(); draw();
     const sp = fiche();
     if (center) recenter(sp);
   }
@@ -745,27 +757,37 @@
   async function wakeRequest() {
     if (ST.wakeBusy) return;
     ST.wakeBusy = true;
-    const w = $('mm-wake');
     try {
       const s = await navigator.wakeLock.request('screen');
       if (!ST.vol) { try { s.release(); } catch (e) { /* already released */ } }
       else {
         ST.wake = s; ST.wakeOn = true;
-        if (s.addEventListener) s.addEventListener('release', function () { if (ST.wake === s) { ST.wake = null; ST.wakeOn = false; wakeText(); } });
+        if (s.addEventListener) s.addEventListener('release', function () { if (ST.wake === s) { ST.wake = null; ST.wakeOn = false; wakeState(); } });
       }
     } catch (e) { ST.wake = null; ST.wakeOn = false; }
     ST.wakeBusy = false;
-    wakeText();
+    wakeState();
+  }
+  /* the state of the screen: "kept on" shows for a few seconds then fades out, "system sleep" stays. It is written only when it changes, so that a screen reader hears it once */
+  const WAKE_MS = 4000;
+  function wakeState() {
+    const w = $('mm-wake'), msg = ST.wakeOn ? 'wake.on' : 'wake.off';
+    if (!ST.vol || msg === ST.wakeMsg) return;
+    ST.wakeMsg = msg;
+    clearTimeout(ST.wakeTimer);
     w.classList.toggle('ok', ST.wakeOn);
+    w.classList.remove('gone');
+    wakeText();
+    if (ST.wakeOn) ST.wakeTimer = setTimeout(function () { w.classList.add('gone'); }, WAKE_MS);
   }
   function wakeText() {
-    const w = $('mm-wake');
-    w.textContent = tr(ST.wakeOn ? 'wake.on' : 'wake.off');
-    w.classList.toggle('ok', ST.wakeOn);
+    if (ST.wakeMsg) $('mm-wake').textContent = tr(ST.wakeMsg);
   }
   function wakeRelease() {
     const s = ST.wake;
-    ST.wake = null; ST.wakeOn = false;
+    ST.wake = null; ST.wakeOn = false; ST.wakeMsg = null;
+    clearTimeout(ST.wakeTimer);
+    $('mm-wake').textContent = '';
     if (s) { try { s.release(); } catch (e) { /* already released */ } }
   }
 
@@ -864,7 +886,7 @@
     document.body.classList.toggle('mm-vol', on);
     btn.setAttribute('aria-pressed', String(on));
     coBarPlace(on);
-    if (on) { ST.sel = null; ST.fiche = true; wakeText(); wakeRequest(); }
+    if (on) { ST.sel = null; ST.fiche = window.innerWidth >= 720 && window.innerHeight >= 500; wakeRequest(); }       // on a small screen the card starts closed: the map keeps it
     else wakeRelease();
     RPMM.map().invalidateSize({ animate: false });
     renderVol(on);
@@ -1609,9 +1631,11 @@
     $('mm-rp').textContent = RPMM.version;
     window.MM_BUILD_MARK($('mm-version'));
     const add = function (tagName, id, cls) { const e = document.createElement(tagName); e.id = id; e.className = cls; document.body.appendChild(e); return e; };
-    add('div', 'mm-band', 'mm-band');
+    const bd = add('div', 'mm-band', 'mm-band');
+    /* a frame later: resizing the map from inside the callback would leave other observers of the Route Planner undelivered (a browser error) */
+    if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(bandSize); }).observe(bd, { box: 'border-box' });
     const fc = add('div', 'mm-fiche', 'mm-fiche'); fc.hidden = true;
-    add('div', 'mm-wake', 'mm-wake');
+    add('div', 'mm-wake', 'mm-wake').setAttribute('role', 'status');
     const inp = document.createElement('input');
     inp.type = 'file'; inp.id = 'mm-file'; inp.hidden = true; inp.accept = '.json,.zip,.cf'; inp.multiple = true;
     document.body.appendChild(inp);

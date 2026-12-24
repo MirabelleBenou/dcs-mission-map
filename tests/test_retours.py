@@ -314,6 +314,8 @@ def test_the_gear_of_the_card(pages, size):
     open_files(pg, ['package_caesar.json'])
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
+    if w < 720:
+        tap(pg, '#mm-band [data-mm=fo]')
     tap(pg, '[data-mm=pass]')                                                   # the second leg: every line is there (the leg, DISS-15)
     assert card_lines(pg) == ['mgrs', 'geo', 'leg', 'diss', 'alt']
     g = pg.evaluate("""() => { const g = document.querySelector('#mm-fiche [data-mm=fg]'), x = document.querySelector('#mm-fiche [data-mm=fx]'), a = g.getBoundingClientRect(), b = x.getBoundingClientRect();
@@ -339,6 +341,8 @@ def test_the_gear_of_the_card(pages, size):
     assert state == [['mgrs', False, False], ['geo', False, False], ['leg', False, False], ['diss', False, False], ['alt', True, True]]
     assert json.loads(pg.evaluate("localStorage.getItem('mm_fiche_v1')")) == ['mgrs', 'geo', 'leg', 'diss']
     pg = reload(pg)
+    if w < 720:
+        tap(pg, '#mm-band [data-mm=fo]')
     pg.wait_for_selector('#mm-fiche [data-f]')
     assert card_lines(pg) == ['alt']
     # a line the type or the theatre does not offer stays absent, ticked or not: the first leg has no DISS-15 line
@@ -365,6 +369,7 @@ def test_the_card_recentres_after_the_settings_open(pages):
     open_files(pg, ['package_caesar.json'])
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
+    tap(pg, '#mm-band [data-mm=fo]')
     tap(pg, '[data-mm=pass]')
 
     def gap():

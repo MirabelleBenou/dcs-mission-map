@@ -61,6 +61,8 @@ def test_bubble_colours(pages, size):
     pg.wait_for_selector('.co-popup', state='detached')
     # flight mode at night
     tap(pg, '#mm-vol')
+    if w < 720:
+        tap(pg, '#mm-band [data-mm=fo]')
     pg.wait_for_selector('#mm-fiche:not([hidden])')
     ask(pg, *in_map(pg, .3, .4))
     got = {

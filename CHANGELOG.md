@@ -17,6 +17,7 @@ Between two releases, the hosted version shows its build number at the bottom of
 
 **The flights on the map**
 - Your flight is drawn in black ink on a cream outline. Each other flight has its own colour, line pattern and letter, on the map, in the panel and on the point card; red and blue are left to the coalitions. In a shared mission, a flight has the same letter for everyone.
+- Your flight is always drawn above the others.
 - Flights that leave from the same airfield have their labels one under the other.
 
 **On the Route Planner of DCS Mission Plan 2.5.0**
@@ -30,6 +31,9 @@ Between two releases, the hosted version shows its build number at the bottom of
 **Flight mode**
 - At night, the base map tag and the *i* are in the red of the mode; on a phone, the tag no longer runs into *Screen kept on*.
 - The other flights are no longer faded; at night, your flight is bright red and the others dark red.
+- On a phone, the point card stays closed when flight mode opens, so that the map keeps the screen; touch the next point in the strip, or a point on the map, to open it.
+- *Screen kept on* shows for a few seconds, then leaves the map clear; if the screen may go to sleep, the warning stays.
+- The strip at the bottom no longer covers the edge of the map, nor the *i* of the credits.
 
 ## MM-V1.2.1 — 2026-12-17
 

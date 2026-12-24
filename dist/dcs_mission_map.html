@@ -3169,10 +3169,12 @@ body.mm-vol .mm-band { display: grid; position: fixed; left: 0; right: 0; bottom
 /* flight mode without a chosen flight: the day/night button and one cell that says so */
 body.mm-vol .mm-band.none { grid-template-columns: 64px 1fr; }
 .mm-band .c.none span { font-size: 16px; white-space: normal; overflow: visible; }
-.mm-wake { position: fixed; right: 12px; bottom: 104px; z-index: 1200; display: none; padding: 6px 10px; border: 1px solid #5a1a12; background: rgba(16,8,6,.9);
+.mm-wake { position: fixed; right: 12px; z-index: 1200; display: none; padding: 6px 10px; border: 1px solid #5a1a12; background: rgba(16,8,6,.9);
   color: #8a4636; font: 700 10px var(--f-ui); letter-spacing: 1.5px; }
 body.mm-vol .mm-wake { display: block; }
 body.mm-vol .mm-wake.ok { color: #d4553f; }
+/* faded, not removed: a screen reader keeps the state */
+body.mm-vol .mm-wake.gone, body.mm-vol .mm-wake:empty { opacity: 0; pointer-events: none; }
 @media (max-width: 599.98px) {
   body.mm-vol .mm-band { grid-template-columns: 56px 56px 1fr 56px; }
   body.mm-vol .mm-band.none { grid-template-columns: 56px 1fr; }
@@ -3180,18 +3182,17 @@ body.mm-vol .mm-wake.ok { color: #d4553f; }
   body.mm-vol .mm-band .c.next b { font-size: 24px; }
 }
 body:not(.mm-vol) .app { bottom: 0 !important; }
-body.mm-vol .app { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important; }
+body.mm-vol .app { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; bottom: var(--mm-band, 0px) !important; }       /* --mm-band: the height of the strip, measured by mm.js, safe area included */
 /* the Route Planner's wide layout puts the map in a third column behind a splitter: in flight mode the map takes the whole width */
 body.mm-vol .app.ui-cols { grid-template-columns: minmax(0, 1fr) !important; }
 body.mm-vol .app.ui-cols > .ui-cols-r { grid-column: 1 !important; grid-row: 1 !important; }
 body.mm-vol .ui-vsplit { display: none !important; }
 body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
-@media (max-width: 599.98px) { body.mm-vol .app { bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important; } }
 /* The card of the selected point (flight mode) */
-.mm-fiche { position: fixed; right: 12px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 1200; width: 400px; max-width: calc(100vw - 24px);
+.mm-fiche { position: fixed; right: 12px; bottom: calc(var(--mm-band, 0px) + 12px); z-index: 1200; width: 400px; max-width: calc(100vw - 24px);
   background: rgba(16,8,6,.95); border: 2px solid #d4553f; color: #ffb9a6; font-family: var(--f-ui);
-  max-height: calc(100vh - var(--mp-top, 60px) - 100px - env(safe-area-inset-bottom, 0px) - 8px);
-  max-height: calc(100dvh - var(--mp-top, 60px) - 100px - env(safe-area-inset-bottom, 0px) - 8px); overflow-y: auto; overscroll-behavior: contain; }
+  max-height: calc(100vh - var(--mp-top, 60px) - var(--mm-band, 0px) - 20px);
+  max-height: calc(100dvh - var(--mp-top, 60px) - var(--mm-band, 0px) - 20px); overflow-y: auto; overscroll-behavior: contain; }
 .mm-fiche[hidden] { display: none; }
 .mf-h { position: sticky; top: 0; z-index: 1; background: #100806; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-bottom: 1px solid #5a1a12; }
 .mf-h b { font: 700 15px var(--f-typewriter, monospace); color: #fff0ea; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3209,10 +3210,10 @@ body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
 .mf-charts { display: block; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-top: 1px solid #5a1a12; background: rgba(122,30,18,.35); color: #fff0ea;
   font: 700 14px var(--f-typewriter, monospace); letter-spacing: 1px; text-align: center; cursor: pointer; }
 body.mm-vol .mm-band .c.next { cursor: pointer; }
-body.mm-vol .mm-wake { bottom: auto; top: calc(var(--mp-top, 60px) + 64px); }
+body.mm-vol .mm-wake { top: calc(var(--mp-top, 60px) + 64px); }
 @media (max-width: 599.98px) {
-  .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(94px + env(safe-area-inset-bottom, 0px));
-    max-height: calc(100vh - var(--mp-top, 60px) - 94px - env(safe-area-inset-bottom, 0px) - 8px); max-height: calc(100dvh - var(--mp-top, 60px) - 94px - env(safe-area-inset-bottom, 0px) - 8px); }
+  .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(var(--mm-band, 0px) + 8px);
+    max-height: calc(100vh - var(--mp-top, 60px) - var(--mm-band, 0px) - 16px); max-height: calc(100dvh - var(--mp-top, 60px) - var(--mm-band, 0px) - 16px); }
   .mf-r.big b { font-size: 20px; }
   .mf-r { padding: 5px 10px; }
   body.mm-vol .mm-wake { top: calc(var(--mp-top, 60px) + 120px); }       /* under the tag of an unreachable base map, two lines tall once opened */
@@ -24142,7 +24143,7 @@ e)}finally{URL.revokeObjectURL(e)}}else globalThis.eval(n)}var dC=class{construc
 </script>
 
 <script data-profile-add="js">
-window.MM_BUILD = Object.freeze({ version: "MM-V1.2.1+3", dev: 3 });
+window.MM_BUILD = Object.freeze({ version: "MM-V1.2.1+4", dev: 4 });
 window.MM_BUILD_MARK = function (el) { el.setAttribute("data-dev-build", ""); };
 
 window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMzYwIiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjM2MCI+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTc4IiBmaWxsPSIjQzlBNjRBIi8+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTUyIiBmaWxsPSIjMjYzODVGIi8+CjxnIGZpbGw9IiNDOUE2NEEiPjxwYXRoIGQ9Ik0xMzQuMCwxNjkuMCBRODYuNywxNDMuNiAzOS41LDE3MS4zIFE4Ni43LDE4OS4yIDEzNC4wLDE5OS40IFoiLz48cGF0aCBkPSJNMTM0LjAsMTk1LjAgUTEwMS4xLDE4My44IDY4LjIsMjE0LjYgUTEwMS4xLDIxOS44IDEzNC4wLDIxOS4wIFoiLz48cGF0aCBkPSJNMjI2LjAsMTY5LjAgUTI3My4zLDE0My42IDMyMC41LDE3MS4zIFEyNzMuMywxODkuMiAyMjYuMCwxOTkuNCBaIi8+PHBhdGggZD0iTTIyNi4wLDE5NS4wIFEyNTguOSwxODMuOCAyOTEuOCwyMTQuNiBRMjU4LjksMjE5LjggMjI2LjAsMjE5LjAgWiIvPjwvZz4KPHBhdGggZD0iTTE4MC4wMCw5Ni4wMCBMMTk4LjgxLDE1MC4xMSBMMjU2LjA4LDE1MS4yOCBMMjEwLjQzLDE4NS44OSBMMjI3LjAyLDI0MC43MiBMMTgwLjAwLDIwOC4wMCBMMTMyLjk4LDI0MC43MiBMMTQ5LjU3LDE4NS44OSBMMTAzLjkyLDE1MS4yOCBMMTYxLjE5LDE1MC4xMSBaIiBmaWxsPSIjQzlBNjRBIiBzdHJva2U9IiMyNjM4NUYiIHN0cm9rZS13aWR0aD0iMTAiIHBhaW50LW9yZGVyPSJzdHJva2UiLz4KPC9zdmc+Cg==" });
@@ -24317,7 +24318,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     lyr: [],               // the Leaflet groups drawn for the flights
     dep: { squares: [], labels: [] },      // what stands at the departures, to be laid out: the letter squares and the departure labels
     leg: null,             // the highlighted leg and the ring on the next point
-    wake: null, wakeOn: false, wakeBusy: false,
+    wake: null, wakeOn: false, wakeBusy: false, wakeMsg: null, wakeTimer: 0, bandH: 0,
     ready: false,          // what the page keeps may be written: the device settings have been read (in the shared mode, once the first list is in)
     lsig: '', storeWarned: false, storePending: false, busy: false, pick: null, armTimer: 0, rt: 0
   };
@@ -24643,6 +24644,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     clearDraw();
     const night = isNight(), my = ST.vol && ST.mine ? flightOf(ST.mine) : null;
     const leg = my && !my.noRoute && my.ll[ST.next - 1] && my.ll[ST.next] ? [my.ll[ST.next - 1], my.ll[ST.next]] : null;
+    let own = null;
     shownFlights().forEach(function (f) {
       if (f.noRoute || isHidden(f)) return;
       const g = L.layerGroup(), mine = f.key === ST.mine, m = markOf(f, night), tagged = [];
@@ -24673,7 +24675,10 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       g.addTo(RPMM.map());
       tagged.forEach(function (t) { tag(t[0], f.key, t[1]); });
       ST.lyr.push(g);
+      if (mine) own = g;
     });
+    /* my flight above all the others, whatever the order the files were opened in: moved up once drawn, so that the departures keep their layout */
+    if (own) own.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
     if (leg) ST.leg = L.layerGroup([
       L.polyline(leg, { color: '#ffe08a', weight: 3, opacity: 1, dashArray: '2 8', interactive: false, className: 'mm-leg' }),
       L.circleMarker(leg[1], { radius: 13, color: '#ffe08a', weight: 3, fill: false, interactive: false, className: 'mm-next-ring' })]).addTo(RPMM.map());
@@ -24884,9 +24889,17 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     const visH = Math.max(40, Math.min(mr.height, fr.top - mr.top)), pt = RPMM.map().latLngToContainerPoint(sp.f.ll[sp.i]);
     RPMM.map().panBy([pt.x - mr.width / 2, pt.y - visH / 2], { animate: false });
   }
+  /* the map ends where the strip begins: the strip is measured (its safe area included) into --mm-band, which mm.css reads */
+  function bandSize() {
+    const h = $('mm-band').getBoundingClientRect().height;
+    if (!h || h === ST.bandH) return;       // 0: the strip is not shown
+    ST.bandH = h;
+    document.documentElement.style.setProperty('--mm-band', h + 'px');
+    RPMM.map().invalidateSize({ animate: false });
+  }
   function renderVol(center) {
     persistVol();
-    band(); draw();
+    band(); bandSize(); draw();
     const sp = fiche();
     if (center) recenter(sp);
   }
@@ -24894,27 +24907,37 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
   async function wakeRequest() {
     if (ST.wakeBusy) return;
     ST.wakeBusy = true;
-    const w = $('mm-wake');
     try {
       const s = await navigator.wakeLock.request('screen');
       if (!ST.vol) { try { s.release(); } catch (e) { /* already released */ } }
       else {
         ST.wake = s; ST.wakeOn = true;
-        if (s.addEventListener) s.addEventListener('release', function () { if (ST.wake === s) { ST.wake = null; ST.wakeOn = false; wakeText(); } });
+        if (s.addEventListener) s.addEventListener('release', function () { if (ST.wake === s) { ST.wake = null; ST.wakeOn = false; wakeState(); } });
       }
     } catch (e) { ST.wake = null; ST.wakeOn = false; }
     ST.wakeBusy = false;
-    wakeText();
+    wakeState();
+  }
+  /* the state of the screen: "kept on" shows for a few seconds then fades out, "system sleep" stays. It is written only when it changes, so that a screen reader hears it once */
+  const WAKE_MS = 4000;
+  function wakeState() {
+    const w = $('mm-wake'), msg = ST.wakeOn ? 'wake.on' : 'wake.off';
+    if (!ST.vol || msg === ST.wakeMsg) return;
+    ST.wakeMsg = msg;
+    clearTimeout(ST.wakeTimer);
     w.classList.toggle('ok', ST.wakeOn);
+    w.classList.remove('gone');
+    wakeText();
+    if (ST.wakeOn) ST.wakeTimer = setTimeout(function () { w.classList.add('gone'); }, WAKE_MS);
   }
   function wakeText() {
-    const w = $('mm-wake');
-    w.textContent = tr(ST.wakeOn ? 'wake.on' : 'wake.off');
-    w.classList.toggle('ok', ST.wakeOn);
+    if (ST.wakeMsg) $('mm-wake').textContent = tr(ST.wakeMsg);
   }
   function wakeRelease() {
     const s = ST.wake;
-    ST.wake = null; ST.wakeOn = false;
+    ST.wake = null; ST.wakeOn = false; ST.wakeMsg = null;
+    clearTimeout(ST.wakeTimer);
+    $('mm-wake').textContent = '';
     if (s) { try { s.release(); } catch (e) { /* already released */ } }
   }
 
@@ -25013,7 +25036,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     document.body.classList.toggle('mm-vol', on);
     btn.setAttribute('aria-pressed', String(on));
     coBarPlace(on);
-    if (on) { ST.sel = null; ST.fiche = true; wakeText(); wakeRequest(); }
+    if (on) { ST.sel = null; ST.fiche = window.innerWidth >= 720 && window.innerHeight >= 500; wakeRequest(); }       // on a small screen the card starts closed: the map keeps it
     else wakeRelease();
     RPMM.map().invalidateSize({ animate: false });
     renderVol(on);
@@ -25758,9 +25781,11 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     $('mm-rp').textContent = RPMM.version;
     window.MM_BUILD_MARK($('mm-version'));
     const add = function (tagName, id, cls) { const e = document.createElement(tagName); e.id = id; e.className = cls; document.body.appendChild(e); return e; };
-    add('div', 'mm-band', 'mm-band');
+    const bd = add('div', 'mm-band', 'mm-band');
+    /* a frame later: resizing the map from inside the callback would leave other observers of the Route Planner undelivered (a browser error) */
+    if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(bandSize); }).observe(bd, { box: 'border-box' });
     const fc = add('div', 'mm-fiche', 'mm-fiche'); fc.hidden = true;
-    add('div', 'mm-wake', 'mm-wake');
+    add('div', 'mm-wake', 'mm-wake').setAttribute('role', 'status');
     const inp = document.createElement('input');
     inp.type = 'file'; inp.id = 'mm-file'; inp.hidden = true; inp.accept = '.json,.zip,.cf'; inp.multiple = true;
     document.body.appendChild(inp);

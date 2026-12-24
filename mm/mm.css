@@ -136,10 +136,12 @@ body.mm-vol .mm-band { display: grid; position: fixed; left: 0; right: 0; bottom
 /* flight mode without a chosen flight: the day/night button and one cell that says so */
 body.mm-vol .mm-band.none { grid-template-columns: 64px 1fr; }
 .mm-band .c.none span { font-size: 16px; white-space: normal; overflow: visible; }
-.mm-wake { position: fixed; right: 12px; bottom: 104px; z-index: 1200; display: none; padding: 6px 10px; border: 1px solid #5a1a12; background: rgba(16,8,6,.9);
+.mm-wake { position: fixed; right: 12px; z-index: 1200; display: none; padding: 6px 10px; border: 1px solid #5a1a12; background: rgba(16,8,6,.9);
   color: #8a4636; font: 700 10px var(--f-ui); letter-spacing: 1.5px; }
 body.mm-vol .mm-wake { display: block; }
 body.mm-vol .mm-wake.ok { color: #d4553f; }
+/* faded, not removed: a screen reader keeps the state */
+body.mm-vol .mm-wake.gone, body.mm-vol .mm-wake:empty { opacity: 0; pointer-events: none; }
 @media (max-width: 599.98px) {
   body.mm-vol .mm-band { grid-template-columns: 56px 56px 1fr 56px; }
   body.mm-vol .mm-band.none { grid-template-columns: 56px 1fr; }
@@ -147,18 +149,17 @@ body.mm-vol .mm-wake.ok { color: #d4553f; }
   body.mm-vol .mm-band .c.next b { font-size: 24px; }
 }
 body:not(.mm-vol) .app { bottom: 0 !important; }
-body.mm-vol .app { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important; }
+body.mm-vol .app { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; bottom: var(--mm-band, 0px) !important; }       /* --mm-band: the height of the strip, measured by mm.js, safe area included */
 /* the Route Planner's wide layout puts the map in a third column behind a splitter: in flight mode the map takes the whole width */
 body.mm-vol .app.ui-cols { grid-template-columns: minmax(0, 1fr) !important; }
 body.mm-vol .app.ui-cols > .ui-cols-r { grid-column: 1 !important; grid-row: 1 !important; }
 body.mm-vol .ui-vsplit { display: none !important; }
 body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
-@media (max-width: 599.98px) { body.mm-vol .app { bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important; } }
 /* The card of the selected point (flight mode) */
-.mm-fiche { position: fixed; right: 12px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 1200; width: 400px; max-width: calc(100vw - 24px);
+.mm-fiche { position: fixed; right: 12px; bottom: calc(var(--mm-band, 0px) + 12px); z-index: 1200; width: 400px; max-width: calc(100vw - 24px);
   background: rgba(16,8,6,.95); border: 2px solid #d4553f; color: #ffb9a6; font-family: var(--f-ui);
-  max-height: calc(100vh - var(--mp-top, 60px) - 100px - env(safe-area-inset-bottom, 0px) - 8px);
-  max-height: calc(100dvh - var(--mp-top, 60px) - 100px - env(safe-area-inset-bottom, 0px) - 8px); overflow-y: auto; overscroll-behavior: contain; }
+  max-height: calc(100vh - var(--mp-top, 60px) - var(--mm-band, 0px) - 20px);
+  max-height: calc(100dvh - var(--mp-top, 60px) - var(--mm-band, 0px) - 20px); overflow-y: auto; overscroll-behavior: contain; }
 .mm-fiche[hidden] { display: none; }
 .mf-h { position: sticky; top: 0; z-index: 1; background: #100806; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-bottom: 1px solid #5a1a12; }
 .mf-h b { font: 700 15px var(--f-typewriter, monospace); color: #fff0ea; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -176,10 +177,10 @@ body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
 .mf-charts { display: block; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-top: 1px solid #5a1a12; background: rgba(122,30,18,.35); color: #fff0ea;
   font: 700 14px var(--f-typewriter, monospace); letter-spacing: 1px; text-align: center; cursor: pointer; }
 body.mm-vol .mm-band .c.next { cursor: pointer; }
-body.mm-vol .mm-wake { bottom: auto; top: calc(var(--mp-top, 60px) + 64px); }
+body.mm-vol .mm-wake { top: calc(var(--mp-top, 60px) + 64px); }
 @media (max-width: 599.98px) {
-  .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(94px + env(safe-area-inset-bottom, 0px));
-    max-height: calc(100vh - var(--mp-top, 60px) - 94px - env(safe-area-inset-bottom, 0px) - 8px); max-height: calc(100dvh - var(--mp-top, 60px) - 94px - env(safe-area-inset-bottom, 0px) - 8px); }
+  .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(var(--mm-band, 0px) + 8px);
+    max-height: calc(100vh - var(--mp-top, 60px) - var(--mm-band, 0px) - 16px); max-height: calc(100dvh - var(--mp-top, 60px) - var(--mm-band, 0px) - 16px); }
   .mf-r.big b { font-size: 20px; }
   .mf-r { padding: 5px 10px; }
   body.mm-vol .mm-wake { top: calc(var(--mp-top, 60px) + 120px); }       /* under the tag of an unreachable base map, two lines tall once opened */
