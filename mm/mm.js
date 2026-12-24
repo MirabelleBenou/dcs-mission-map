@@ -346,6 +346,104 @@
     if (ST.gridNight === isNight()) return;
     ST.gridNight = isNight();
     RPMM.map().fire('move');
+    if (threatZone) threatZone.redraw();
+  }
+
+  /* ---------- the threats: the circles of the Route Planner hatched, edged and labelled, the seen zone hatched ---------- */
+  /* No name of the Route Planner is read: everything starts at the 'layeradd' event of the map. A threat circle is known by its class, the seen zone by its pane and its createTile. */
+  const TAG_MIN_PX = 24;                // under this radius on the screen the symbol covers the ring: no label
+  const TAG_LIFT_PX = 52;               // a label never sits closer than this to the symbol
+  let threatZone = null, threatTags = function () {};
+  /* The tile of the seen zone, as the Route Planner paints it, becomes the stencil of a hatching. The pattern is 8 px in a tile of 256: the lines run on from one tile to the next */
+  function hatchTile(cv) {
+    const night = isNight(), ink = getComputedStyle(document.body).getPropertyValue(night ? '--mm-n-draw' : '--mm-thr').trim();
+    const pat = document.createElement('canvas');
+    pat.width = pat.height = 8;
+    const x = pat.getContext('2d');
+    if (!night) { x.fillStyle = ink; x.globalAlpha = 0.16; x.fillRect(0, 0, 8, 8); }       // a light veil by day, none at night
+    x.globalAlpha = night ? 0.6 : 0.85; x.strokeStyle = ink; x.lineWidth = night ? 1.4 : 1.7;
+    x.beginPath();
+    [[-2, 2, 2, -2], [0, 8, 8, 0], [6, 10, 10, 6]].forEach(function (q) { x.moveTo(q[0], q[1]); x.lineTo(q[2], q[3]); });
+    x.stroke();
+    const c = cv.getContext('2d');
+    for (let i = 0; i < 3; i++) c.drawImage(cv, 0, 0);       // the tint is translucent: piled up, the stencil is nearly opaque
+    c.globalCompositeOperation = 'source-in'; c.fillStyle = c.createPattern(pat, 'repeat'); c.fillRect(0, 0, cv.width, cv.height);
+    return cv;
+  }
+  function threats() {
+    const map = RPMM.map(), pane = map.getPane('threats'), tagPane = map.createPane('mm-thr-tags'), tags = new Map();       // circle -> its label
+    tagPane.style.zIndex = 590; tagPane.style.pointerEvents = 'none';       // under the labels of the flights
+    const defs = document.createElement('div');
+    defs.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="mm-hatch" width="10" height="10" patternUnits="userSpaceOnUse">' +
+      '<path d="M-2 2L2 -2M0 10L10 0M8 12L12 8"/></pattern></defs></svg>';
+    document.body.appendChild(defs.firstChild);
+    function itemAt(p) {
+      for (const y of RPMM.layers()) if (y.visible) for (const i of y.items) if (i.type === 'symbol' && i.threat && i.lat === p.lat && i.lon === p.lng) return i;
+      return null;
+    }
+    function tagHtml(circle) {
+      const it = itemAt(circle.getLatLng()), name = it && typeof it.name === 'string' ? it.name.trim() : '';
+      return (name ? '<b>' + mmEsc(name) + '</b>' : '') + '<em>' + mmEsc(RPMM.fmtDist(circle.getRadius() / 1000)) + '</em>';
+    }
+    /* at the top of the circle, never over the symbol */
+    function place(tag, circle) {
+      const px = map.latLngToContainerPoint(circle.getLatLng()).y - map.latLngToContainerPoint(tag.top).y, el = tag.marker.getElement();
+      if (!el) return;
+      el.style.display = px < TAG_MIN_PX ? 'none' : '';
+      el.firstChild.style.marginTop = Math.min(0, px - TAG_LIFT_PX) + 'px';
+    }
+    threatTags = function () {       // the name, the language or the distance unit may have changed
+      tags.forEach(function (tag, circle) {
+        const html = tagHtml(circle), el = tag.marker.getElement();
+        if (el && html !== tag.html) { tag.html = html; el.firstChild.innerHTML = html; }
+        place(tag, circle);
+      });
+    };
+    let queued = false;
+    function later() {
+      if (queued) return;
+      queued = true;
+      setTimeout(function () { queued = false; threatTags(); }, 0);
+    }
+    function circleAdded(l) {
+      const it = itemAt(l.getLatLng()), radar = !!it && /^.{4}ESR/.test(it.sidc), det = !!l.options.dashArray || radar;       // a radar does not fire, however its ring is drawn
+      l.getElement().classList.add(det ? 'mm-thr-det' : 'mm-thr-fire');
+      const edge = L.circle(l.getLatLng(), { pane: 'threats', radius: l.getRadius(), interactive: false, fill: false, className: 'mm-thr-edge' }).addTo(map);
+      edge.bringToBack();       // never over a circle nor a hatching
+      if (!det || radar) {
+        const top = L.latLng(l.getBounds().getNorth(), l.getLatLng().lng), html = tagHtml(l);
+        const tag = { top: top, html: html, marker: L.marker(top, { pane: 'mm-thr-tags', interactive: false, keyboard: false, icon: L.divIcon({ className: 'mm-thr-tag', iconSize: [0, 0], html: '<span>' + html + '</span>' }) }) };
+        tags.set(l, tag);
+        tag.marker.addTo(map);
+        place(tag, l);
+      }
+      l.once('remove', function () {
+        map.removeLayer(edge);
+        if (tags.has(l)) { map.removeLayer(tags.get(l).marker); tags.delete(l); }
+      });
+    }
+    function zoneAdded(l) {
+      threatZone = l; pane.classList.add('mm-thr-seen');
+      l.once('remove', function () { threatZone = null; pane.classList.remove('mm-thr-seen'); });
+      if (l.mmHatched) return;
+      const make = l.createTile;
+      l.mmHatched = true;
+      l.createTile = function (coords) { return hatchTile(make.call(this, coords)); };       // one argument: Leaflet counts them
+      l.redraw();
+    }
+    function added(l) {
+      const o = l.options || {};
+      if (o.className === 'thr-circle') circleAdded(l);
+      else if (o.pane === 'threats' && l.createTile) zoneAdded(l);
+      later();       // the Route Planner adds its layers again when an item changes: a name may have changed
+    }
+    map.on('layeradd', function (e) { added(e.layer); });
+    map.on('zoomend', function () { tags.forEach(place); });
+    document.addEventListener('click', later, true);       // the distance unit is chosen in a menu
+    window.addEventListener('storage', later);             // or in another tab
+    const there = [];
+    map.eachLayer(function (l) { there.push(l); });       // what the stored layers already drew
+    there.forEach(added);
   }
   function letterHtml(m, cls) { return '<i class="' + cls + '" style="background:' + m.color + ';color:' + m.edge + '">' + m.letter + '</i>'; }
   /* the mark in the panel and on the card: the letter square above a sample of the trace */
@@ -1573,7 +1671,7 @@
   }
   function renderAll() { panel(); renderVol(false); }
   function onLang() {
-    applyBrand(); wakeText(); renderAll(); pillRender();
+    applyBrand(); wakeText(); renderAll(); pillRender(); threatTags();
   }
 
   /* ---------- the wiring ---------- */
@@ -1768,6 +1866,7 @@
   function start() {
     chrome();
     nightGrid();
+    threats();
     const tsel = $('theatre');
     tsel.addEventListener('change', onTheatre);
     window.addEventListener('storage', onTheatre);

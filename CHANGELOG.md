@@ -20,6 +20,11 @@ Between two releases, the hosted version shows its build number at the bottom of
 - Your flight is always drawn above the others.
 - Flights that leave from the same airfield have their labels one under the other.
 
+**The threats**
+- The fire range of a threat is hatched, by day as at night. With Relief, only the ground where it sees you at the checked height is hatched, and the fire range keeps its outline. Detection stays a dashed circle, without hatching; a radar, which does not fire, is dashed too.
+- The circles are thicker, on a light outline by day and a dark one at night, and each carries a label with the name of the threat and its range.
+- At night, the threats, their panel and its slider are red-orange like the rest of the map.
+
 **On the Route Planner of DCS Mission Plan 2.5.0**
 - *DCS map* is the default base map, and Cold War Germany has its own, sharper up to the airfields; *Paper* and *Dark paper* are offered on every theatre that has a paper map online.
 - *Intensity*, under *Base map* in *Display*, softens the base map and its relief from 20 to 100%.

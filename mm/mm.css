@@ -106,7 +106,7 @@ body.mm-vol:not(.mm-jour) .mk-sq { box-shadow: 0 0 0 1.5px var(--mm-n-bg); }
 /* ===== FLIGHT MODE ===== */
 /* The tokens of the night, written here and nowhere else in this file (mm.js keeps its own in NIGHT: a test holds the two equal). Declared on body, so that no rule ever reads an unset one. */
 body { --mm-n-bg: #0d0806; --mm-n-text: #e04d2d; --mm-n-label: #d84a2c; --mm-n-mine: #ff3a1a; --mm-n-other: #b8462a; --mm-n-draw: #d85c18; --mm-n-line: #3a1d15; --mm-n-grid: #2a130d;
-  --mm-n-press: #24100b; --mm-n-coast: #a23e25; }
+  --mm-n-press: #24100b; --mm-n-coast: #a23e25; --mm-thr: #c8102e; }       /* --mm-thr: the red of the threats by day */
 .mm-band { display: none; }
 body.mm-vol .rp-split, body.mm-vol #panel { display: none !important; }
 body.mm-vol:not(.mm-jour) #map .leaflet-tile-pane { filter: grayscale(1) contrast(1.25) brightness(.07) sepia(1) hue-rotate(-38deg) saturate(5); }
@@ -292,3 +292,37 @@ body.mm-vol:not(.mm-jour) .co-popup .co-cp { color: var(--mm-n-label); border-co
 body.mm-vol:not(.mm-jour) .co-popup .co-cp:hover, body.mm-vol:not(.mm-jour) .co-popup .co-cp:focus-visible { background: var(--mm-n-press); color: var(--mm-n-text); }
 body.mm-vol:not(.mm-jour) .co-popup .co-cp.ok { background: var(--mm-n-press); border-color: var(--mm-n-label); color: var(--mm-n-text); }
 body.mm-vol:not(.mm-jour) .co-bar { background: color-mix(in srgb, var(--mm-n-bg) 88%, transparent); border-color: var(--mm-n-line); color: var(--mm-n-text); }
+
+/* ===== THE THREATS: the circles and the seen zone of the Route Planner, hatched, edged and labelled by mm.js ===== */
+.leaflet-threats-pane .thr-circle { stroke-width: 2.4px; }
+.leaflet-threats-pane .thr-circle.mm-thr-det { stroke-width: 2px; stroke-dasharray: 7 6; stroke-opacity: .85; }
+.leaflet-threats-pane .thr-circle.mm-thr-fire { fill: url(#mm-hatch); fill-opacity: 1; }
+.leaflet-threats-pane.mm-thr-seen .thr-circle.mm-thr-fire { fill: none; }       /* the seen zone alone is hatched */
+.leaflet-threats-pane .mm-thr-edge { stroke: #f0e8d6; stroke-width: 5px; stroke-opacity: .85; }
+#mm-hatch path { stroke: var(--mm-thr); stroke-width: 1.8px; stroke-opacity: .5; }
+.mm-thr-tag span { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; padding: 1px 6px 2px; border-radius: 2px;
+  background: var(--mm-thr); color: #fff6e6; font: 700 12px/16px var(--f-condensed); letter-spacing: .4px; box-shadow: 0 0 0 1.5px rgba(240,232,214,.9); }
+.mm-thr-tag em { font-style: normal; font-weight: 500; }
+.mm-thr-tag b + em { margin-left: 5px; }
+/* the legend shows what the map draws */
+#rp-thr .thr-sw.fire { height: 12px; border: 2px solid var(--mm-thr); background: repeating-linear-gradient(135deg, rgba(200,16,46,.75) 0 1.5px, transparent 1.5px 4px); }
+.leaflet-container:has(.mm-thr-seen) #rp-thr .thr-sw.fire { background: none; }
+#rp-thr .thr-sw.zone { height: 12px; border: 0; background: repeating-linear-gradient(135deg, var(--mm-thr) 0 1.8px, rgba(200,16,46,.25) 1.8px 4.5px); }
+#rp-thr .thr-leg span:has(> .halo) { display: none; }       /* Mission Map has no route of the Route Planner */
+/* the threats at night */
+body.mm-vol:not(.mm-jour) .leaflet-threats-pane .thr-circle { stroke: var(--mm-n-draw); }
+body.mm-vol:not(.mm-jour) .leaflet-threats-pane .mm-thr-edge { stroke: var(--mm-n-bg); }
+body.mm-vol:not(.mm-jour) #mm-hatch path { stroke: var(--mm-n-draw); stroke-width: 1.5px; }
+body.mm-vol:not(.mm-jour) .mm-thr-tag span { background: var(--mm-n-bg); color: var(--mm-n-draw); box-shadow: 0 0 0 1.5px var(--mm-n-draw); }
+body.mm-vol:not(.mm-jour) #rp-thr { background: color-mix(in srgb, var(--mm-n-bg) 94%, transparent); color: var(--mm-n-text); border-color: var(--mm-n-line); }
+body.mm-vol:not(.mm-jour) #rp-thr.thr-pill { box-shadow: inset 0 0 0 1px var(--mm-n-line); }
+body.mm-vol:not(.mm-jour) #rp-thr .thr-t { color: var(--mm-n-label); }
+body.mm-vol:not(.mm-jour) #rp-thr :is(.thr-b, .thr-fold) { border-color: var(--mm-n-line); color: var(--mm-n-text); }
+body.mm-vol:not(.mm-jour) #rp-thr input[type="range"]::-webkit-slider-runnable-track { background: var(--mm-n-line); }
+body.mm-vol:not(.mm-jour) #rp-thr input[type="range"]::-webkit-slider-thumb { background: var(--mm-n-label); }
+body.mm-vol:not(.mm-jour) #rp-thr input[type="range"]::-moz-range-track { background: var(--mm-n-line); }
+body.mm-vol:not(.mm-jour) #rp-thr input[type="range"]::-moz-range-thumb { background: var(--mm-n-label); }
+body.mm-vol:not(.mm-jour) #rp-thr .thr-sw.fire { border-color: var(--mm-n-draw); background-image: repeating-linear-gradient(135deg, var(--mm-n-draw) 0 1.2px, transparent 1.2px 4px); }
+body.mm-vol:not(.mm-jour) .leaflet-container:has(.mm-thr-seen) #rp-thr .thr-sw.fire { background-image: none; }
+body.mm-vol:not(.mm-jour) #rp-thr .thr-sw.det { border-color: var(--mm-n-draw); }
+body.mm-vol:not(.mm-jour) #rp-thr .thr-sw.zone { background: repeating-linear-gradient(135deg, var(--mm-n-draw) 0 1.5px, transparent 1.5px 4.5px); }

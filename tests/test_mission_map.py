@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 import _banc
-from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, flights, open_files, real_keys, record, reload, rp_tplus, sample_flights, tap, toast, traces, wait_idle)
+from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, flights, open_files, real_keys, record, reload, rp_tplus, sample_flights, serve_relief, tap, toast, traces, wait_idle)
 
 # the marks of the Route Planner (routeMark) by rank: [colour, dash pattern]; test_marks_of_ten_flights compares them with the page's own routeMark
 MARKS = [['#7f5000', '9 5'], ['#1f6b45', '12 4 2.5 4'], ['#7a2f5a', '2.5 4.5'], ['#4f5a10', '20 6']]
@@ -1175,12 +1175,14 @@ def test_the_night_stays_between_its_bounds(pages, size):
     tap(pg, '#mm-vol')
     pg.evaluate("""async () => { const l = RPMM.layers()[0], c = RPMM.map().getCenter();
       [['fill', -.25], ['line', .25]].forEach((s, i) => l.items.push({ type: 'symbol', id: 'night' + i, lat: c.lat + .2, lon: c.lng + s[1], sidc: 'SHGPUCD----D---', style: s[0], size: 'm', name: 'SA-6', formation: '' }));
+      l.items.push({ type: 'symbol', id: 'night-sam', lat: c.lat - .05, lon: c.lng, sidc: 'SHGPEWMS---D---', style: 'fill', size: 'm', name: 'SA-6', formation: '', threat: 'sa-6' });
       RPMM.drawLayers();
       const cv = document.createElement('canvas'); cv.width = cv.height = 8;
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 8);
       const white = L.imageOverlay(cv.toDataURL(), RPMM.map().getBounds().pad(.5), { pane: 'tilePane' }).addTo(RPMM.map());
       await white.getElement().decode(); }""")
     pg.wait_for_selector('.ms-ic')
+    pg.wait_for_selector('#rp-thr', state='visible')
     pg.wait_for_timeout(500)
     bare = pixels(pg)
     assert bare['over'] == 0 and bare['off'] == 0 and bare['lit'] < .2, bare       # the white picture comes out under 0.01: only lines and texts are above
@@ -1241,3 +1243,100 @@ def test_the_inks_of_the_night(pages, size):
     # an ink nobody listed never stays light at night
     assert pg.evaluate("(() => { const g = document.querySelector('.mgrs-canvas').getContext('2d'); g.fillStyle = '#ffffff'; return g.fillStyle; })()") == night['grid']
     record('night_inks_%dx%d' % (w, h), {'night': got, 'day': day})
+
+
+# ---------------------------------------------------------------- the threats
+
+# [system, symbol code, name, offset in latitude, offset in longitude from the centre of the map]
+SAM = ['sa-6', 'SHGPEWMS---D---', 'SA-6', 0, -.3]
+RADAR = ['p-19', 'SHGPESR----D---', 'P-19', 0, .35]
+ADD_THREATS = """list => { RPMM.map().setView([34.6, 36.3], 9, { animate: false }); const l = RPMM.layers()[0];
+  list.forEach((s, i) => l.items.push({ type: 'symbol', id: 'thr' + i, lat: 34.6 + s[3], lon: 36.3 + s[4], sidc: s[1], style: 'fill', size: 'm', name: s[2], formation: '', threat: s[0] }));
+  RPMM.drawLayers(); }"""
+CIRCLES = """() => [...document.querySelectorAll('.leaflet-threats-pane path')].map(e => { const s = getComputedStyle(e);
+  return { cls: ['mm-thr-fire', 'mm-thr-det', 'mm-thr-edge'].find(c => e.classList.contains(c)), fill: s.fill, width: parseFloat(s.strokeWidth), dash: s.strokeDasharray, stroke: s.stroke }; })"""
+TAGS = "() => [...document.querySelectorAll('.mm-thr-tag')].filter(e => e.style.display !== 'none').map(e => e.textContent).sort()"
+LEFT = "document.querySelectorAll('.leaflet-threats-pane path, .leaflet-threats-pane canvas, .mm-thr-tag').length"
+# the pixels of the tiles of the seen zone: empty, translucent, and the mean colour of those of the hatching
+ZONE = """() => { let empty = 0, veil = 0, ink = 0, mid = 0, rgb = [0, 0, 0];
+  for (const cv of document.querySelectorAll('.leaflet-threats-pane canvas')) { const d = cv.getContext('2d').getImageData(0, 0, 256, 256).data;
+    for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (!a) empty++; else if (a < 80) veil++; else if (a <= 120) mid++; else { ink++; for (let k = 0; k < 3; k++) rgb[k] += d[i + k]; } } }
+  return { empty: empty, veil: veil, ink: ink, painted: veil + mid + ink, rgb: rgb.map(v => Math.round(v / (ink || 1))) }; }"""
+
+
+def threats_display(pg):
+    tap(pg, '#btn-display')
+    tap(pg, '.dsp-opt[data-k="threats"]')
+    pg.keyboard.press('Escape')
+
+
+def test_threats_without_relief(pages, size):
+    """The fire range alone is hatched, detection and radar are dashed, each threat has one label that follows the unit; the box of the menu unticked leaves nothing."""
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, ['package_caesar.json', 'layer_zones.cf'])
+    pg.evaluate(ADD_THREATS, [SAM, RADAR])
+    pg.wait_for_selector('.mm-thr-tag', state='attached')
+    got = pg.evaluate(CIRCLES)
+    kinds = [c['cls'] for c in got]
+    assert sorted(kinds) == ['mm-thr-det'] * 2 + ['mm-thr-edge'] * 3 + ['mm-thr-fire'], kinds
+    assert kinds[:3] == ['mm-thr-edge'] * 3, kinds                                   # an edge is never above a circle
+    for c in got:
+        if c['cls'] == 'mm-thr-fire':
+            assert c['fill'].startswith('url(') and 'mm-hatch' in c['fill'] and c['width'] == 2.4 and c['dash'] == 'none', c
+        elif c['cls'] == 'mm-thr-det':
+            assert c['fill'] == 'none' and c['width'] == 2 and c['dash'].replace('px', '').replace(',', '') == '7 6', c
+        else:
+            assert c['fill'] == 'none' and c['width'] == 5, c
+    km = pg.evaluate(TAGS)
+    assert len(km) == 2 and km[0].startswith('P-19') and km[1].startswith('SA-6') and all(t.endswith('km') for t in km), km
+    assert pg.evaluate("[...document.querySelectorAll('.mm-thr-tag span')].every(e => getComputedStyle(e).pointerEvents === 'none')")
+    # the label of the fire range stands clear of the symbol
+    assert pg.evaluate("""() => { const t = [...document.querySelectorAll('.mm-thr-tag span')].find(e => e.textContent.startsWith('SA-6')).getBoundingClientRect();
+      return [...document.querySelectorAll('.ms-ic svg')].every(s => { const r = s.getBoundingClientRect(); return r.bottom <= t.top || r.top >= t.bottom || r.right <= t.left || r.left >= t.right; }); }""")
+    if w >= 1280:       # the card and its legend (a narrow map has the pill instead): the firing range is drawn hatched there too
+        assert 'gradient' in pg.evaluate("getComputedStyle(document.querySelector('#rp-thr .thr-sw.fire')).backgroundImage")
+    tap(pg, '#btn-display')
+    tap(pg, '[data-un="nm"]')
+    pg.wait_for_function("[...document.querySelectorAll('.mm-thr-tag')].every(e => e.textContent.endsWith('NM'))")
+    nm = pg.evaluate(TAGS)
+    pg.keyboard.press('Escape')
+    pg.evaluate('RPMM.map().setZoom(6, { animate: false })')
+    pg.wait_for_function("[...document.querySelectorAll('.mm-thr-tag')].some(e => e.style.display === 'none')")      # the fire range is under 24 px
+    pg.evaluate('RPMM.map().setZoom(9, { animate: false })')
+    pg.wait_for_function("[...document.querySelectorAll('.mm-thr-tag')].every(e => e.style.display !== 'none')")
+    threats_display(pg)
+    assert pg.evaluate(LEFT) == 0
+    threats_display(pg)
+    assert pg.evaluate(TAGS) == nm
+    record('threats_%dx%d' % (w, h), {'km': km, 'nm': nm, 'circles': got})
+
+
+def test_threats_on_a_relief(pages, size):
+    """With a relief (made up here), the seen zone alone is hatched, in the inks of the day then of the night, without a reload."""
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    serve_relief(pg.context)
+    open_files(pg, ['package_caesar.json', 'layer_zones.cf'])
+    pg.evaluate(ADD_THREATS, [SAM])
+
+    def zone(red, green):
+        """The tiles once painted in the ink of that red and green."""
+        pg.wait_for_function("([r, g]) => { const z = (%s)(); return z.ink > 500 && Math.abs(z.rgb[0] - r) < 6 && Math.abs(z.rgb[1] - g) < 6; }" % ZONE, arg=[red, green], timeout=30000)
+        return pg.evaluate(ZONE)
+    day = zone(200, 16)
+    assert day['empty'] > 5000 and day['veil'] > day['ink'] / 4, day                  # the hatching, the veil between its lines, and what is not seen
+    fire = [c for c in pg.evaluate(CIRCLES) if c['cls'] == 'mm-thr-fire']
+    assert len(fire) == 1 and fire[0]['fill'] == 'none', fire
+    if w >= 1280:       # the legend: an empty firing circle, a hatched zone, no route seen
+        assert pg.evaluate("['fire', 'zone', 'halo'].map(k => { const s = getComputedStyle(document.querySelector('#rp-thr .thr-sw.' + k)); return [s.backgroundImage.includes('gradient'), "
+                           "getComputedStyle(document.querySelector('#rp-thr .thr-sw.' + k).parentElement).display !== 'none']; })") == [[False, True], [True, True], [False, False]]
+    tap(pg, '#mm-vol')
+    night = zone(216, 92)
+    assert night['painted'] < .7 * day['painted'], (day, night)                       # no veil at night: nothing between the lines
+    assert [c['stroke'] for c in pg.evaluate(CIRCLES) if c['cls'] == 'mm-thr-fire'] == ['rgb(216, 92, 24)']
+    tap(pg, '#mm-band [data-mm=day]')
+    zone(200, 16)
+    threats_display(pg)
+    assert pg.evaluate(LEFT) == 0 and not pg.evaluate("document.querySelector('.leaflet-threats-pane').classList.contains('mm-thr-seen')")
+    record('threats_relief_%dx%d' % (w, h), {'day': day, 'night': night})

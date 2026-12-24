@@ -5,9 +5,11 @@ MM_CHROMIUM is the Chromium to launch (default: the one of /opt/pw-browsers); MM
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -87,6 +89,38 @@ def new_page(browser, w, h, touch, *, lang='fr-FR', url=None, init=None, mm=True
     if mm:
         page.wait_for_selector('#mm-panel', state='attached')
     return page
+
+
+def _png(width, rows):
+    """An RGBA PNG from its rows of bytes (the only kind the reader of the elevation tiles takes)."""
+    def chunk(tag, data):
+        return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data))
+    head = struct.pack('>IIBBBBB', width, len(rows), 8, 6, 0, 0, 0)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', head) + chunk(b'IDAT', zlib.compress(b''.join(b'\x00' + r for r in rows))) + chunk(b'IEND', b'')
+
+
+def serve_relief(ctx, theatre='Syria'):
+    """A made-up relief for the theatre (terrain-RGB): a ground at 100 m crossed by north-south ridges of 700 m, served in place of the public one."""
+    desc = {'format': 'dcs-relief-tiles-v1', 'theatre': theatre, 'edition': 't', 'minZoom': 5, 'maxNativeZoom': 11, 'tileSize': 256, 'bounds': [[33.5, 31.0], [36.6, 39.0]],
+            'layers': {'hillshade': {'path': 'hillshade/{z}/{x}/{y}.webp'}, 'elevation': {'path': 'elevation/{z}/{x}/{y}.png', 'encoding': 'terrain-rgb', 'base_m': -10000, 'step_m': .1}},
+            'attribution': 't', 'source': 't', 'tiles_per_zoom': {}}
+    head = {'Access-Control-Allow-Origin': '*'}
+
+    def answer(route):
+        url = route.request.url
+        if url.endswith(theatre + '/relief.json'):
+            return route.fulfill(status=200, headers=head, content_type='application/json', body=json.dumps(desc))
+        m = re.search(r'elevation/(\d+)/(\d+)/(\d+)', url)
+        if not m:
+            return route.abort()
+        z, x = int(m.group(1)), int(m.group(2))
+        row = bytearray()
+        for i in range(256):
+            lon = (x + (i + .5) / 256) / 2 ** z * 360 - 180
+            v = round(((700 if (lon + .06) % .12 < .015 else 100) + 10000) * 10)
+            row += bytes((v >> 16, (v >> 8) & 255, v & 255, 255))
+        route.fulfill(status=200, headers=head, content_type='image/png', body=_png(256, [bytes(row)] * 256))
+    ctx.route('**/relief/**', answer)
 
 
 def reload(page):
