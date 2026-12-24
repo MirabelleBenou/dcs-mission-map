@@ -1319,7 +1319,7 @@ def test_threats_without_relief(pages, size):
 
 
 def test_threats_on_a_relief(pages, size):
-    """With a relief (made up here), the seen zone alone is drawn: hatched within the fire range, a plain veil where only the radar sees, by day then by night, without a reload."""
+    """With a relief (made up here), the seen zone alone is drawn: hatched within the fire range; where only the radar sees, a plain veil by day and dots at night, without a reload."""
     w, h, touch = size
     pg = pages(w, h, touch)
     serve_relief(pg.context)
@@ -1345,12 +1345,15 @@ def test_threats_on_a_relief(pages, size):
                            "getComputedStyle(document.querySelector('#rp-thr .thr-sw.' + k).parentElement).display !== 'none']; })") == [[False, True], [True, True], [False, False]]
     tap(pg, '#mm-vol')
     night = zone(216, 92)
-    check(night, .1 * 252)
+    assert night['in']['ink'] > 500 and night['in']['rest'] > 500, night
+    assert night['out']['max'] > 150, night
     lit = lambda z: z['in']['ink'] + z['in']['rest'] - z['in']['empty']
     assert lit(night) < .7 * lit(day), (day, night)                                                 # no veil under the hatching at night
     assert [c['stroke'] for c in pg.evaluate(CIRCLES) if c['cls'] == 'mm-thr-fire'] == ['rgb(216, 92, 24)']
     tap(pg, '#mm-band [data-mm=day]')
-    check(zone(200, 16), .16 * 252)
+    again = zone(200, 16)          # by day in flight mode: the same tiles as at night, every pixel of the zone painted
+    check(again, .16 * 252)
+    assert .1 < night['out']['n'] / again['out']['n'] < .15, (again, night)       # out of the fire range at night: dots (8 pixels in 64) and nothing between them
     threats_display(pg)
     assert pg.evaluate(LEFT) == 0 and not pg.evaluate("document.querySelector('.leaflet-threats-pane').classList.contains('mm-thr-seen')")
-    record('threats_relief_%dx%d' % (w, h), {'day': day, 'night': night})
+    record('threats_relief_%dx%d' % (w, h), {'day': day, 'night': night, 'day_again': again})

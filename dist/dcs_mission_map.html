@@ -24622,7 +24622,8 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
   const TAG_LIFT_PX = 52;               // a label never sits closer than this to the symbol
   const REDRAW_WAIT_MS = 2500;          // the fire ranges changed: the time left to the Route Planner to redraw the zone by itself
   let threatZone = null, threatTags = function () {};
-  /* The tile of the seen zone, as the Route Planner paints it, becomes the stencil of a hatching within the fire ranges, and of a plain veil outside them (what only a radar sees).
+  /* The tile of the seen zone, as the Route Planner paints it, becomes the stencil of a hatching within the fire ranges, and outside them (what only a radar sees) of a plain veil by day,
+     of dots at night (a veil would lift the ground of the night above its ceiling).
      disks: the fire ranges as [x, y, rx, ry] in the pixels of the tile. The pattern is 8 px in a tile of 256: the lines run on from one tile to the next */
   function hatchTile(cv, disks) {
     const night = isNight(), ink = getComputedStyle(document.body).getPropertyValue(night ? '--mm-n-draw' : '--mm-thr').trim();
@@ -24638,9 +24639,15 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     const paint = document.createElement('canvas');
     paint.width = cv.width; paint.height = cv.height;
     const g = paint.getContext('2d');
-    g.fillStyle = ink; g.globalAlpha = night ? 0.1 : 0.16; g.fillRect(0, 0, cv.width, cv.height);       // the veil, everywhere by day
+    if (night) {       // two dots in 8 px, none under the hatching
+      const dots = document.createElement('canvas');
+      dots.width = dots.height = 8;
+      const d = dots.getContext('2d');
+      d.fillStyle = ink; d.globalAlpha = 0.75; d.fillRect(1, 1, 1.5, 1.5); d.fillRect(5, 5, 1.5, 1.5);
+      g.fillStyle = g.createPattern(dots, 'repeat'); g.fillRect(0, 0, cv.width, cv.height);
+      g.globalCompositeOperation = 'destination-out'; g.fill(fire); g.globalCompositeOperation = 'source-over';
+    } else { g.fillStyle = ink; g.globalAlpha = 0.16; g.fillRect(0, 0, cv.width, cv.height); }       // the veil, everywhere by day
     g.globalAlpha = 1;
-    if (night) { g.globalCompositeOperation = 'destination-out'; g.fill(fire); g.globalCompositeOperation = 'source-over'; }       // at night, none under the hatching
     g.clip(fire); g.fillStyle = g.createPattern(pat, 'repeat'); g.fillRect(0, 0, cv.width, cv.height);
     const c = cv.getContext('2d');
     for (let i = 0; i < 3; i++) c.drawImage(cv, 0, 0);       // the tint is translucent: piled up, the stencil is nearly opaque
