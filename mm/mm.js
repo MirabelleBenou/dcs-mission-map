@@ -11,6 +11,7 @@
   const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', col: 'mm_colors_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1' };
   const FLINES = ['mgrs', 'geo', 'leg', 'diss', 'alt'];        // the lines of the point card, as the data-f of fiche()
   const FORMATS = ['dcs-flight-package-v2', 'dcs-flight-package-v1'];
+  const THEMES = ['cw-nato', 'cw-soviet', 'modern-nato', 'modern-east'];       // the themes Mission Map offers, of those the list of the Route Planner holds
   /* the sharing through the Squadron Ready Room: where the page is served, the timings, the theatre of a mission (map_name -> the Route Planner's theatre; a closed table) */
   const SHARE_PATH = '/outils/mission-map/';
   const DRAW_MS = 3000;                 // a drawing goes this long after its last change
@@ -24,11 +25,11 @@
   /* ---------- texts (French and English, by CURRENT_LANG) ---------- */
   const TX = {
     fr: {
-      'brand.main': 'MISSION MAP', 'brand.short': 'M·M', 'brand.sub': '░ CARTE DE LA MISSION',
+      'brand.main': 'MISSION MAP', 'brand.short': 'M·M', 'brand.sub': 'CARTE DE LA MISSION',
       'open.tip': 'Ouvrir des paquets de vol ou des calques',
       'vol': 'Vol', 'vol.tip': 'Mode vol',
       'local': 'Fichiers ouverts sur cet appareil : rien n\'est partagé.',
-      'sec.pk': '01 ░ Paquets', 'sec.ly': '02 ░ Calques', 'n.fl.1': '{n} vol', 'n.fl.n': '{n} vols',
+      'sec.pk': '01 Paquets', 'sec.ly': '02 Calques', 'n.fl.1': '{n} vol', 'n.fl.n': '{n} vols',
       'act.replace': 'Remplacer', 'act.remove': 'Retirer', 'act.confirm': 'Confirmer',
       'fl.mine': 'Mon vol', 'fl.eye': 'Montrer ou masquer', 'fl.pts': 'Les points', 'fl.noroute': 'sans route',
       'th.n': 'N°', 'th.pt': 'Point', 'th.alt': 'Alt.', 'th.t': 'T+',
@@ -64,11 +65,11 @@
       'share.back': 'Partage rétabli.', 'share.session': 'Session expirée : recharge la page.'
     },
     en: {
-      'brand.main': 'MISSION MAP', 'brand.short': 'M·M', 'brand.sub': '░ THE MISSION MAP',
+      'brand.main': 'MISSION MAP', 'brand.short': 'M·M', 'brand.sub': 'THE MISSION MAP',
       'open.tip': 'Open flight packages or layers',
       'vol': 'Flight', 'vol.tip': 'Flight mode',
       'local': 'Files opened on this device: nothing is shared.',
-      'sec.pk': '01 ░ Packages', 'sec.ly': '02 ░ Layers', 'n.fl.1': '{n} flight', 'n.fl.n': '{n} flights',
+      'sec.pk': '01 Packages', 'sec.ly': '02 Layers', 'n.fl.1': '{n} flight', 'n.fl.n': '{n} flights',
       'act.replace': 'Replace', 'act.remove': 'Remove', 'act.confirm': 'Confirm',
       'fl.mine': 'My flight', 'fl.eye': 'Show or hide', 'fl.pts': 'The points', 'fl.noroute': 'no route',
       'th.n': 'No.', 'th.pt': 'Point', 'th.alt': 'Alt.', 'th.t': 'T+',
@@ -1541,6 +1542,8 @@
       picto.className = 'mm-picto'; picto.src = window.MM_BRAND.picto; picto.alt = ''; picto.width = 24; picto.height = 24;
       tbBrand.parentNode.insertBefore(picto, tbBrand);
     }
+    /* the list of themes is read from these options each time it opens, at every width: what is taken out here is offered nowhere */
+    Array.from($('theme').options).forEach(function (o) { if (THEMES.indexOf(o.value) < 0) o.remove(); });
     const panelEl = $('panel'), pn = document.createElement('div');
     pn.id = 'mm-panel';
     pn.innerHTML = '<div id="mm-body"></div>' +

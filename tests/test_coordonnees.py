@@ -82,6 +82,7 @@ def test_bubble_colours(pages, size):
         assert style(pg, '.co-cp', 'backgroundColor', 'color') == [PRESSED, PRESSED_TEXT]
     tap(pg, '.co-cp')
     pg.wait_for_selector('.co-cp.ok')
+    pg.wait_for_function("() => getComputedStyle(document.querySelector('.co-cp.ok')).borderTopColor === '%s'" % TEXT)        # the copied state is painted with the next frame
     assert pg.text_content('.co-cp.ok').strip() == 'Copié'
     got['copied'] = style(pg, '.co-cp.ok', 'backgroundColor', 'borderTopColor', 'color')
     assert got['copied'] == [PRESSED, TEXT, PRESSED_TEXT]
@@ -105,7 +106,7 @@ def test_strip_and_bubble_clear_of_the_card(pages):
     corner = "() => { const b = document.getElementById('co-bar'); return { parent: b.parentNode.className, siblings: [...b.parentNode.children].map(e => e.id || e.className) }; }"
     before = pg.evaluate(corner)
     assert before['parent'] == 'leaflet-bottom leaflet-right' and before['siblings'][0] == 'co-bar'
-    assert any('attribution' in s for s in before['siblings'][1:])           # the strip is before the attribution
+    assert any('rp-infoctl' in s for s in before['siblings'][1:])            # the strip is before the "i" of the credits
     # outside flight mode the strip follows the pointer, in the colours of the Route Planner
     pg.mouse.move(*in_map(pg, .5, .5))
     pg.wait_for_function("() => !document.getElementById('co-bar').hidden")

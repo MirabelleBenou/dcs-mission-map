@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# a newer push of the branch cancels the run it makes out of date
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   suite:
     name: Build and tests

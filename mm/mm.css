@@ -42,6 +42,7 @@
 .mm-imp { display: block; width: calc(100% - 32px); margin: 14px 16px 0; min-height: 44px; font-size: 11px; }
 .mm-note { margin: 6px 16px 0; font-size: 11px; color: #9c917a; line-height: 1.45; }
 .toolbar .mm-picto { flex: none; width: 24px; height: 24px; margin-right: -4px; }
+.toolbar.tb-st7 .mm-picto { margin-right: 2px; }       /* the step of the bar that shows the short title: the pictogram stands 6 px off it */
 .mm-signature { margin: 18px 16px 0; text-align: center; font: 500 12px var(--f-ui); letter-spacing: 2.5px; text-transform: uppercase; color: #C9A64A; }
 .mm-signature img { vertical-align: -4px; margin-right: 8px; }
 .mm-foot { margin: 14px 16px 0; font: 600 10px var(--f-ui); letter-spacing: .8px; color: #8a8068; overflow-wrap: anywhere; }
@@ -104,11 +105,15 @@ body.mm-vol:not(.mm-jour) .mm-vol-btn { background: #7a1e12 !important; color: #
 body.mm-vol .mm-lbl { font-size: 12px !important; }
 body.mm-vol:not(.mm-jour) .mm-lbl { background: rgba(20,10,8,.88) !important; border-color: #7a2a1c !important; color: #ffb9a6 !important; }
 body.mm-vol:not(.mm-jour) .mm-lbl em { color: #e07a62; }
-body.mm-vol:not(.mm-jour) .leaflet-control-zoom a, body.mm-vol:not(.mm-jour) .rp-search-btn { background: #1d100c !important; color: #d4553f !important; border-color: #5a1a12 !important; }
+body.mm-vol:not(.mm-jour) .rp-search-btn { background: #1d100c !important; color: #d4553f !important; border-color: #5a1a12 !important; }
 body.mm-vol:not(.mm-jour) #tapmode { background: #1d100c; border-color: #5a1a12; }
 body.mm-vol:not(.mm-jour) #tapmode .tb-btn { color: #d4553f; }
 body.mm-vol:not(.mm-jour) #tapmode .tb-btn.on, body.mm-vol:not(.mm-jour) #tapmode .tb-btn[aria-pressed="true"] { background: #7a1e12; color: #ffd9cc; }
-body.mm-vol:not(.mm-jour) .leaflet-control-attribution { background: rgba(20,10,8,.7) !important; color: #7a4a3c !important; }
+/* the tag of an unreachable base map, the "i" of the credits and the credits it opens */
+body.mm-vol:not(.mm-jour) #fallback, body.mm-vol:not(.mm-jour) .rp-info, body.mm-vol:not(.mm-jour) .leaflet-control-attribution { background: rgba(20,10,8,.88) !important; border: 1px solid #5a1a12; color: #d4553f !important; }
+body.mm-vol:not(.mm-jour) #fallback .fb-dot { background: #d4553f; }
+body.mm-vol:not(.mm-jour) .rp-info:focus-visible { outline-color: #d4553f; }
+body.mm-vol:not(.mm-jour) .leaflet-control-attribution a { color: #d4553f; }
 body.mm-vol .mm-band { display: grid; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200; grid-template-columns: 64px 64px 1fr 1fr 1fr 64px; gap: 8px;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(16,8,6,.94); border-top: 2px solid #5a1a12; color: #ffb9a6; font-family: var(--f-ui); }
 .mm-band button { border: 1px solid #5a1a12; background: #1d100c; color: #d4553f; font: 700 26px var(--f-ui); min-height: 64px; cursor: pointer; }
@@ -169,6 +174,7 @@ body.mm-vol .mm-wake { bottom: auto; top: calc(var(--mp-top, 60px) + 64px); }
     max-height: calc(100vh - var(--mp-top, 60px) - 94px - env(safe-area-inset-bottom, 0px) - 8px); max-height: calc(100dvh - var(--mp-top, 60px) - 94px - env(safe-area-inset-bottom, 0px) - 8px); }
   .mf-r.big b { font-size: 20px; }
   .mf-r { padding: 5px 10px; }
+  body.mm-vol .mm-wake { top: calc(var(--mp-top, 60px) + 120px); }       /* under the tag of an unreachable base map, two lines tall once opened */
 }
 /* Day mode (flight mode without the night red): the strip, the card and the wake mark take the colours of the chosen theme */
 body.mm-jour .mm-band, body.mm-jour .mm-fiche, body.mm-jour .mm-wake { background: var(--paper-light, #e3d6b5); color: var(--ink, #1f1c16); border-color: var(--paper-edge, #8a7a52); }

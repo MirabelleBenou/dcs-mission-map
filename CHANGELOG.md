@@ -15,6 +15,17 @@ Between two releases, the hosted version shows its build number at the bottom of
 
 - Opened from a mission of the Ready Room more than a week ahead, or that began more than 12 hours ago, a pilot present at it can now share packages, layers and drawings there, as within the week, and the map shows the mission's title, day and theatre; until now they could only look.
 
+**On the Route Planner of DCS Mission Plan 2.5.0**
+- *DCS map* is the default base map, and Cold War Germany has its own, sharper up to the airfields; *Paper* and *Dark paper* are offered on every theatre that has a paper map online.
+- *Intensity*, under *Base map* in *Display*, softens the base map and its relief from 20 to 100%.
+- When the base map cannot be reached, a small tag says so instead of a banner, and the grid always carries a simple coastline.
+- The + and − buttons are gone: zoom with the wheel, a pinch, the + and − keys or a double click. The sources and credits sit behind a small *i* at the bottom right of the map.
+- With Relief on, in Read mode, a tap on a point of a layer opens its sheet again.
+- The bar is calmer: amber only marks what you act on. The Soviet theme uses a grey-beige paper and army green.
+
+**Flight mode**
+- At night, the base map tag and the *i* are in the red of the mode; on a phone, the tag no longer runs into *Screen kept on*.
+
 ## MM-V1.2.1 — 2026-12-17
 
 - Opened from the Ready Room, Mission Map on your local files now has a *My missions* button that takes you back to your missions of the week.

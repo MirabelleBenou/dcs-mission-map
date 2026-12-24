@@ -68,7 +68,7 @@ def test_open_the_five_pieces(pages, size):
     bar = pg.evaluate("""() => ({ main: document.querySelector('.tb-brand-main').textContent, sub: document.querySelector('.tb-brand-sub').textContent,
       short: document.querySelector('.tb-brand-short').textContent, title: document.title, open: document.getElementById('btn-open').textContent.trim(),
       order: [...document.querySelector('.toolbar').children].map(e => e.id || (e.querySelector('#mm-vol') ? 'mm-vol' : e.className)).filter(x => ['btn-open', 'mm-vol', 'tb-spacer'].includes(x)) })""")
-    assert (bar['main'], bar['sub'], bar['short'], bar['title']) == ('MISSION MAP', '░ CARTE DE LA MISSION', 'M·M', 'Mission Map')
+    assert (bar['main'], bar['sub'], bar['short'], bar['title']) == ('MISSION MAP', 'CARTE DE LA MISSION', 'M·M', 'Mission Map')
     assert bar['open'] == 'Ouvrir' and bar['order'] == ['btn-open', 'mm-vol', 'tb-spacer']
     shown = pg.evaluate("['.tb-brand-main', '.tb-brand-short'].map(s => getComputedStyle(document.querySelector(s)).display !== 'none')")
     assert shown == ([False, True] if w < 600 else [True, False])         # the full title on a wide bar, M·M on a phone
@@ -80,7 +80,7 @@ def test_open_the_five_pieces(pages, size):
     with pg.expect_file_chooser() as fc:
         tap(pg, '#btn-open')
     assert fc.value.is_multiple()
-    assert pg.query_selector('#op-panel') is None and pg.get_attribute('#btn-open', 'aria-expanded') == 'false'
+    assert pg.query_selector('#op-panel') is None and pg.get_attribute('#btn-open', 'aria-expanded') is None
     fc.value.set_files([])
     pg.focus('#btn-open')
     pg.keyboard.press('ArrowDown')                                           # the key that opens the Route Planner's menu
@@ -112,7 +112,7 @@ def test_open_the_five_pieces(pages, size):
     assert pg.text_content('#mm-attr').strip() == 'Based on Mission Map by MirabelleBenou — https://github.com/MirabelleBenou/dcs-mission-map'
     assert pg.evaluate('(a => [a.href, a.target])(document.querySelector("#mm-attr a"))') == ['https://github.com/MirabelleBenou/dcs-mission-map', '_blank']
     assert pg.evaluate('["aria-haspopup", "aria-controls"].map(a => document.getElementById("btn-open").hasAttribute(a))')[0] is False
-    assert pg.evaluate('getComputedStyle(document.querySelector("#btn-open .dsp-chev")).display') == 'none' and pg.text_content('#btn-open .tb-btn-label').strip() == 'Ouvrir'
+    assert pg.query_selector('#btn-open .dsp-chev') is None and pg.text_content('#btn-open .tb-btn-label').strip() == 'Ouvrir'
     record('open_five_%dx%d' % (w, h), {'toast': toast(pg), 'flights': fl, 'foot': foot, 'blocked_requests': len(pg.mm_blocked)})
 
 
@@ -680,16 +680,16 @@ def test_language(pages):
     tap(pg, '[data-mm=star]')
     tap(pg, '#mm-vol')
     fr = {'sub': pg.text_content('.tb-brand-sub'), 'sec': pg.text_content('#mm-sec-pk .mm-sec-h').strip(), 'vol': pg.text_content('#mm-vol').strip(), 'fiche': fiche_text(pg)['geo'][:13]}
-    assert fr['sub'] == '░ CARTE DE LA MISSION' and fr['sec'].startswith('01 ░ Paquets') and fr['fiche'] == 'Géographiques' and fr['vol'].endswith('Vol')
+    assert fr['sub'] == 'CARTE DE LA MISSION' and fr['sec'].startswith('01 Paquets') and fr['fiche'] == 'Géographiques' and fr['vol'].endswith('Vol')
     assert [c['small'] for c in band_cells(pg)][:3] == ['Passé ✓', 'Prochain · CAESAR', 'Ensuite']
     pg.evaluate("setLang('en')")                                  # the Route Planner's own function: the panel, the strip and the card follow
     assert pg.evaluate('CURRENT_LANG') == 'en'
-    assert pg.text_content('.tb-brand-sub') == '░ THE MISSION MAP' and pg.text_content('.tb-brand-main') == 'MISSION MAP'
+    assert pg.text_content('.tb-brand-sub') == 'THE MISSION MAP' and pg.text_content('.tb-brand-main') == 'MISSION MAP'
     assert [c['small'] for c in band_cells(pg)][:3] == ['Passed ✓', 'Next · CAESAR', 'Then']
     assert fiche_text(pg)['geo'].startswith('Lat / long') and 'Leg 0 to 1 · true hdg' in fiche_text(pg)['leg']
     assert pg.evaluate("document.querySelector('#mm-fiche [data-f=alt]').textContent").startswith('Alt.30 m AGL')
     tap(pg, '#mm-vol')                                           # leave flight mode: the panel in English
-    assert pg.text_content('#mm-sec-pk .mm-sec-h').strip().startswith('01 ░ Packages') and pg.text_content('#mm-sec-ly .mm-sec-h').strip().startswith('02 ░ Layers')
+    assert pg.text_content('#mm-sec-pk .mm-sec-h').strip().startswith('01 Packages') and pg.text_content('#mm-sec-ly .mm-sec-h').strip().startswith('02 Layers')
     assert pg.text_content('[data-mm=import]').strip() == '+ Open a package or a layer'
     assert pg.get_attribute('#mm-vol', 'title') == 'Flight mode'
     assert 'Read-only' in pg.text_content('.mm-note')
@@ -697,12 +697,34 @@ def test_language(pages):
     open_files(pg, ['package_grom_caucasus.json'])
     assert toast(pg) == 'Map moved to Caucasus.'
     tap(pg, '#btn-lang')                                         # and the flag of the bar, back to French
-    assert pg.text_content('.tb-brand-sub') == '░ CARTE DE LA MISSION' and pg.text_content('#mm-sec-pk .mm-sec-h').strip().startswith('01 ░ Paquets')
+    assert pg.text_content('.tb-brand-sub') == 'CARTE DE LA MISSION' and pg.text_content('#mm-sec-pk .mm-sec-h').strip().startswith('01 Paquets')
 
 
 def test_english_by_default_in_an_english_browser(pages):
     pg = pages(1280, 800, False, lang='en-US')
-    assert pg.text_content('.tb-brand-sub') == '░ THE MISSION MAP' and pg.text_content('#mm-sec-pk .mm-sec-h').strip().startswith('01 ░ Packages')
+    assert pg.text_content('.tb-brand-sub') == 'THE MISSION MAP' and pg.text_content('#mm-sec-pk .mm-sec-h').strip().startswith('01 Packages')
+
+
+def test_flight_mode_on_a_phone_without_base_map(pages):
+    """At night on a phone, the tag of the base map that cannot be reached (the tests cut the network) and the "i" of the credits are red, the tag clear of "Screen kept on";
+    the list of themes holds four, in the list of the bar and in the one of its ... menu, in both languages."""
+    pg = pages(412, 915, True)
+    themes = "[...document.getElementById('theme').options].map(o => o.value)"
+    four = ['cw-nato', 'cw-soviet', 'modern-nato', 'modern-east']
+    assert pg.evaluate(themes) == four
+    tap(pg, '#tb-more-btn')
+    pg.locator('.tb-more-panel .tbm-opt', has_text='Cold War').click()
+    assert pg.locator('.tbm-panel [role=option]').count() == 4
+    pg.keyboard.press('Escape')
+    tap(pg, '#mm-vol')
+    pg.wait_for_selector('#fallback.show')
+    assert pg.evaluate("['#fallback .fb-m', '.rp-info'].map(s => getComputedStyle(document.querySelector(s)).color)") == ['rgb(212, 85, 63)'] * 2
+    for lang in ('fr', 'en'):
+        pg.evaluate('l => setLang(l)', lang)
+        assert pg.evaluate(themes) == four
+        tag, wake = pg.evaluate("['#fallback', '#mm-wake'].map(s => document.querySelector(s).getBoundingClientRect().toJSON())")
+        assert tag['width'] > 0 and wake['width'] > 0
+        assert max(wake['top'] - tag['bottom'], tag['top'] - wake['bottom'], wake['left'] - tag['right'], tag['left'] - wake['right']) >= 8, (lang, tag, wake)
 
 
 # ---------------------------------------------------------------- storage that is full or missing
