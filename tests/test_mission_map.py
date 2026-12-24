@@ -368,7 +368,7 @@ def test_controls_are_finger_sized(pages, size):
     back()
     tap(pg, '[data-mm=star]')
     tap(pg, '#mm-vol')
-    small = pg.evaluate("""() => [...document.querySelectorAll('#mm-band button, #mm-fiche button, #mm-vol')].filter(b => b.offsetParent).map(b => [b.id || b.dataset.mm, b.getBoundingClientRect().width, b.getBoundingClientRect().height])
+    small = pg.evaluate("""() => [...document.querySelectorAll('#mm-band button, #mm-fiche button, #mm-envol')].filter(b => b.offsetParent).map(b => [b.id || b.dataset.mm, b.getBoundingClientRect().width, b.getBoundingClientRect().height])
       .filter(x => x[1] < 44 || x[2] < 44)""")
     assert small == [], small
 
@@ -601,8 +601,8 @@ def test_flight_mode(pages, size):
     tap(pg, '#mm-vol')
     pg.wait_for_function('() => __wake.requests === 2')
     assert pg.evaluate('document.body.classList.contains("mm-vol")')
-    dark = pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor")
-    assert dark == 'rgb(13, 8, 6)'
+    dark = pg.evaluate("getComputedStyle(document.getElementById('mm-envol')).backgroundColor")
+    assert dark == 'rgb(36, 16, 11)'
     mapw = pg.evaluate('map.getSize().x')
     assert mapw == w, (mapw, w)                                     # the map takes the whole width
     assert pg.evaluate("document.getElementById('panel').offsetParent") is None
@@ -695,7 +695,7 @@ def test_flight_mode(pages, size):
     tap(pg, '#mm-vol')
     assert not pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('__wake.sentinels.every(s => s.released)')
     assert pg.evaluate("getComputedStyle(document.getElementById('mm-band')).display") == 'none'
-    assert pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor") != 'rgb(13, 8, 6)'
+    assert pg.is_visible('.toolbar') and not pg.is_visible('#mm-envol')
     tap(pg, '#mm-vol')
     pg.wait_for_function('(n) => __wake.requests === n + 1', arg=sent)
     pg.evaluate("__wake.sentinels[__wake.sentinels.length - 1].release()")             # the system lets the screen go
@@ -708,7 +708,7 @@ def test_flight_mode(pages, size):
 
 
 def test_the_card_stays_inside_a_short_screen(pages):
-    """A short screen held sideways, by night and by day: the card stays between the bar and the foot of the window, scrolls inside, its head (with the cross) stays on top, and a finger on the cross closes it."""
+    """A short screen held sideways, by night and by day: the card stays between the tag "In flight" and the foot of the window, scrolls inside, its head (with the cross) stays on top, and a finger on the cross closes it."""
     rect = """(s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }"""
     for w, h in ((780, 360), (640, 360), (915, 412)):
         for day in (False, True):
@@ -720,7 +720,7 @@ def test_the_card_stays_inside_a_short_screen(pages):
             tap(pg, '#mm-band [data-mm=fo]')                              # a short screen: the card starts closed
             if day:
                 pg.evaluate("document.body.classList.add('mm-jour')")
-            bar = pg.evaluate("document.querySelector('.toolbar').getBoundingClientRect().bottom")
+            bar = pg.evaluate("document.getElementById('mm-envol').getBoundingClientRect().bottom") + 8
             fi, x = pg.evaluate(rect, '#mm-fiche'), pg.evaluate(rect, '#mm-fiche [data-mm=fx]')
             assert fi['top'] >= bar - 0.5 and fi['bottom'] <= h + 0.5, (w, h, day, fi, bar)
             assert x['top'] >= 0 and x['left'] >= 0 and x['bottom'] <= h and x['right'] <= w, (w, h, day, x)
@@ -910,7 +910,8 @@ def test_nothing_the_profile_alone_does_not_do(pages, browser, tmp_path):
     open_files(pg, FIVE)
     tap(pg, '[data-mm=star]')
     tap(pg, '#mm-vol')
-    tap(pg, '#btn-lang')
+    tap(pg, '#mm-vol')
+    tap(pg, '#btn-lang')          # the language is changed out of flight mode, where its button is
     tap(pg, '#mm-vol')
     hosts = {re.match(r'https?://[^/]+', u).group(0) for u in pg.mm_blocked}
     assert set(pg.mm_errors) <= set(base_errors) and hosts <= base_hosts
@@ -1270,7 +1271,7 @@ def test_the_night_stays_between_its_bounds(pages, size):
     pg.wait_for_timeout(500)
     bare = pixels(pg)
     assert bare['over'] == 0 and bare['off'] == 0 and bare['lit'] < .2, bare       # the white picture comes out under 0.01: only lines and texts are above
-    tap(pg, '#btn-display')
+    pg.evaluate('dspOpen()')       # flight mode has no bar, hence no button for this menu: it is opened by its function, its rules of the night still hold
     pg.wait_for_selector('.dsp-opt')
     pg.wait_for_timeout(300)
     menu = pixels(pg)
@@ -1438,6 +1439,38 @@ def test_threats_on_a_relief(pages, size):
     again = zone(200, 16)          # by day in flight mode: the same tiles as at night, every pixel of the zone painted
     check(again, .16 * 252)
     assert .1 < night['out']['n'] / again['out']['n'] < .15, (again, night)       # out of the fire range at night: dots (8 pixels in 64) and nothing between them
+    tap(pg, '#mm-vol')             # the Display menu is in the bar: out of flight mode
     threats_display(pg)
+    tap(pg, '#mm-vol')
     assert pg.evaluate(LEFT) == 0 and not pg.evaluate("document.querySelector('.leaflet-threats-pane').classList.contains('mm-thr-seen')")
     record('threats_relief_%dx%d' % (w, h), {'day': day, 'night': night, 'day_again': again})
+
+
+def test_flight_mode_has_no_bar_and_a_tag_to_leave_it(pages, size):
+    """In flight mode: no bar (not seen, not reached by the keyboard, no menu left open), the map up to the edge; the tag "In flight" says so, leaves the mode, and takes the focus of ✈ and gives it back."""
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, ['package_caesar.json'])
+    assert not pg.is_visible('#mm-envol')
+    tap(pg, '#btn-display')
+    pg.wait_for_selector('.dsp-opt')
+    pg.focus('#mm-vol')
+    pg.keyboard.press('Enter')
+    pg.wait_for_selector('body.mm-vol')
+    st = pg.evaluate("""() => { const t = document.getElementById('mm-envol'), r = t.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect(), s = map.getSize(),
+        modes = document.getElementById('tapmode').getBoundingClientRect();
+      return { bar: document.querySelector('.toolbar').getClientRects().length, menus: document.querySelectorAll('.tbm-panel').length, mapTop: m.top, size: s.y - Math.round(m.height),
+        tag: [r.left, r.top, r.height], clear: Math.max(modes.left - r.right, modes.top - r.bottom), name: t.getAttribute('aria-label'), text: t.innerText.replace(/\\s+/g, ' ').trim(), focus: document.activeElement === t }; }""")
+    assert st['bar'] == 0 and st['menus'] == 0 and st['mapTop'] == 0 and st['size'] == 0, st
+    assert st['tag'] == [66, 10, 48] and st['clear'] >= 8 and st['focus'] and st['name'] == 'Quitter le mode vol', st
+    assert st['text'] == ('✈ EN VOL ✕' if w < 600 else '✈ EN VOL ✕ QUITTER'), st
+    for _ in range(40):
+        pg.keyboard.press('Tab')
+        assert not pg.evaluate("!!document.activeElement.closest('.toolbar')")
+    pg.evaluate("setLang('en')")
+    assert pg.get_attribute('#mm-envol', 'aria-label') == 'Leave flight mode' and 'IN FLIGHT' in pg.inner_text('#mm-envol')
+    pg.focus('#mm-envol')
+    pg.keyboard.press('Enter')
+    assert not pg.evaluate("document.body.classList.contains('mm-vol')") and pg.is_visible('.toolbar') and not pg.is_visible('#mm-envol')
+    assert pg.evaluate("document.activeElement.id") == 'mm-vol'
+

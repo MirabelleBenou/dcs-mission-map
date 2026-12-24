@@ -20,6 +20,7 @@ Between two releases, the hosted version shows its build number at the bottom of
 - The legend stands on the map: one tick box per flight and per layer shows or hides it, next to the sample of its line, the star of your flight and the list of its points. *Manage* shows the files, *Replace*, *Remove* and *Rename*.
 - On a wide screen, the legend folds into its title and stays as you left it. On a phone, it is a drawer at the bottom of the map, closed when the page opens.
 - The view opens on the flights without hiding them under the legend, and a bubble opened on the map moves clear of it.
+- In the bar, the sharing label is as tall as the buttons next to it.
 
 **The flights on the map**
 - Your flight is drawn in black ink on a cream outline. Each other flight has its own colour, line pattern and letter, on the map, in the legend and on the point card; red and blue are left to the coalitions. In a shared mission, a flight has the same letter for everyone.
@@ -40,6 +41,9 @@ Between two releases, the hosted version shows its build number at the bottom of
 - The bar is calmer: amber only marks what you act on. The Soviet theme uses a grey-beige paper and army green.
 
 **Flight mode**
+- The bar goes away: the map takes the whole screen. An amber tag, *In flight*, shows that the mode is on; touch it to leave. *Open*, *Display*, the theatre, the theme and the language come back with the bar.
+- In a shared mission, a label under the tag says *Shared*, or *Sharing interrupted*. By day, it no longer turns red while sharing works.
+- The full screen button only shows when the browser has left the full screen, to ask for it again.
 - The night is much darker, and red-orange only: the base map is almost black, and nothing stays white, cream or amber, on the map (airfields, grid, next point, layers) nor in the menus.
 - At night, the current leg shows by its shape, a wide line cut by dark dashes. Layers and threats take a single orange; military symbols keep their shape, drawn in outline.
 - The small labels of the strip and of the point card are larger, by day as at night.

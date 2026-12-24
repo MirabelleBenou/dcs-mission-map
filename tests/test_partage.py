@@ -283,6 +283,36 @@ def test_f_interruption_and_return(shared):
     assert pg.evaluate("document.querySelectorAll('.mm-trace').length") == flights
 
 
+@pytest.mark.parametrize('w,h,touch', [(1280, 800, False), (412, 915, True)], ids=['1280x800', '412x915'])
+def test_f2_the_state_of_the_sharing_in_flight_mode(shared, w, h, touch):
+    """Out of flight mode the pill lines up with the buttons of the bar. In flight mode a label under the tag says Shared, or Sharing interrupted, as soon as it changes, by day (never red) and at night."""
+    pg = shared(w, h, touch, query=QUERY, setup=seed_depots)
+    settle(pg)
+    boxes = pg.evaluate("[...document.querySelectorAll('.toolbar button, #mm-share')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [r.top, r.height]; })")
+    assert len(boxes) > 2 and len({tuple(b) for b in boxes}) == 1, boxes
+    assert not pg.is_visible('#mm-shst')
+    tap(pg, '#mm-vol')
+    srv = pg.mm_srv
+    seen = """(() => { const l = document.getElementById('mm-shst'), i = l.querySelector('i'), s = getComputedStyle(l), d = getComputedStyle(i), r = l.getBoundingClientRect();
+      return { text: l.textContent, role: l.getAttribute('role'), color: s.color, back: s.backgroundColor, dot: d.backgroundColor, ring: d.borderTopColor, touch: s.pointerEvents,
+        under: r.top - document.getElementById('mm-envol').getBoundingClientRect().bottom }; })()"""
+    clear = 'rgba(0, 0, 0, 0)'
+    for day in (False, True):
+        if day:
+            _banc.press(pg, '#mm-band [data-mm=day]')
+        on = pg.evaluate(seen)
+        assert (on['text'], on['role'], on['touch']) == ('Partagé', 'status', 'none') and on['under'] >= 4 and on['dot'] != clear, on
+        srv.sse_fail()
+        off = pg.evaluate(seen)
+        assert off['text'] == 'Partage interrompu' and off['dot'] == clear, off
+        if day:
+            assert on['dot'] == 'rgb(123, 211, 90)' and off['back'] == 'rgb(232, 176, 74)' and off['ring'] == 'rgb(29, 36, 22)', (on, off)
+        else:
+            assert (on['color'], on['dot'], off['color'], off['ring']) == ('rgb(216, 74, 44)', 'rgb(216, 74, 44)', 'rgb(216, 92, 24)', 'rgb(216, 92, 24)'), (on, off)
+        srv.sse_open()
+        pg.wait_for_function("() => document.getElementById('mm-shst').textContent === 'Partagé'")
+
+
 # ---------------------------------------------------------------- (g) my missions of the week
 
 def test_g_choosing_a_mission(shared):

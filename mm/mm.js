@@ -33,7 +33,7 @@
     fr: {
       'brand.main': 'MISSION MAP', 'brand.short': 'M·M', 'brand.sub': 'CARTE DE LA MISSION',
       'open.tip': 'Ouvrir des paquets de vol ou des calques',
-      'vol': 'Vol', 'vol.tip': 'Mode vol',
+      'vol': 'Vol', 'vol.tip': 'Mode vol', 'vol.on': 'En vol', 'vol.leave': 'Quitter', 'vol.leave.tip': 'Quitter le mode vol',
       'local': 'Fichiers ouverts sur cet appareil : rien n\'est partagé.',
       'sec.pk': '01 Paquets', 'sec.ly': '02 Calques', 'n.fl.1': '{n} vol', 'n.fl.n': '{n} vols',
       'act.replace': 'Remplacer', 'act.remove': 'Retirer', 'act.confirm': 'Confirmer',
@@ -59,7 +59,7 @@
       'err.replaceKind': 'Remplacer attend un paquet de vol.',
       'err.cf': '⚠ Fichier CombatFlite non reconnu.', 'err.cfBrowser': '⚠ Ce navigateur ne sait pas lire les fichiers CombatFlite.',
       'err.store': 'Stockage plein ou absent : ce que vous ouvrez ne sera pas gardé après un rechargement.',
-      'share.pill': 'Partagé · {title}', 'share.pill.off': 'Partage interrompu', 'share.title': 'MISSION DE LA READY ROOM',
+      'share.on': 'Partagé', 'share.pill': 'Partagé · {title}', 'share.pill.off': 'Partage interrompu', 'share.title': 'MISSION DE LA READY ROOM',
       'share.band': 'Partagé par la Ready Room · {p} paquet(s), {c} calque(s)', 'share.all': 'Tout ce qu\'un présent importe est visible de tous.',
       'share.choose': 'Changer de mission', 'share.local': 'Mes fichiers locaux', 'share.mine.h': 'Mes missions de la semaine', 'share.mine.bt': 'Mes missions', 'share.next': 'PROCHAINE',
       'share.counts': '{p} paquet(s), {c} calque(s)', 'share.none': 'Aucune mission où tu es présent d\'ici 7 jours.', 'share.you': 'Toi', 'share.mine': 'À MOI',
@@ -74,7 +74,7 @@
     en: {
       'brand.main': 'MISSION MAP', 'brand.short': 'M·M', 'brand.sub': 'THE MISSION MAP',
       'open.tip': 'Open flight packages or layers',
-      'vol': 'Flight', 'vol.tip': 'Flight mode',
+      'vol': 'Flight', 'vol.tip': 'Flight mode', 'vol.on': 'In flight', 'vol.leave': 'Leave', 'vol.leave.tip': 'Leave flight mode',
       'local': 'Files opened on this device: nothing is shared.',
       'sec.pk': '01 Packages', 'sec.ly': '02 Layers', 'n.fl.1': '{n} flight', 'n.fl.n': '{n} flights',
       'act.replace': 'Replace', 'act.remove': 'Remove', 'act.confirm': 'Confirm',
@@ -100,7 +100,7 @@
       'err.replaceKind': 'Replace expects a flight package.',
       'err.cf': '⚠ Unrecognised CombatFlite file.', 'err.cfBrowser': '⚠ This browser cannot read CombatFlite files.',
       'err.store': 'Storage full or missing: what you open will not be kept after a reload.',
-      'share.pill': 'Shared · {title}', 'share.pill.off': 'Sharing interrupted', 'share.title': 'READY ROOM MISSION',
+      'share.on': 'Shared', 'share.pill': 'Shared · {title}', 'share.pill.off': 'Sharing interrupted', 'share.title': 'READY ROOM MISSION',
       'share.band': 'Shared through the Ready Room · {p} package(s), {c} layer(s)', 'share.all': 'Whatever a pilot present imports, everyone sees.',
       'share.choose': 'Change mission', 'share.local': 'My local files', 'share.mine.h': 'My missions this week', 'share.mine.bt': 'My missions', 'share.next': 'NEXT',
       'share.counts': '{p} package(s), {c} layer(s)', 'share.none': 'No mission where you are present in the next 7 days.', 'share.you': 'You', 'share.mine': 'MINE',
@@ -964,10 +964,34 @@
     document.documentElement.style.setProperty('--mm-band', h + 'px');
     RPMM.map().invalidateSize({ animate: false });
   }
+  /* the top of the screen in flight mode, where the bar was: the tag, the label of the sharing under it, the tag of an unreachable base map, then the state of the screen.
+     The state of the screen stays on the right and goes under the others when the screen is too narrow for both; the card of a point ends 8 px under whatever stands above it (--mm-head) */
+  function headFit() {
+    if (!ST.vol) return;
+    const root = document.documentElement.style, rect = function (id) { const e = $(id); return e ? e.getBoundingClientRect() : null; };
+    /* the tag stays 8 px clear of Read / Draw / Ruler: on a narrow screen it gives up its plane first, then its spacing, never its words nor its cross */
+    const tag = $('mm-envol'), modes = rect('tapmode');
+    tag.classList.remove('noplane', 'tight');
+    ['noplane', 'tight'].forEach(function (c) { if (modes && modes.width && tag.getBoundingClientRect().right + 8 > modes.left) tag.classList.add(c); });
+    const stack = ['mm-envol', 'mm-shst', 'fallback'].map(rect).filter(function (r) { return r && r.height; });
+    const bottom = function (a) { return Math.max.apply(null, a.map(function (r) { return r.bottom; })); };
+    const w = $('mm-wake');
+    root.removeProperty('--mm-wake-top');
+    let wr = w.getBoundingClientRect();
+    if (stack.some(function (r) { return r.right + 8 > wr.left && r.bottom + 8 > wr.top; })) {
+      root.setProperty('--mm-wake-top', (bottom(stack) + 8) + 'px');
+      wr = w.getBoundingClientRect();
+    }
+    const card = $('mm-fiche').getBoundingClientRect(), above = stack.slice(1);
+    if (w.textContent && !w.classList.contains('gone')) above.push(wr);
+    const under = above.filter(function (r) { return !card.width || (r.right + 8 > card.left && r.left < card.right + 8); });
+    root.setProperty('--mm-head', (bottom([stack[0], rect('tapmode')].concat(under)) + 8) + 'px');
+  }
   function renderVol(center) {
     persistVol();
     band(); bandSize(); draw();
     const sp = fiche();
+    headFit();
     if (center) recenter(sp);
   }
 
@@ -995,7 +1019,8 @@
     w.classList.toggle('ok', ST.wakeOn);
     w.classList.remove('gone');
     wakeText();
-    if (ST.wakeOn) ST.wakeTimer = setTimeout(function () { w.classList.add('gone'); }, WAKE_MS);
+    headFit();
+    if (ST.wakeOn) ST.wakeTimer = setTimeout(function () { w.classList.add('gone'); headFit(); }, WAKE_MS);
   }
   function wakeText() {
     if (ST.wakeMsg) $('mm-wake').textContent = tr(ST.wakeMsg);
@@ -1023,6 +1048,11 @@
     if (!ex || !fsActive()) return;
     try { const r = ex.call(document); if (r && r.catch) r.catch(function () { /* left already */ }); } catch (e) { /* left already */ }
   }
+  /* in flight mode the full screen button only shows when there is a full screen to ask for: the browser offers it and the page is not in it (body.mm-fsoff, read by mm.css) */
+  function fsMark() {
+    const el = document.documentElement, can = !!(el.requestFullscreen || el.webkitRequestFullscreen) && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+    document.body.classList.toggle('mm-fsoff', can && !fsActive());
+  }
   /* the full map of the Route Planner (body.rp-mapfull) is only ever changed by a click on its own button, which also draws its icon: Mission Map sends that click (marked, so its own listener lets it go) */
   function mapFull() { return document.body.classList.contains('rp-mapfull'); }
   function mapFullTo(on) {
@@ -1033,6 +1063,7 @@
   }
   /* the system left the full screen (Android back, Esc): the full map of the Route Planner goes with it, in flight mode as outside it */
   function onFs() {
+    fsMark();
     if (fsActive()) return;
     ST.fs = false;
     mapFullTo(false);
@@ -1105,7 +1136,9 @@
   }
 
   function setVol(on, gesture) {
-    const btn = $('mm-vol');
+    const btn = $('mm-vol'), tag = $('mm-envol'), focused = document.activeElement === (on ? btn : tag);
+    /* a menu of the bar left open would stay on the screen without it: the Route Planner closes its menus when the window is left or resized */
+    if (on && document.querySelector('.tbm-panel')) { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('resize')); }
     if (on) {
       ST.pre = mapFull();
       if (gesture) fsAsk();
@@ -1117,6 +1150,8 @@
     ST.vol = on; ST.cfg = false;
     document.body.classList.toggle('mm-vol', on);
     btn.setAttribute('aria-pressed', String(on));
+    if (focused) (on ? tag : btn).focus({ preventScroll: true });
+    fsMark();
     coBarPlace(on);
     if (on) { ST.sel = null; ST.fiche = window.innerWidth >= 720 && window.innerHeight >= 500; wakeRequest(); }       // on a small screen the card starts closed: the map keeps it
     else wakeRelease();
@@ -1242,6 +1277,12 @@
     e.classList.toggle('off', SH.off);
     e.querySelector('span').textContent = txt;
     e.title = txt; e.setAttribute('aria-label', txt);
+    /* in flight mode the bar is gone: a label under the tag says the state, written only when it changes, so that a screen reader hears it once */
+    const l = $('mm-shst'), state = tr(SH.off ? 'share.pill.off' : 'share.on');
+    l.hidden = !!SH.denied;
+    l.classList.toggle('off', SH.off);
+    if (l.lastChild.textContent !== state) l.lastChild.textContent = state;
+    headFit();
   }
 
   /* -- the connection: the stream, and what to do when it drops -- */
@@ -1766,6 +1807,10 @@
     const vb = $('mm-vol');
     vb.querySelector('.tb-btn-label').textContent = tr('vol');
     vb.title = tr('vol.tip'); vb.setAttribute('aria-label', tr('vol.tip'));
+    const tag = $('mm-envol');
+    tag.querySelector('.mm-envol-on span').textContent = tr('vol.on');
+    tag.querySelector('.mm-envol-x span').textContent = tr('vol.leave');
+    tag.title = tr('vol.leave.tip'); tag.setAttribute('aria-label', tr('vol.leave.tip'));
   }
   function renderAll() { panel(); renderVol(false); }
   function onLang() {
@@ -1870,12 +1915,25 @@
     $('mm-version').textContent = window.MM_BUILD.version;
     $('mm-rp').textContent = RPMM.version;
     window.MM_BUILD_MARK($('mm-version'));
+    /* flight mode has no bar: the tag that says it is on, and leaves it, then the state of the sharing; both right after the bar, where the keyboard looks for them */
+    const tag = document.createElement('button');
+    tag.type = 'button'; tag.id = 'mm-envol'; tag.className = 'mm-envol'; tag.dataset.mm = 'vol';
+    tag.innerHTML = '<span class="mm-envol-on"><b aria-hidden="true">✈</b><span></span></span><span class="mm-envol-x"><b aria-hidden="true">✕</b><span></span></span>';
+    const state = document.createElement('div');
+    state.id = 'mm-shst'; state.className = 'mm-shst'; state.hidden = true; state.setAttribute('role', 'status');
+    state.innerHTML = '<i aria-hidden="true"></i><span></span>';
+    document.querySelector('.toolbar').after(tag, state);
     const add = function (tagName, id, cls) { const e = document.createElement(tagName); e.id = id; e.className = cls; document.body.appendChild(e); return e; };
     const bd = add('div', 'mm-band', 'mm-band');
     /* a frame later: resizing the map from inside the callback would leave other observers of the Route Planner undelivered (a browser error) */
     if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(bandSize); }).observe(bd, { box: 'border-box' });
     const fc = add('div', 'mm-fiche', 'mm-fiche'); fc.hidden = true;
     add('div', 'mm-wake', 'mm-wake').setAttribute('role', 'status');
+    /* what stands at the top changes size on its own (a tag that shows or hides, the screen turned): the places are measured again, a frame later */
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(function () { requestAnimationFrame(headFit); });
+      [RPMM.map().getContainer(), $('tapmode'), state, $('fallback'), $('mm-wake')].forEach(function (e) { if (e) ro.observe(e); });
+    }
     const inp = document.createElement('input');
     inp.type = 'file'; inp.id = 'mm-file'; inp.hidden = true; inp.accept = '.json,.zip,.cf'; inp.multiple = true;
     document.body.appendChild(inp);
@@ -1982,7 +2040,12 @@
     tsel.addEventListener('change', onTheatre);
     window.addEventListener('storage', onTheatre);
     const fb = document.querySelector('.rp-full-btn');
-    if (fb) fb.addEventListener('click', function () { if (ST.syn) return; if (mapFull()) fsAsk(); else fsLeave(); });
+    if (fb) fb.addEventListener('click', function () {
+      if (ST.syn) return;
+      /* in flight mode the button only asks for the full screen, whatever the map was: it stays full once the click of the Route Planner is over */
+      if (ST.vol) { fsAsk(); setTimeout(function () { if (ST.vol) mapFullTo(true); }, 0); return; }
+      if (mapFull()) fsAsk(); else fsLeave();
+    });
     window.addEventListener('focus', onTheatre);
     coBubble();
     RPMM.map().on('zoomend resize', layoutDepartures);

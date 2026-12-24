@@ -170,7 +170,9 @@ def _hidden_in_legend(page, sel):
 
 
 def tap(page, sel, **kw):
-    """A finger on a phone, a click on a desktop. A target hidden in the legend: the legend is unfolded, and "Manage" pressed if it takes it, the target touched, the legend put back."""
+    """A finger on a phone, a click on a desktop. #mm-vol in flight mode is the tag "In flight". A target hidden in the legend: the legend is unfolded, and "Manage" pressed if it takes it, the target touched, the legend put back."""
+    if sel == '#mm-vol' and page.evaluate("document.body.classList.contains('mm-vol')"):
+        sel = '#mm-envol'          # in flight mode the bar is gone: the tag that says so leaves the mode
     back = []
     if _hidden_in_legend(page, sel):
         back.append(open_legend(page))

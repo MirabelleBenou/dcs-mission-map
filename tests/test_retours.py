@@ -282,16 +282,16 @@ def test_day_mode(pages, size):
     tap(pg, '#mm-vol')
     assert pg.evaluate('document.querySelector("#mm-band button").dataset.mm') == 'day'          # left of ◀
     night = pg.evaluate("""() => { const q = s => getComputedStyle(document.querySelector(s)), b = document.querySelector('#mm-band [data-mm=day]'), r = b.getBoundingClientRect();
-      return { bar: q('.toolbar').backgroundColor, band: q('#mm-band').backgroundColor, tiles: q('#map .leaflet-tile-pane').filter, text: b.textContent, title: b.title, aria: b.getAttribute('aria-label'),
+      return { tag: q('#mm-envol').backgroundColor, band: q('#mm-band').backgroundColor, tiles: q('#map .leaflet-tile-pane').filter, text: b.textContent, title: b.title, aria: b.getAttribute('aria-label'),
         size: [r.width, r.height], next: document.querySelector('#mm-band [data-mm=prev]').getBoundingClientRect().left >= r.right, jour: document.body.classList.contains('mm-jour') }; }""")
-    assert night['bar'] == 'rgb(13, 8, 6)' and night['band'] != var_color(pg, '--paper-light') and night['tiles'] != 'none' and night['jour'] is False
+    assert night['tag'] == 'rgb(36, 16, 11)' and night['band'] != var_color(pg, '--paper-light') and night['tiles'] != 'none' and night['jour'] is False
     assert (night['text'], night['title'], night['aria']) == ('☀', 'Mode jour', 'Mode jour') and night['size'][0] >= 44 and night['size'][1] >= 44 and night['next']
     tap(pg, '#mm-band [data-mm=day]')
     day = pg.evaluate("""() => { const q = s => getComputedStyle(document.querySelector(s)), b = document.querySelector('#mm-band [data-mm=day]');
-      return { bar: [q('.toolbar').backgroundColor, q('.toolbar').backgroundImage], band: q('#mm-band').backgroundColor, ink: q('#mm-band .c.next b').color, tiles: q('#map .leaflet-tile-pane').filter, mapbg: q('#map').backgroundColor,
+      return { bar: q('.toolbar').display, tag: q('#mm-envol').backgroundColor, band: q('#mm-band').backgroundColor, ink: q('#mm-band .c.next b').color, tiles: q('#map .leaflet-tile-pane').filter, mapbg: q('#map').backgroundColor,
         text: b.textContent, title: b.title, aria: b.getAttribute('aria-label'), vol: document.body.classList.contains('mm-vol'), jour: document.body.classList.contains('mm-jour'),
         fiche: q('#mm-fiche').backgroundColor, panel: document.getElementById('panel').offsetParent, mapw: map.getSize().x }; }""")
-    assert day['jour'] and day['vol'] and day['bar'] == tb_plain                # the bar is the one of the page without flight mode, for the same theme
+    assert day['jour'] and day['vol'] and day['bar'] == 'none' and day['tag'] == 'rgb(232, 176, 74)'      # no bar; the tag is amber by day
     assert day['band'] == var_color(pg, '--paper-light') and day['fiche'] == var_color(pg, '--paper-light') and day['ink'] == var_color(pg, '--ink')
     assert day['tiles'] == 'none' and day['mapbg'] != 'rgb(13, 8, 6)' and day['panel'] is None and day['mapw'] == w         # same layout, no darkening
     assert (day['text'], day['title'], day['aria']) == ('☾', 'Mode nuit', 'Mode nuit')
@@ -301,8 +301,10 @@ def test_day_mode(pages, size):
     pg.wait_for_selector('#mm-band .c.next')
     assert pg.evaluate('document.body.classList.contains("mm-jour") && document.body.classList.contains("mm-vol")') and pg.evaluate("localStorage.getItem('mm_day_v1')") == '1'
     tap(pg, '#mm-band [data-mm=day]')                                           # back to the night
-    back = pg.evaluate("[getComputedStyle(document.querySelector('.toolbar')).backgroundColor, getComputedStyle(document.querySelector('#map .leaflet-tile-pane')).filter, localStorage.getItem('mm_day_v1')]")
-    assert back[0] == 'rgb(13, 8, 6)' and back[1] != 'none' and back[2] is None and not pg.evaluate('document.body.classList.contains("mm-jour")')
+    back = pg.evaluate("[getComputedStyle(document.querySelector('#mm-envol')).backgroundColor, getComputedStyle(document.querySelector('#map .leaflet-tile-pane')).filter, localStorage.getItem('mm_day_v1')]")
+    assert back[0] == 'rgb(36, 16, 11)' and back[1] != 'none' and back[2] is None and not pg.evaluate('document.body.classList.contains("mm-jour")')
+    tap(pg, '#mm-vol')                                                          # out of flight mode, the bar is the one of the page without it, for the same theme
+    assert pg.evaluate("(() => { const s = getComputedStyle(document.querySelector('.toolbar')); return [s.backgroundColor, s.backgroundImage]; })()") == tb_plain
     record('day_%dx%d' % (w, h), {'night': night, 'day': day, 'back': back})
 
 
@@ -502,15 +504,19 @@ def test_the_full_screen_in_real_chromium(pages):
 
 
 def test_the_full_screen_button_is_reachable_in_flight_mode(pages, size):
-    """The cause suspected of the 'nothing at all' of the first try-out is a button that changes nothing on the screen in flight mode: here, that it is not hidden nor covered."""
+    """In flight mode the button only shows once the system has left the full screen: then it is neither hidden nor covered, and a touch asks for the full screen again."""
     w, h, touch = size
-    pg = pages(w, h, touch)
+    pg = pages(w, h, touch, init=SPY)
     open_files(pg, ['package_caesar.json'])
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
+    assert fs(pg) == [1, 0, True] and not pg.is_visible('.rp-full-btn')           # obtained: nothing to ask
+    pg.evaluate("() => { __fs.el = null; document.dispatchEvent(new Event('fullscreenchange')); }")
     top = pg.evaluate("""() => { const b = document.querySelector('.rp-full-btn'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return { shown: getComputedStyle(b).display !== 'none', size: [r.width, r.height], hit: e === b || b.contains(e) }; }""")
+      return { shown: b.getClientRects().length > 0, size: [r.width, r.height], hit: e === b || b.contains(e) }; }""")
     assert top['shown'] and top['hit'] and top['size'][0] >= 30
+    tap(pg, '.rp-full-btn')
+    assert fs(pg) == [2, 0, True] and not pg.is_visible('.rp-full-btn')
     record('fullscreen_button_in_flight_%dx%d' % (w, h), top)
 
 
@@ -606,45 +612,27 @@ def test_the_full_screen_icon_follows_the_full_screen_in_flight_mode(pages, size
     tap(pg, '#mm-vol')                                                           # in the touch: the full screen asked, the map full, the icon "leave"
     seen['entered'] = icon_state(pg)
     assert seen['entered'] == {'pressed': 'true', 'icon': 'leave', 'full': True, 'vol': True, 'mapw': w} and fs(pg) == [base + 1, 0, True]
-    tap(pg, '.rp-full-btn')                                                      # leaves the full screen, stays in flight mode
-    seen['left'] = icon_state(pg)
-    assert seen['left']['pressed'] == 'false' and seen['left']['icon'] == 'enter' and not seen['left']['full'] and seen['left']['vol'] and seen['left']['mapw'] == w
-    assert fs(pg) == [base + 1, 1, False]
-    tap(pg, '.rp-full-btn')                                                      # a second touch: back in, in the touch
-    seen['back'] = icon_state(pg)
-    assert seen['back'] == {'pressed': 'true', 'icon': 'leave', 'full': True, 'vol': True, 'mapw': w} and fs(pg) == [base + 2, 1, True]
-    # the system leaves the full screen (Android back, Esc) in flight mode: the icon says so, the mode stays
-    pg.evaluate("() => { __fs.el = null; document.dispatchEvent(new Event('fullscreenchange')); }")
-    seen['system'] = icon_state(pg)
-    assert seen['system']['pressed'] == 'false' and seen['system']['icon'] == 'enter' and seen['system']['vol'] and fs(pg) == [base + 2, 1, False]
-    tap(pg, '.rp-full-btn')
-    assert icon_state(pg)['pressed'] == 'true' and fs(pg) == [base + 3, 1, True]
+    assert not pg.is_visible('.rp-full-btn')
+    # the system leaves the full screen (Android back, Esc) in flight mode: the button shows, its icon says so, the mode stays; a touch asks again, in the touch
+    for n in (1, 2):
+        pg.evaluate("() => { __fs.el = null; document.dispatchEvent(new Event('fullscreenchange')); }")
+        seen['system'] = icon_state(pg)
+        assert seen['system']['pressed'] == 'false' and seen['system']['icon'] == 'enter' and seen['system']['vol'] and seen['system']['mapw'] == w and fs(pg) == [base + n, 0, False]
+        assert pg.is_visible('.rp-full-btn')
+        tap(pg, '.rp-full-btn')
+        pg.wait_for_function("() => document.body.classList.contains('rp-mapfull')")
+        seen['back'] = icon_state(pg)
+        assert seen['back'] == {'pressed': 'true', 'icon': 'leave', 'full': True, 'vol': True, 'mapw': w} and fs(pg) == [base + n + 1, 0, True]
+        assert not pg.is_visible('.rp-full-btn')
     # out of flight mode: what it was before comes back (the map full or not)
     tap(pg, '#mm-vol')
     seen['after'] = icon_state(pg)
     assert not seen['after']['vol'] and seen['after']['full'] is before_full and seen['after']['pressed'] == str(before_full).lower()
-    assert seen['after']['icon'] == ('leave' if before_full else 'enter')
-    assert fs(pg) == ([base + 3, 1, True] if before_full else [base + 3, 2, False])
-    # no loop: one request per gesture, one exit per gesture (the spy counts them all)
-    assert pg.evaluate('__fs.calls.filter(c => c.startsWith("request")).length') == base + 3 and pg.evaluate('__fs.calls.filter(c => c === "exit").length') == (1 if before_full else 2)
+    assert seen['after']['icon'] == ('leave' if before_full else 'enter') and pg.is_visible('.rp-full-btn')
+    assert fs(pg) == ([base + 3, 0, True] if before_full else [base + 3, 1, False])
+    # no loop: one request per gesture, one exit per leaving (the spy counts them all)
+    assert pg.evaluate('__fs.calls.filter(c => c.startsWith("request")).length') == base + 3 and pg.evaluate('__fs.calls.filter(c => c === "exit").length') == (0 if before_full else 1)
     record('fullscreen_icon_%dx%d_%s' % (w, h, 'full' if before_full else 'notfull'), {'seen': seen, 'calls': pg.evaluate('__fs.calls')})
-
-
-def test_the_icon_after_a_system_exit_then_leaving_flight_mode(pages, size):
-    """The system left the full screen in flight mode, then flight mode closes: the map is as it was before (full or not), and nothing is requested again."""
-    w, h, touch = size
-    for before_full in (False, True):
-        pg = pages(w, h, touch, init=SPY)
-        open_files(pg, ['package_caesar.json'])
-        if before_full:
-            tap(pg, '.rp-full-btn')
-        tap(pg, '#mm-vol')
-        pg.evaluate("() => { __fs.el = null; document.dispatchEvent(new Event('fullscreenchange')); }")
-        assert icon_state(pg)['pressed'] == 'false'
-        req = pg.evaluate('__fs.req')
-        tap(pg, '#mm-vol')
-        st = icon_state(pg)
-        assert not st['vol'] and st['full'] is before_full and st['pressed'] == str(before_full).lower() and pg.evaluate('__fs.req') == req
 
 
 def test_the_icon_follows_the_map_alone_when_the_full_screen_is_refused(pages):
@@ -654,9 +642,16 @@ def test_the_icon_follows_the_map_alone_when_the_full_screen_is_refused(pages):
     pg.evaluate('__fs.reject = true')
     tap(pg, '#mm-vol')
     pg.wait_for_function('() => __fs.req === 1')
-    assert icon_state(pg)['icon'] == 'leave' and in_vol(pg)                      # the icon follows the full map of the Route Planner
+    assert icon_state(pg)['icon'] == 'leave' and in_vol(pg) and pg.is_visible('.rp-full-btn')     # refused: the button stays, the icon follows the full map of the Route Planner
+    tap(pg, '.rp-full-btn')                                                                        # refused again: still there, the map still full
+    pg.wait_for_function('() => __fs.req === 2')
+    pg.wait_for_timeout(50)
+    assert icon_state(pg)['icon'] == 'leave' and in_vol(pg) and pg.is_visible('.rp-full-btn') and pg.evaluate('__fs.exit') == 0
+    pg.evaluate('__fs.reject = false')
     tap(pg, '.rp-full-btn')
-    assert icon_state(pg)['icon'] == 'enter' and in_vol(pg) and pg.evaluate('__fs.exit') == 0
+    assert fs(pg) == [3, 0, True] and not pg.is_visible('.rp-full-btn')
+    pg.evaluate('() => new Promise(r => setTimeout(r, 0))')
+    assert icon_state(pg)['icon'] == 'leave'
     tap(pg, '#mm-vol')
     assert not in_vol(pg) and not icon_state(pg)['full']
 
@@ -667,9 +662,9 @@ def test_the_icon_without_a_full_screen_api(pages):
     open_files(pg, ['package_caesar.json'])
     tap(pg, '#mm-vol')
     assert in_vol(pg) and pg.evaluate('__fs.req') == 0 and icon_state(pg)['icon'] == 'enter'      # nothing asked: the icon follows the map of the Route Planner alone
-    tap(pg, '.rp-full-btn')
-    assert icon_state(pg)['icon'] == 'leave' and pg.evaluate('__fs.req') == 0
+    assert not pg.is_visible('.rp-full-btn')                                                       # no full screen to offer: no button in flight mode
     tap(pg, '#mm-vol')
+    assert pg.is_visible('.rp-full-btn')
     assert not in_vol(pg) and not icon_state(pg)['full']
 
 
