@@ -552,7 +552,7 @@ def test_flight_mode_opens_without_a_star(pages, size):
     assert in_vol(pg) and not toast(pg) and fs(pg) == [1, 0, True]              # red night, the full screen asked in the touch, the screen kept on
     assert empty['day'] and empty['dayAria'] == 'Mode jour' and empty['cells'] == [NONE_TEXT] and empty['cellVisible'] and empty['cellFits']
     assert not (empty['prev'] or empty['pass'] or empty['next'])
-    assert pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor") == 'rgb(13, 8, 6)' and pg.evaluate('map.getSize().x') == w
+    assert pg.evaluate("getComputedStyle(document.getElementById('mm-envol')).backgroundColor") == 'rgb(36, 16, 11)' and pg.evaluate('map.getSize().x') == w
     assert pg.evaluate('document.querySelectorAll(".mm-leg, .mm-next-ring").length') == 0
     tap(pg, '#mm-band [data-mm=day]')                                           # the button is where it was: day mode, then night again
     assert pg.evaluate('document.body.classList.contains("mm-jour")') and band_none(pg)['dayAria'] == 'Mode nuit'

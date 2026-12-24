@@ -965,7 +965,9 @@
     RPMM.map().invalidateSize({ animate: false });
   }
   /* the top of the screen in flight mode, where the bar was: the tag, the label of the sharing under it, the tag of an unreachable base map, then the state of the screen.
-     The state of the screen stays on the right and goes under the others when the screen is too narrow for both; the card of a point ends 8 px under whatever stands above it (--mm-head) */
+     The state of the screen stays on the right and goes under the others when the screen is too narrow for both; the card of a point ends 8 px under whatever stands above it (--mm-head).
+     If the tag of the base map and the state of the screen would leave it less than CARD_MIN, they wait while it is open (body.mm-card-over), unseen but still read */
+  const CARD_MIN = 160;
   function headFit() {
     if (!ST.vol) return;
     const root = document.documentElement.style, rect = function (id) { const e = $(id); return e ? e.getBoundingClientRect() : null; };
@@ -982,10 +984,15 @@
       root.setProperty('--mm-wake-top', (bottom(stack) + 8) + 'px');
       wr = w.getBoundingClientRect();
     }
-    const card = $('mm-fiche').getBoundingClientRect(), above = stack.slice(1);
-    if (w.textContent && !w.classList.contains('gone')) above.push(wr);
-    const under = above.filter(function (r) { return !card.width || (r.right + 8 > card.left && r.left < card.right + 8); });
-    root.setProperty('--mm-head', (bottom([stack[0], rect('tapmode')].concat(under)) + 8) + 'px');
+    const fe = $('mm-fiche'), card = fe.getBoundingClientRect(), label = $('mm-shst'), fb = $('fallback');
+    const over = function (r) { return r && r.height && (!card.width || (r.right + 8 > card.left && r.left < card.right + 8)); };
+    const base = bottom([stack[0], rect('tapmode')].concat([label.getBoundingClientRect()].filter(over))) + 8;
+    const passing = [fb && fb.getBoundingClientRect(), w.textContent && !w.classList.contains('gone') ? wr : null].filter(over);
+    let head = passing.length ? Math.max(base, bottom(passing) + 8) : base;
+    const wait = !!card.width && window.innerHeight - parseFloat(getComputedStyle(fe).bottom) - head < CARD_MIN;
+    document.body.classList.toggle('mm-card-over', wait);
+    if (wait) head = base;
+    root.setProperty('--mm-head', head + 'px');
   }
   function renderVol(center) {
     persistVol();
@@ -1150,12 +1157,13 @@
     ST.vol = on; ST.cfg = false;
     document.body.classList.toggle('mm-vol', on);
     btn.setAttribute('aria-pressed', String(on));
-    if (focused) (on ? tag : btn).focus({ preventScroll: true });
     fsMark();
     coBarPlace(on);
     if (on) { ST.sel = null; ST.fiche = window.innerWidth >= 720 && window.innerHeight >= 500; wakeRequest(); }       // on a small screen the card starts closed: the map keeps it
     else wakeRelease();
     RPMM.map().invalidateSize({ animate: false });
+    /* after the map has taken its new size about its centre: a change of focus makes the Route Planner resize it from its corner, and the view would creep at each round trip */
+    if (focused) (on ? tag : btn).focus({ preventScroll: true });
     renderVol(on);
     setTimeout(function () { RPMM.map().invalidateSize({ animate: false }); }, 50);
   }

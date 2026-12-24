@@ -170,6 +170,7 @@ body.mm-vol:not(.mm-jour) .mm-shst.off i { border-color: var(--mm-n-draw); backg
 /* the tag of an unreachable base map goes under them */
 body.mm-vol #fallback { left: 66px !important; top: calc(var(--mp-top) + 96px) !important; max-width: calc(100% - 76px) !important; }
 body.mm-vol:has(#mm-shst[hidden]) #fallback { top: calc(var(--mp-top) + 64px) !important; }
+body.mm-vol.mm-card-over :is(#fallback, #mm-wake) { opacity: 0 !important; pointer-events: none; }       /* the card of a point needs their room: unseen, still read */
 /* the search, open, stands under the tag and the label; what would be under its results waits until it closes */
 body.mm-vol .sr-panel { top: 86px !important; }
 body.mm-vol:has(#mm-shst[hidden]) .sr-panel { top: 54px !important; }
@@ -248,6 +249,9 @@ body.mm-vol .app { bottom: var(--mm-band, 0px) !important; }       /* --mm-band:
 .mf-charts { display: block; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-top: 1px solid var(--mm-n-line); background: var(--mm-n-press); color: var(--mm-n-mine);
   font: 700 14px var(--f-typewriter, monospace); letter-spacing: 1px; text-align: center; cursor: pointer; }
 body.mm-vol .mm-band .c.next { cursor: pointer; }
+@media (min-width: 600px) and (max-height: 439.98px) {
+  .mm-fiche { bottom: calc(var(--mm-band, 0px) + 8px); max-height: calc(100vh - var(--mm-head, 66px) - var(--mm-band, 0px) - 8px); max-height: calc(100dvh - var(--mm-head, 66px) - var(--mm-band, 0px) - 8px); }
+}
 body.mm-vol .mm-wake { top: var(--mm-wake-top, calc(var(--mp-top, 0px) + 64px)); }
 @media (max-width: 599.98px) {
   .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(var(--mm-band, 0px) + 8px);

@@ -1474,3 +1474,15 @@ def test_flight_mode_has_no_bar_and_a_tag_to_leave_it(pages, size):
     assert not pg.evaluate("document.body.classList.contains('mm-vol')") and pg.is_visible('.toolbar') and not pg.is_visible('#mm-envol')
     assert pg.evaluate("document.activeElement.id") == 'mm-vol'
 
+    # round trips leave the view where it was (the focus changes hands at each one)
+    view = "(() => { const c = map.getCenter(); return [c.lat, c.lng, map.getZoom()]; })()"
+
+    def trip():
+        for sel in ('#mm-vol', '#mm-envol'):
+            tap(pg, sel)
+            pg.wait_for_timeout(150)
+    trip()
+    before = pg.evaluate(view)
+    for _ in range(3):
+        trip()
+    assert pg.evaluate(view) == pytest.approx(before, abs=1e-3)
