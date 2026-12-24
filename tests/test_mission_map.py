@@ -149,6 +149,82 @@ def read_state(pg):
             'points': pg.evaluate('document.querySelectorAll(".mm-pt").length')}
 
 
+def legend(pg):
+    """What the legend and the map are on the screen now."""
+    return pg.evaluate("""() => { const box = e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+      const shown = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').length;
+      const m = map.getContainer().getBoundingClientRect(), s = map.getSize(), c = document.body.classList;
+      return { map: box(map.getContainer()), size: [s.x, s.y], rect: [Math.round(m.width), Math.round(m.height)], bar: Math.round(document.querySelector('.toolbar').getBoundingClientRect().bottom),
+        legend: box(document.getElementById('panel')), folded: c.contains('mm-plie'), manage: c.contains('mm-gerer'), head: document.querySelector('.mm-lg-h b').textContent,
+        lines: shown('.mm-fl'), acts: shown('[data-mm=remove], [data-mm=replace], .mm-attr'),
+        stored: __realLS.getItem('mm.mm_legend_v1'), at: ((a) => [a.x, a.y, map.getZoom()])(map.latLngToContainerPoint([35, 33])) }; }""")
+
+
+def test_the_map_takes_the_screen_and_the_legend_folds(pages, size):
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, PACKAGES + ['layer_zones.cf'])
+    st = legend(pg)
+    bottom = h - 48 if touch else h                   # a phone keeps the 48 px of the header of its drawer
+    assert st['map'] == [0, st['bar'], w, bottom] and st['size'] == st['rect'] == [w, bottom - st['bar']], st
+    assert st['head'] == '4 vols · 1 calque' and st['stored'] is None and not st['manage']
+    # the state at the start: unfolded on the right of a wide screen, folded at the bottom of a phone
+    assert st['folded'] == touch and (st['lines'] > 0) != touch
+    assert st['legend'] == ([0, h - 48, w, h] if touch else [w - 350, st['bar'] + 58, w - 10, st['legend'][3]]), st
+    _banc.press(pg, '.mm-lg-fold')
+    other = legend(pg)
+    assert other['folded'] != touch and other['map'] == st['map'] and other['at'] == st['at']          # the map neither moves nor changes
+    assert other['stored'] == (None if touch else 'true')
+    # a reload: as it was left on a wide screen, folded on a phone
+    pg = reload(pg)
+    pg.wait_for_selector('[data-mm-fl]', state='attached')
+    assert legend(pg)['folded'] is True
+    _banc.press(pg, '.mm-lg-fold')
+    st = legend(pg)
+    assert not st['folded'] and st['lines'] == 5 and st['acts'] == 0
+    if touch:
+        assert st['legend'][0] == 0 and st['legend'][2] == w and st['legend'][3] - st['legend'][1] <= .58 * h + 1
+    # "Manage" shows the rest; folding leaves it
+    _banc.press(pg, '.mm-lg-ger')
+    assert legend(pg)['manage'] and legend(pg)['acts'] == 3 * 2 + 1
+    assert pg.get_attribute('.mm-lg-ger', 'aria-pressed') == 'true'
+    _banc.press(pg, '.mm-lg-fold')
+    _banc.press(pg, '.mm-lg-fold')
+    assert not legend(pg)['manage'] and legend(pg)['acts'] == 0
+    # the boxes are the filter: a flight, then a layer, unticked and ticked again
+    for line, box, drawn in ((row('SOKOL'), '[data-mm=eye]', '.mm-trace[data-mm-flight$="|SOKOL"]'), ('[data-mm-ly] .mm-fl', '[data-mm=lyeye]', None)):
+        count = lambda: pg.evaluate("s => { let n = 0; map.eachLayer(l => n++); return s ? document.querySelectorAll(s).length : n; }", drawn)
+        before = count()
+        for on in ('false', 'true'):
+            _banc.press(pg, line + ' ' + box)
+            assert pg.get_attribute(line + ' ' + box, 'aria-pressed') == on
+            assert ('mm-off' in pg.get_attribute(line, 'class')) == (on == 'false')
+            assert (count() < before) == (on == 'false')
+
+
+def test_the_flights_and_a_bubble_clear_of_the_legend(pages, size):
+    w, h, touch = size
+    pg = open3(pages, size)
+    under = []
+    for n in PACKAGES:
+        theatre, fls = sample_flights(n)
+        under += pg.evaluate("""([th, pts]) => { const m = map.getContainer().getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect();
+          return pts.map(q => { const c = dcsToLl(th, q.x, q.y), a = map.latLngToContainerPoint([c.lat, c.lon]); return [m.left + a.x, m.top + a.y]; })
+            .filter(([x, y]) => x < m.left || x > m.right || y < m.top || y > m.bottom || (x >= p.left && x <= p.right && y >= p.top && y <= p.bottom)); }""",
+                             [theatre, [q for f in fls for q in f['points']]])
+    assert under == []                        # every point on the map at the opening, none under the legend
+    _banc.open_legend(pg)
+    lg = legend(pg)['legend']
+    x, y = (lg[0] + 40, lg[1] - 8) if touch else (lg[0] - 8, lg[1] + 60)          # next to the legend: the bubble would open on it
+    if touch:
+        pg.evaluate("([x, y]) => document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }))", [x, y])
+    else:
+        pg.mouse.click(x, y, button='right')
+    pg.wait_for_selector('.leaflet-popup')
+    pg.wait_for_function("""() => { const e = document.querySelector('.leaflet-popup'), p = document.getElementById('panel').getBoundingClientRect();
+      return [...e.querySelectorAll('.leaflet-popup-content-wrapper, .leaflet-popup-tip-container')].every(x => { const r = x.getBoundingClientRect(); return r.right <= p.left || r.bottom <= p.top; }); }""", timeout=5000)
+
+
 def test_traces_star_eye_reload(pages, size):
     pg = open3(pages, size)
     st = read_state(pg)
@@ -187,7 +263,9 @@ def test_traces_star_eye_reload(pages, size):
     assert not re.search(r'radios|payload|liveryId|callsign', raw)
     # reload: the same packages, colours, ★, hidden flights
     pg = reload(pg)
+    back = _banc.open_legend(pg)                  # the drawer of a phone is folded at each load: its lines are shown once it is unfolded
     pg.wait_for_selector('[data-mm-fl]')
+    back()
     after = read_state(pg)
     assert after == before
     record('traces_%dx%d' % size[:2], {'initial': st, 'star_caesar': t1, 'hide_sokol': t2, 'after_reload': after['traces'], 'storage_keys': keys})
@@ -229,7 +307,9 @@ def test_layer_cf(pages, size):
     assert json.loads(pg.evaluate("localStorage.getItem('route_layers_v1')"))['layers'][0]['visible'] is False
     assert pg.get_attribute('[data-mm=lyeye]', 'aria-pressed') == 'false'
     pg = reload(pg)
+    back = _banc.open_legend(pg)
     pg.wait_for_selector('[data-mm-ly]')
+    back()
     assert pg.evaluate('CF_LAYERS.map(l => [l.name, l.visible])') == [['ZONES', False]] and cf_paths(pg) == 0
     tap(pg, '[data-mm=lyeye]')
     assert cf_paths(pg) == shown
@@ -275,14 +355,17 @@ def test_layer_errors(pages, tmp_path):
 
 
 def test_controls_are_finger_sized(pages, size):
-    """On the phone, and on the wide screen too: every control of the panel is at least 44 px each way, the strip and the card too."""
+    """On the phone, and on the wide screen too: every control of the legend (unfolded, "Manage" on) is at least 44 px each way, the strip and the card too."""
     w, h, touch = size
     pg = pages(w, h, touch)
     open_files(pg, ['package_caesar.json', 'layer_zones.cf'])
     tap(pg, row('CAESAR') + ' [data-mm=pts]')
-    small = pg.evaluate("""() => [...document.querySelectorAll('#mm-panel button')].filter(b => b.offsetParent).map(b => [b.dataset.mm, b.getBoundingClientRect().width, b.getBoundingClientRect().height])
-      .filter(x => x[1] < 44 || x[2] < 44)""")
+    back = _banc.open_legend(pg, manage=True)
+    shown = pg.evaluate("""() => [...document.querySelectorAll('#panel button')].filter(b => b.offsetParent).map(b => [b.dataset.mm, b.getBoundingClientRect().width, b.getBoundingClientRect().height])""")
+    assert {'fold', 'ger', 'eye', 'star', 'pts', 'replace', 'remove', 'lyeye', 'lyrm', 'import'} <= {x[0] for x in shown}, shown      # measured, not left out because hidden
+    small = [x for x in shown if x[1] < 44 or x[2] < 44]
     assert small == [], small
+    back()
     tap(pg, '[data-mm=star]')
     tap(pg, '#mm-vol')
     small = pg.evaluate("""() => [...document.querySelectorAll('#mm-band button, #mm-fiche button, #mm-vol')].filter(b => b.offsetParent).map(b => [b.id || b.dataset.mm, b.getBoundingClientRect().width, b.getBoundingClientRect().height])
@@ -1016,6 +1099,7 @@ def test_the_layer_remove_button_looks_like_the_package_one(pages, size):
     w, h, touch = size
     pg = pages(w, h, touch)
     open_files(pg, ['package_caesar.json', 'layer_zones.cf'])
+    _banc.open_legend(pg, manage=True)          # Remove is under "Manage"
     measure = """() => { const b = document.querySelector('.mm-ly-rm'), row = b.closest('.mm-pk'), r = b.getBoundingClientRect(), q = row.getBoundingClientRect(), pn = document.getElementById('mm-panel').getBoundingClientRect();
       const ref = document.querySelector('.mm-pk-act button'), cs = getComputedStyle(b), cr = getComputedStyle(ref);
       return { text: b.textContent.trim(), left: r.left, right: r.right, width: r.width, height: r.height, rowLeft: q.left, rowRight: q.right, panelRight: pn.right,

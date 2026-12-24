@@ -68,7 +68,9 @@ def test_theatres_one_at_a_time(pages, size):
     assert pg.text_content('#mm-sec-pk .mm-sec-h small') == '1 vol'
     assert len(traces(pg)) == 1 and {t['flight'].split('|')[1] for t in traces(pg)} == {'GROM'}
     assert other_line(pg) == 'Autres théâtres : Syrie (3)'
+    back = _banc.open_legend(pg)
     btn = pg.evaluate("(b => [b.getBoundingClientRect().height, b.dataset.id])(document.querySelector('.mm-oth button'))")
+    back()
     assert btn[0] >= 44 and btn[1] == 'Syria'
     tap(pg, '.mm-oth button')                                              # its name: the map goes there, with its flights and its traces only
     assert theatre(pg) == 'Syria' and names(pg) == SYRIA_FLIGHTS
@@ -181,7 +183,9 @@ def test_one_star_per_theatre(pages, size):
     assert sorted(stored) == ['Caucasus', 'Syria'] and stored['Syria'].endswith('|CAESAR') and stored['Caucasus'].endswith('|GROM')
     assert [f['name'] for f in flights(pg) if f['mine']] == ['CAESAR']
     pg = reload(pg)                                                          # the Route Planner reopens its theatre: Syria
+    back = _banc.open_legend(pg)
     pg.wait_for_selector('[data-mm-fl]')
+    back()
     assert theatre(pg) == 'Syria' and names(pg) == SYRIA_FLIGHTS and [f['name'] for f in flights(pg) if f['mine']] == ['CAESAR']
     tap(pg, '.mm-oth button')
     assert names(pg) == CAUCASUS_ONLY and [f['name'] for f in flights(pg) if f['mine']] == ['GROM']

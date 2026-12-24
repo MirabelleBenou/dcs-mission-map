@@ -138,12 +138,47 @@ def real_keys(page):
     return sorted(page.evaluate("Array.from({ length: __realLS.length }, (_, i) => __realLS.key(i))"))
 
 
-def tap(page, sel, **kw):
-    """A finger on a phone, a click on a desktop."""
+def press(page, sel, **kw):
+    """A finger on a phone, a click on a desktop, on a target that is shown."""
     if page.mm_touch:
         page.tap(sel, **kw)
     else:
         page.click(sel, **kw)
+
+
+def open_legend(page, manage=False):
+    """The legend unfolded, "Manage" pressed too if asked, each by its button, as a user does it (for the tests that measure it, or read what it shows).
+    Returns a function that puts the legend back as it was."""
+    done = []
+    if page.evaluate("document.body.classList.contains('mm-plie')"):
+        press(page, '.mm-lg-fold')
+        done.append('.mm-lg-fold')
+    if manage and not page.evaluate("document.body.classList.contains('mm-gerer')"):
+        press(page, '.mm-lg-ger')
+        done.append('.mm-lg-ger')
+
+    def back():
+        for sel in reversed(done):
+            press(page, sel)
+    return back
+
+
+def _hidden_in_legend(page, sel):
+    """The target is in the legend, the legend stands on the map, and the target is not shown."""
+    el = page.query_selector(sel)
+    return bool(el) and not el.is_visible() and el.evaluate("e => { const p = e.closest('#panel'); return !!p && getComputedStyle(p).display !== 'none'; }")
+
+
+def tap(page, sel, **kw):
+    """A finger on a phone, a click on a desktop. A target hidden in the legend: the legend is unfolded, and "Manage" pressed if it takes it, the target touched, the legend put back."""
+    back = []
+    if _hidden_in_legend(page, sel):
+        back.append(open_legend(page))
+        if _hidden_in_legend(page, sel):
+            back.append(open_legend(page, manage=True))
+    press(page, sel, **kw)
+    for f in reversed(back):
+        f()
 
 
 def wait_idle(page):

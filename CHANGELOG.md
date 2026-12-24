@@ -9,14 +9,20 @@ Each release is a GitHub release tagged `MM-V<major>.<minor>.<patch>`:
 - **minor**: a new screen or function, or a change visible everywhere;
 - **patch**: fixes.
 
-Between two releases, the hosted version shows its build number at the bottom of the panel — `MM-V1.0.0+3` is the third update since 1.0.0. A released file shows none.
+Between two releases, the hosted version shows its build number at the bottom of the legend, under *Manage* — `MM-V1.0.0+3` is the third update since 1.0.0. A released file shows none.
 
 ## Unreleased
 
 - Opened from a mission of the Ready Room more than a week ahead, or that began more than 12 hours ago, a pilot present at it can now share packages, layers and drawings there, as within the week, and the map shows the mission's title, day and theatre; until now they could only look.
 
+**The map takes the whole screen**
+- The side panel is gone: the map fills the screen under the bar, on a computer, a tablet and a phone.
+- The legend stands on the map: one tick box per flight and per layer shows or hides it, next to the sample of its line, the star of your flight and the list of its points. *Manage* shows the files, *Replace*, *Remove* and *Rename*.
+- On a wide screen, the legend folds into its title and stays as you left it. On a phone, it is a drawer at the bottom of the map, closed when the page opens.
+- The view opens on the flights without hiding them under the legend, and a bubble opened on the map moves clear of it.
+
 **The flights on the map**
-- Your flight is drawn in black ink on a cream outline. Each other flight has its own colour, line pattern and letter, on the map, in the panel and on the point card; red and blue are left to the coalitions. In a shared mission, a flight has the same letter for everyone.
+- Your flight is drawn in black ink on a cream outline. Each other flight has its own colour, line pattern and letter, on the map, in the legend and on the point card; red and blue are left to the coalitions. In a shared mission, a flight has the same letter for everyone.
 - Your flight is always drawn above the others.
 - Flights that leave from the same airfield have their labels one under the other.
 

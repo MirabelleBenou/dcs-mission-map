@@ -3040,51 +3040,77 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 .mm-vol-btn b { font-size: 15px; }
 .mm-vol-btn[aria-pressed="true"] { background: var(--amber, #e8b04a); color: #1d2416; }
 
-/* The panel */
-#mm-panel { padding: 0 0 18px; color: var(--paper-light, #efe6d2); font-family: var(--f-ui); }
-.mm-sec { border: 1px solid rgba(200,150,60,.45); margin: 14px 16px 0; background: rgba(0,0,0,.12); }
-.mm-sec-h { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px; font: 700 15px/1 var(--f-typewriter, monospace); color: #e8b04a; letter-spacing: 1px; }
-.mm-sec-h small { margin-left: auto; font: 600 11px var(--f-ui); color: #b9ad92; letter-spacing: .5px; }
-.mm-local { margin: 14px 16px 0; padding: 10px 14px; border-left: 4px solid #7bd35a; background: rgba(79,122,58,.16); font-size: 12px; line-height: 1.5; color: #d8d0bc; }
-.mm-pk { border-top: 1px dashed rgba(200,150,60,.35); padding: 10px 14px 12px; }
-.mm-pk-h { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 11px; color: #b9ad92; letter-spacing: .4px; }
+/* The legend: #panel stands on the map, on the right under Read / Draw / Ruler; under 760 px it is a drawer at the bottom. Flight mode hides it */
+body { --mm-drawer: 0px; }
+#app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) !important; }
+/* !important: over the height the split writes on the element. No z-index of its own: the sheet of an object (.dr-sheet) passes in front of the legend */
+#app > .mapwrap { grid-column: 1; grid-row: 1; height: auto !important; border: 0; z-index: auto; }
+#app > .rp-split, #app > .ui-vsplit { display: none; }
+#panel { --mm-lg-top: calc(var(--mp-top, 60px) + 58px); position: fixed; z-index: 1000; top: var(--mm-lg-top); right: 10px; width: 340px; box-sizing: border-box; max-height: calc(var(--mm-lg-end, 100vh - 48px) - var(--mm-lg-top)); padding: 0; overflow: auto;
+  overscroll-behavior: contain; scroll-padding-top: 46px; background: rgba(24,28,17,.95); border: 1px solid rgba(200,150,60,.75); border-radius: 3px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.mm-lg-h { position: sticky; top: 0; z-index: 2; display: flex; height: 45px; box-sizing: border-box; background: #1a1f12; border-bottom: 1px solid rgba(200,150,60,.45); color: #e8b04a; font: 700 14px var(--f-typewriter, monospace); letter-spacing: .6px; }
+.mm-lg-h b { flex: 1; align-self: center; padding: 0 12px; white-space: nowrap; }
+.mm-lg-h button { min-width: 44px; padding: 0 12px; border: 0; border-left: 1px solid rgba(200,150,60,.35); background: transparent; color: #e8b04a; font: 700 11px var(--f-ui); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.mm-lg-h button[aria-pressed="true"] { background: #e8b04a; color: #1d2416; }
+.mm-lg-h .mm-lg-fold { font-size: 18px; }
+.mm-lg-fold::before { content: '▾'; }
+.mm-lg-fold[aria-expanded="true"]::before { content: '▴'; }
+#panel :focus-visible { outline: 2px solid #efe6d2; outline-offset: -3px; }
+#panel [aria-pressed="true"].mm-lg-ger:focus-visible { outline-color: #1d2416; }
+body.mm-plie #panel { width: auto; overflow: hidden; }
+body.mm-plie #mm-panel, body:is(.mm-plie, .mm-menu) .mm-lg-ger { display: none; }
+body.mm-plie .mm-lg-h { border: 0; }
+body:not(.mm-gerer, .mm-menu) #panel .mm-mg { display: none; }       /* what only "Manage" shows */
+#mm-panel { color: var(--paper-light, #efe6d2); font-family: var(--f-ui); }
+.mm-sec + .mm-sec:has(.mm-pk) { border-top: 1px solid rgba(200,150,60,.45); }
+.mm-sec-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }       /* off the screen, still read */
+.mm-local { margin: 8px; padding: 10px 14px; border-left: 4px solid #7bd35a; background: rgba(79,122,58,.16); font-size: 12px; line-height: 1.5; color: #d8d0bc; }
+.mm-pk { padding: 2px 6px 2px 0; }
+body.mm-gerer .mm-pk + .mm-pk { border-top: 1px dashed rgba(200,150,60,.35); }
+.mm-pk-h { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 2px 0 0 12px; font-size: 11px; color: #b9ad92; letter-spacing: .4px; }
 .mm-pk-h b { color: #efe6d2; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
 .mm-pk-act { margin-left: auto; display: flex; gap: 6px; }
 .mm-pk-act button, .mm-imp, .mm-ly-rm { min-height: 32px; padding: 0 10px; border: 1px solid rgba(200,150,60,.6); background: transparent; color: #e8b04a;
   font: 700 10px var(--f-ui); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
 .mm-pk-act button, .mm-ly-rm { min-height: 44px; min-width: 44px; }
 .mm-pk-act button.arm, .mm-ly-rm.arm { background: #e8b04a; color: #1d2416; }
-.mm-fl { display: flex; align-items: center; gap: 10px; margin-top: 8px; min-height: 44px; }
+.mm-fl { display: flex; align-items: center; gap: 5px; min-height: 44px; }
+body.mm-gerer #mm-sec-ly .mm-fl { flex-wrap: wrap; justify-content: flex-end; }
 .mm-sw { width: 26px; height: 6px; border-radius: 3px; flex: none; }       /* the sample of a layer; on a flight, .mm-sw is its letter square */
 .mk { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; width: 26px; flex: none; }
 .mk svg { display: block; fill: none; }
 .mk .mm-sw, .mk-sq { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 0; font: 700 13px/1 var(--f-ui); font-style: normal; }
-#mm-panel .mk .mm-sw { box-shadow: 0 0 0 1px rgba(244,236,216,.6); }
-.mm-fl-x { min-width: 0; }
+#mm-panel .mk .mm-sw, .mm-fl > .mm-sw { box-shadow: 0 0 0 1px rgba(244,236,216,.6); }
+.mm-fl-x { flex: 1 1 110px; min-width: 0; line-height: 1.25; }
+.mm-off :is(.mk, .mm-sw, .mm-fl-x) { opacity: .45; }
 .mm-fl-n { font: 700 14px var(--f-typewriter, monospace); color: #efe6d2; letter-spacing: 1px; overflow-wrap: anywhere; }
 .mm-fl-t { font-size: 11px; color: #b9ad92; }
-.mm-fl-b { margin-left: auto; display: flex; gap: 4px; flex: none; }
-.mm-fl-b button { width: 44px; height: 44px; border: 1px solid rgba(200,150,60,.5); background: transparent; color: #e8b04a; font-size: 16px; cursor: pointer; }
-.mm-fl-b button.on { background: #e8b04a; color: #1d2416; }
-.mm-fl-b button.off { color: #6d6655; border-color: #4a463c; }
+.mm-fl-b { display: flex; gap: 4px; flex: none; }
+.mm-fl button { width: 44px; height: 44px; flex: none; padding: 0; border: 0; background: transparent; color: #e8b04a; font-size: 16px; cursor: pointer; }
+.mm-fl button[data-mm="star"] { font-size: 19px; }
+.mm-fl button[data-mm="star"]:not(.on) { color: #7d7459; }
+.mm-fl .mm-box { display: grid; place-items: center; }
+.mm-box::before { content: '✓'; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid #e8b04a; border-radius: 2px; background: #e8b04a; color: #1d2416; font: 900 14px/16px var(--f-ui); }
+.mm-box.off::before { content: ''; border-color: #8a8068; background: transparent; }
+.mm-no { width: 44px; flex: none; }
 .mm-fl-b button:disabled { opacity: .35; cursor: default; }
-.mm-fl-b .mm-ly-rm { width: auto; height: auto; min-height: 44px; min-width: 44px; padding: 0 10px; border-color: rgba(200,150,60,.6); font: 700 10px var(--f-ui); letter-spacing: 1px; }
-.mm-pts { width: 100%; margin-top: 6px; border-collapse: collapse; font: 400 12px var(--f-typewriter, monospace); color: #d8d0bc; }
+.mm-fl-b .mm-ly-rm { width: auto; height: auto; min-height: 44px; min-width: 44px; padding: 0 10px; border: 1px solid rgba(200,150,60,.6); font: 700 10px var(--f-ui); letter-spacing: 1px; }
+.mm-pts { width: calc(100% - 49px); margin: 0 0 6px 49px; border-collapse: collapse; font: 400 12px var(--f-typewriter, monospace); color: #d8d0bc; }
 .mm-pts th { text-align: left; font: 700 10px var(--f-ui); letter-spacing: 1px; color: #b9ad92; padding: 4px 4px; border-bottom: 1px solid rgba(200,150,60,.35); }
 .mm-pts th.r { text-align: right; }
 .mm-pts td { padding: 5px 4px; border-bottom: 1px dotted rgba(200,150,60,.2); }
 .mm-pts td.r { text-align: right; white-space: nowrap; }
 .mm-oth { margin: 0; padding: 8px 14px 12px; border-top: 1px dashed rgba(200,150,60,.35); font-size: 11px; color: #b9ad92; letter-spacing: .4px; line-height: 44px; }
 .mm-oth button { min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: #e8b04a; font: 700 11px var(--f-ui); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; text-decoration: underline; }
-.mm-imp { display: block; width: calc(100% - 32px); margin: 14px 16px 0; min-height: 44px; font-size: 11px; }
+.mm-imp { display: block; width: calc(100% - 16px); margin: 8px; min-height: 44px; font-size: 11px; }
 .mm-note { margin: 6px 16px 0; font-size: 11px; color: #9c917a; line-height: 1.45; }
 .toolbar .mm-picto { flex: none; width: 24px; height: 24px; margin-right: -4px; }
 .toolbar.tb-st7 .mm-picto { margin-right: 2px; }       /* the step of the bar that shows the short title: the pictogram stands 6 px off it */
 .mm-signature { margin: 18px 16px 0; text-align: center; font: 500 12px var(--f-ui); letter-spacing: 2.5px; text-transform: uppercase; color: #C9A64A; }
 .mm-signature img { vertical-align: -4px; margin-right: 8px; }
-.mm-foot { margin: 14px 16px 0; font: 600 10px var(--f-ui); letter-spacing: .8px; color: #8a8068; overflow-wrap: anywhere; }
-.mm-attr { margin: 4px 16px 16px; font: 400 10px var(--f-ui); color: #8a8068; overflow-wrap: anywhere; }
-.mm-attr a { color: #b9ad92; }
+.mm-foot { margin: 14px 16px 0; font: 600 10px var(--f-ui); letter-spacing: .8px; color: #9c917a; overflow-wrap: anywhere; }
+.mm-attr { margin: 4px 16px 16px; font: 400 10px var(--f-ui); color: #9c917a; overflow-wrap: anywhere; }
+.mm-attr a { display: block; min-height: 44px; color: #b9ad92; }
 
 /* Shared through the Squadron Ready Room: the pill of the bar, the band of the mission, the packages one by one, the choice of a mission */
 .mm-share { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; margin: 0 6px; border: 1px solid #4f7a3a;
@@ -3102,7 +3128,7 @@ body.mm-vol .mm-share.off i { background: #e8b04a; }
   .mm-share span { display: none; }
   .mm-share { padding: 0 9px; margin: 0 2px; }
 }
-.mm-mission { margin: 14px 16px 0; padding: 10px 14px; border-left: 4px solid #7bd35a; background: rgba(79,122,58,.16); font-size: 12px; line-height: 1.5; color: #d8d0bc; }
+.mm-mission { padding: 10px 14px; border-left: 4px solid #7bd35a; background: rgba(79,122,58,.16); font-size: 12px; line-height: 1.5; color: #d8d0bc; }
 .mm-mission b { display: block; font: 700 14px var(--f-typewriter, monospace); color: #efe6d2; letter-spacing: .5px; overflow-wrap: anywhere; }
 .mm-mission.err { border-left-color: #d4553f; background: rgba(168,53,36,.18); }
 .mm-mission-bt { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -3111,11 +3137,12 @@ body.mm-vol .mm-share.off i { background: #e8b04a; }
 .mm-mien { padding: 2px 6px; border: 1px solid #e8b04a; color: #e8b04a; font: 700 10px var(--f-ui); letter-spacing: 1px; white-space: nowrap; }
 .mm-pk-t::after { content: ' ·'; }
 .mm-pk-n { min-width: 0; overflow-wrap: anywhere; }
-.mm-pk.mm-autre { opacity: .55; }
-.mm-pk-o, .mm-pk-bad { margin: 8px 0 0; font-size: 11px; line-height: 1.45; color: #b9ad92; }
+.mm-pk.mm-autre { opacity: .75; }
+.mm-pk-o, .mm-pk-bad { margin: 0; padding: 4px 12px 8px; font-size: 11px; line-height: 1.45; color: #b9ad92; }
 .mm-pk-bad { color: #e07a62; }
 .mm-ren-in { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 8px; border: 1px solid #e8b04a; background: rgba(0,0,0,.25); color: #efe6d2; font: 400 13px var(--f-typewriter, monospace); }
 .mm-ren-in[aria-invalid="true"] { border-color: #d4553f; }
+.mm-fl-b :is([data-mm="ren-ok"], [data-mm="ren-no"]), .mm-fl-b .mm-ren-bt { border: 1px solid rgba(200,150,60,.6); }
 .mm-fl-b .mm-ren-bt { width: auto; padding: 0 10px; font: 700 10px var(--f-ui); letter-spacing: 1px; text-transform: uppercase; }
 .mm-msn { display: block; width: calc(100% - 32px); margin: 10px 16px 0; padding: 10px 14px; border: 1px solid rgba(200,150,60,.6); background: rgba(0,0,0,.12); color: #efe6d2;
   text-align: left; cursor: pointer; min-height: 44px; font-family: var(--f-ui); }
@@ -3124,6 +3151,15 @@ body.mm-vol .mm-share.off i { background: #e8b04a; }
 .mm-msn-d, .mm-msn-c { margin-top: 3px; font-size: 11px; color: #b9ad92; letter-spacing: .4px; }
 .mm-msn .mm-next { display: inline-block; margin-left: 10px; padding: 2px 6px; border: 1px solid #7bd35a; color: #cfe3b8; font: 700 10px var(--f-ui); letter-spacing: 1px; vertical-align: 2px; }
 .mm-none { margin-top: 14px; }
+
+@media (max-width: 759.98px) {
+  body { --mm-drawer: calc(48px + env(safe-area-inset-bottom, 0px)); }
+  body:not(.mm-vol) #toast { bottom: calc(var(--mm-drawer) + 8px); }
+  #panel { top: auto; left: 0; right: 0; bottom: var(--ui-kb-bottom, 0px); width: auto; max-height: 58vh; max-height: 58dvh; padding-bottom: env(safe-area-inset-bottom, 0px); border-width: 2px 0 0; border-radius: 0; }
+  .mm-lg-h { height: 46px; }       /* with the border of the drawer: 48 px */
+  .mm-lg-fold::before { content: '▴'; }
+  .mm-lg-fold[aria-expanded="true"]::before { content: '▾'; }
+}
 
 /* The labels of the points on the map */
 .mm-lbl { background: rgba(240,232,214,.92) !important; border: 1px solid #222 !important; border-radius: 0 !important; box-shadow: none !important;
@@ -3141,7 +3177,7 @@ body.mm-vol:not(.mm-jour) .mk-sq { box-shadow: 0 0 0 1.5px var(--mm-n-bg); }
 body { --mm-n-bg: #0d0806; --mm-n-text: #e04d2d; --mm-n-label: #d84a2c; --mm-n-mine: #ff3a1a; --mm-n-other: #b8462a; --mm-n-draw: #d85c18; --mm-n-line: #3a1d15; --mm-n-grid: #2a130d;
   --mm-n-press: #24100b; --mm-n-coast: #a23e25; --mm-thr: #c8102e; }       /* --mm-thr: the red of the threats by day */
 .mm-band { display: none; }
-body.mm-vol .rp-split, body.mm-vol #panel { display: none !important; }
+body.mm-vol #panel { display: none !important; }
 body.mm-vol:not(.mm-jour) #map .leaflet-tile-pane { filter: grayscale(1) contrast(1.25) brightness(.07) sepia(1) hue-rotate(-38deg) saturate(5); }
 body.mm-vol:not(.mm-jour) #map { background: var(--mm-n-bg) !important; }
 body.mm-vol:not(.mm-jour) .toolbar { background: var(--mm-n-bg) !important; border-color: var(--mm-n-line) !important; }
@@ -3186,13 +3222,9 @@ body.mm-vol .mm-wake.gone, body.mm-vol .mm-wake:empty { opacity: 0; pointer-even
   body.mm-vol .mm-band .c.prev, body.mm-vol .mm-band .c.after { display: none; }
   body.mm-vol .mm-band .c.next b { font-size: 24px; }
 }
-body:not(.mm-vol) .app { bottom: 0 !important; }
-body.mm-vol .app { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; bottom: var(--mm-band, 0px) !important; }       /* --mm-band: the height of the strip, measured by mm.js, safe area included */
-/* the Route Planner's wide layout puts the map in a third column behind a splitter: in flight mode the map takes the whole width */
-body.mm-vol .app.ui-cols { grid-template-columns: minmax(0, 1fr) !important; }
-body.mm-vol .app.ui-cols > .ui-cols-r { grid-column: 1 !important; grid-row: 1 !important; }
-body.mm-vol .ui-vsplit { display: none !important; }
-body.mm-vol .mapwrap { height: auto !important; border: 0 !important; }
+body:not(.mm-vol) .app { bottom: var(--mm-drawer) !important; }
+body:not(.mm-vol):is(.rp-mapfull, .rp-kbmap) .app { bottom: 0 !important; }       /* the Route Planner has hidden the panel: the map takes the drawer's header back */
+body.mm-vol .app { bottom: var(--mm-band, 0px) !important; }       /* --mm-band: the height of the strip, measured by mm.js, safe area included */
 /* The card of the selected point (flight mode) */
 .mm-fiche { position: fixed; right: 12px; bottom: calc(var(--mm-band, 0px) + 12px); z-index: 1200; width: 400px; max-width: calc(100vw - 24px);
   background: color-mix(in srgb, var(--mm-n-bg) 95%, transparent); border: 2px solid var(--mm-n-label); color: var(--mm-n-text); font-family: var(--f-ui);
@@ -24260,7 +24292,7 @@ e)}finally{URL.revokeObjectURL(e)}}else globalThis.eval(n)}var dC=class{construc
 </script>
 
 <script data-profile-add="js">
-window.MM_BUILD = Object.freeze({ version: "MM-V1.2.1+6", dev: 6 });
+window.MM_BUILD = Object.freeze({ version: "MM-V1.2.1+7", dev: 7 });
 window.MM_BUILD_MARK = function (el) { el.setAttribute("data-dev-build", ""); };
 
 window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMzYwIiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjM2MCI+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTc4IiBmaWxsPSIjQzlBNjRBIi8+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTUyIiBmaWxsPSIjMjYzODVGIi8+CjxnIGZpbGw9IiNDOUE2NEEiPjxwYXRoIGQ9Ik0xMzQuMCwxNjkuMCBRODYuNywxNDMuNiAzOS41LDE3MS4zIFE4Ni43LDE4OS4yIDEzNC4wLDE5OS40IFoiLz48cGF0aCBkPSJNMTM0LjAsMTk1LjAgUTEwMS4xLDE4My44IDY4LjIsMjE0LjYgUTEwMS4xLDIxOS44IDEzNC4wLDIxOS4wIFoiLz48cGF0aCBkPSJNMjI2LjAsMTY5LjAgUTI3My4zLDE0My42IDMyMC41LDE3MS4zIFEyNzMuMywxODkuMiAyMjYuMCwxOTkuNCBaIi8+PHBhdGggZD0iTTIyNi4wLDE5NS4wIFEyNTguOSwxODMuOCAyOTEuOCwyMTQuNiBRMjU4LjksMjE5LjggMjI2LjAsMjE5LjAgWiIvPjwvZz4KPHBhdGggZD0iTTE4MC4wMCw5Ni4wMCBMMTk4LjgxLDE1MC4xMSBMMjU2LjA4LDE1MS4yOCBMMjEwLjQzLDE4NS44OSBMMjI3LjAyLDI0MC43MiBMMTgwLjAwLDIwOC4wMCBMMTMyLjk4LDI0MC43MiBMMTQ5LjU3LDE4NS44OSBMMTAzLjkyLDE1MS4yOCBMMTYxLjE5LDE1MC4xMSBaIiBmaWxsPSIjQzlBNjRBIiBzdHJva2U9IiMyNjM4NUYiIHN0cm9rZS13aWR0aD0iMTAiIHBhaW50LW9yZGVyPSJzdHJva2UiLz4KPC9zdmc+Cg==" });
@@ -24281,7 +24313,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
   const NIGHT = { mine: '#ff3a1a', other: '#b8462a', edge: '#0d0806', label: '#d84a2c', grid: '#2a130d', coast: '#a23e25' };
   const MAX_ITEMS = 30;                 // packages and opened layers together
   const ARM_MS = 3000;                  // the second touch of Remove must come within this
-  const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1' };
+  const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1', legend: 'mm_legend_v1' };
   const FLINES = ['mgrs', 'geo', 'leg', 'diss', 'alt'];        // the lines of the point card, as the data-f of fiche()
   const FORMATS = ['dcs-flight-package-v2', 'dcs-flight-package-v1'];
   const THEMES = ['cw-nato', 'cw-soviet', 'modern-nato', 'modern-east'];       // the themes Mission Map offers, of those the list of the Route Planner holds
@@ -24335,7 +24367,8 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       'share.maybe': 'Inscrit « peut-être » : tu vois les dépôts, tu n\'en fais pas ; ton dessin reste sur cet écran.',
       'share.denied': 'Réservé aux inscrits de la mission.', 'share.big': 'Fichier trop gros : 10 Mio au plus.',
       'share.later': 'Partage interrompu : réessaie à son retour.', 'share.lost': 'Partage interrompu : la carte garde ce qu\'elle a.',
-      'share.back': 'Partage rétabli.', 'share.session': 'Session expirée : recharge la page.'
+      'share.back': 'Partage rétabli.', 'share.session': 'Session expirée : recharge la page.',
+      'n.ly.1': '{n} calque', 'n.ly.n': '{n} calques', 'lg.manage': 'Gérer', 'lg.fold': 'Replier la légende', 'lg.unfold': 'Déplier la légende', 'lg.name': 'Légende', 'lg.menu': 'Missions'
     },
     en: {
       'brand.main': 'MISSION MAP', 'brand.short': 'M·M', 'brand.sub': 'THE MISSION MAP',
@@ -24375,7 +24408,8 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       'share.maybe': 'Signed up as "maybe": you see what is shared, you cannot share; your drawing stays on this screen.',
       'share.denied': 'For the pilots signed up for the mission.', 'share.big': 'File too large: 10 MiB at most.',
       'share.later': 'Sharing interrupted: try again when it is back.', 'share.lost': 'Sharing interrupted: the map keeps what it has.',
-      'share.back': 'Sharing back.', 'share.session': 'Session expired: reload the page.'
+      'share.back': 'Sharing back.', 'share.session': 'Session expired: reload the page.',
+      'n.ly.1': '{n} layer', 'n.ly.n': '{n} layers', 'lg.manage': 'Manage', 'lg.fold': 'Fold the legend', 'lg.unfold': 'Unfold the legend', 'lg.name': 'Legend', 'lg.menu': 'Missions'
     }
   };
   function tr(k, a) {
@@ -25012,7 +25046,55 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
   function fitAll() {
     const pts = [];
     shownFlights().forEach(function (f) { if (!f.noRoute && !isHidden(f)) f.ll.forEach(function (ll) { pts.push(ll); }); });
-    if (pts.length) RPMM.map().fitBounds(pts, { padding: [30, 30], animate: false });
+    if (pts.length) RPMM.map().fitBounds(pts, { paddingTopLeft: [30, 30], paddingBottomRight: [30 + legendRight(), 30], animate: false });
+  }
+
+  /* ---------- the legend: #panel, standing on the map. Folded or not (on a wide screen as it was left, written by the gesture alone), "Manage" or not ---------- */
+  const LG = { folded: false, manage: false };
+  const NARROW = window.matchMedia('(max-width: 759.98px), (max-height: 499.98px)');       // a phone, upright or on its side
+  function legendMenu() { return SH.mode === 'choose' || !!SH.denied; }
+  /* what a page or a new format starts with: a choice of a mission and a refusal are open; otherwise folded on a phone, as it was left on a wide screen */
+  function legendReset() {
+    LG.folded = !legendMenu() && (NARROW.matches || lsGet(KEYS.legend) === true);
+    LG.manage = false;
+    legendRender();
+  }
+  function nOf(what, n) { return tr('n.' + what + ((RPMM.lang() === 'fr' ? n < 2 : n === 1) ? '.1' : '.n'), { n: n }); }
+  function legendRender() {
+    const c = document.body.classList, menu = legendMenu(), head = document.querySelector('.mm-lg-h'), ger = head.querySelector('.mm-lg-ger'), fold = head.querySelector('.mm-lg-fold');
+    const name = tr(LG.folded ? 'lg.unfold' : 'lg.fold');
+    c.toggle('mm-plie', LG.folded); c.toggle('mm-gerer', LG.manage); c.toggle('mm-menu', menu);
+    $('panel').setAttribute('aria-label', tr('lg.name'));
+    head.querySelector('b').textContent = !SH.decided ? '' : menu ? tr('lg.menu') : nOf('fl', shownFlights().length) + ' · ' + nOf('ly', RPMM.layers().length);
+    ger.textContent = tr('lg.manage'); ger.setAttribute('aria-pressed', String(LG.manage));
+    fold.setAttribute('aria-expanded', String(!LG.folded)); fold.setAttribute('aria-label', name); fold.title = name;
+  }
+  /* the width of the map that the legend covers on its right: none when it is folded, hidden, or a drawer (as wide as the map) */
+  function legendRight() {
+    const p = $('panel').getBoundingClientRect(), m = RPMM.map().getContainer().getBoundingClientRect();
+    return !LG.folded && p.width > 0 && p.left > m.left ? Math.max(0, m.right - p.left) : 0;
+  }
+  /* where the legend has to end on a wide screen (read by mm.css): above the "i" of the credits and the MGRS strip of the bottom right corner, and above the drawing bar */
+  function legendRoom() {
+    const box = RPMM.map().getContainer(), corner = box.querySelector('.leaflet-bottom.leaflet-right'), tools = $('dr-ui');
+    let end = box.getBoundingClientRect().bottom;
+    if (corner && corner.offsetHeight) end = corner.getBoundingClientRect().top;
+    if (tools && tools.offsetHeight) end = Math.min(end, tools.getBoundingClientRect().top);
+    $('panel').style.setProperty('--mm-lg-end', Math.floor(end - 8) + 'px');
+  }
+  /* the content is written anew: the header follows, and the keyboard stays on the button it was on (on the header when that button is gone) */
+  function put(h) {
+    const body = $('mm-body'), was = body.contains(document.activeElement) ? document.activeElement : null;
+    body.innerHTML = h;
+    legendRender();
+    if (!was) return;
+    const now = was.id ? $(was.id) : Array.from(body.querySelectorAll('[data-mm]')).find(function (b) { return ['mm', 'key', 'id', 'ev', 'occ'].every(function (k) { return b.dataset[k] === was.dataset[k]; }); });
+    (now || document.querySelector(LG.folded || legendMenu() ? '.mm-lg-fold' : '.mm-lg-ger')).focus({ preventScroll: true });
+  }
+  /* the tick box of a line (the eye of before): it shows or hides a flight or a layer */
+  function boxHtml(act, attr, id, on, name) {
+    const t = tr('fl.eye');
+    return '<button type="button" data-mm="' + act + '" ' + attr + '="' + mmEsc(id) + '" class="mm-box' + (on ? '' : ' off') + '" aria-pressed="' + on + '" title="' + mmEsc(t) + '" aria-label="' + mmEsc(t + ' · ' + name) + '"></button>';
   }
 
   /* ---------- the panel ---------- */
@@ -25027,35 +25109,33 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
   function panel() {
     if (!SH.decided) return;
     ST.lsig = layersSig();
-    if (SH.mode === 'choose') { $('mm-body').innerHTML = chooseHtml(); return; }
-    if (SH.mode === 'shared' && SH.denied) { $('mm-body').innerHTML = deniedHtml(); return; }
+    if (SH.mode === 'choose') { put(chooseHtml()); return; }
+    if (SH.mode === 'shared' && SH.denied) { put(deniedHtml()); return; }
     const shared = SH.mode === 'shared', byMission = shared && !!SH.theatre;
-    const here = byMission ? ST.pk : shared ? ST.pk.filter(function (p) { return p.bad || p.theatre === curTh(); }) : pkHere(), nFl = shownFlights().length, one = RPMM.lang() === 'fr' ? nFl < 2 : nFl === 1;
-    let h = shared ? bandHtml() : '<p class="mm-local">' + mmEsc(tr('local')) + (atShare() ? '<span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.mine.bt')) + '</button></span>' : '') + '</p>';
-    h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(tr(one ? 'n.fl.1' : 'n.fl.n', { n: nFl })) + '</small></div>';
+    const here = byMission ? ST.pk : shared ? ST.pk.filter(function (p) { return p.bad || p.theatre === curTh(); }) : pkHere();
+    let h = shared ? bandHtml() : '<p class="mm-local' + (atShare() ? '' : ' mm-mg') + '">' + mmEsc(tr('local')) + (atShare() ? '<span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.mine.bt')) + '</button></span>' : '') + '</p>';
+    h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(nOf('fl', shownFlights().length)) + '</small></div>';
     here.forEach(function (p) {
       const arm = armed('pk:' + p.id), other = isOther(p);
       if (shared) {
         const d = p.dep;
-        h += '<div class="mm-pk' + (other ? ' mm-autre' : '') + '" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(d.mien ? tr('share.you') : callsign(d.par && d.par.nom)) + '</b><span class="mm-pk-t">' + mmEsc(p.openedAt) +
-          '</span><span class="mm-pk-n">' + mmEsc(p.file) + '</span>' + (d.mien ? '<span class="mm-mien">' + mmEsc(tr('share.mine')) + '</span>' : '') +
-          (d.mien || d.peut_retirer ? '<span class="mm-pk-act">' +
+        h += '<div class="mm-pk' + (other ? ' mm-autre' : '') + '" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(d.mien ? tr('share.you') : callsign(d.par && d.par.nom)) + '</b><span class="mm-pk-t mm-mg">' + mmEsc(p.openedAt) +
+          '</span><span class="mm-pk-n mm-mg">' + mmEsc(p.file) + '</span>' + (d.mien ? '<span class="mm-mien">' + mmEsc(tr('share.mine')) + '</span>' : '') +
+          (d.mien || d.peut_retirer ? '<span class="mm-pk-act mm-mg">' +
             (d.mien ? '<button type="button" data-mm="replace" data-id="' + mmEsc(p.id) + '">' + mmEsc(tr('act.replace')) + '</button>' : '') +
             (d.peut_retirer ? '<button type="button" data-mm="remove" data-id="' + mmEsc(p.id) + '" class="' + (arm ? 'arm' : '') + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '') + '</span>' : '') + '</div>';
         if (p.bad) h += '<p class="mm-pk-bad">' + mmEsc(p.bad) + '</p>';
         if (other) h += '<p class="mm-pk-o">' + mmEsc(tr('share.other', { theatre: thLabel(p.theatre) })) + '</p>';
-      } else h += '<div class="mm-pk" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(p.file) + '</b><span>' + mmEsc(p.openedAt) + '</span><span class="mm-pk-act">' +
+      } else h += '<div class="mm-pk" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h mm-mg"><b>' + mmEsc(p.file) + '</b><span>' + mmEsc(p.openedAt) + '</span><span class="mm-pk-act">' +
         '<button type="button" data-mm="replace" data-id="' + mmEsc(p.id) + '">' + mmEsc(tr('act.replace')) + '</button>' +
         '<button type="button" data-mm="remove" data-id="' + mmEsc(p.id) + '" class="' + (arm ? 'arm' : '') + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button></span></div>';
       (other ? [] : p.fl).forEach(function (f) {
         const off = ST.hidden.has(f.key), mine = f.key === ST.mine, open = ST.open.has(f.key);
-        h += '<div class="mm-fl" data-mm-fl="' + mmEsc(f.key) + '">' + sampleHtml(f, false, 'mk') + '<span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(f.name) + '</span><br><span class="mm-fl-t">' +
+        h += '<div class="mm-fl' + (off ? ' mm-off' : '') + '" data-mm-fl="' + mmEsc(f.key) + '">' + (f.noRoute ? '<span class="mm-no"></span>' : boxHtml('eye', 'data-key', f.key, !off, f.name)) + sampleHtml(f, false, 'mk') + '<span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(f.name) + '</span><br><span class="mm-fl-t">' +
           mmEsc(f.type ? f.n + '× ' + f.type : f.n + '×') + ' · ' + mmEsc(f.noRoute ? tr('fl.noroute') : f.tp[0] + ' → ' + f.tp[f.tp.length - 1]) + '</span></span>';
         if (f.noRoute) h += '</div>';
-        else h += '<span class="mm-fl-b">' +
-          '<button type="button" data-mm="star" data-key="' + mmEsc(f.key) + '" class="' + (mine ? 'on' : '') + '" aria-pressed="' + mine + '" title="' + mmEsc(tr('fl.mine')) + '">★</button>' +
-          '<button type="button" data-mm="eye" data-key="' + mmEsc(f.key) + '" class="' + (off ? 'off' : '') + '" aria-pressed="' + !off + '" title="' + mmEsc(tr('fl.eye')) + '">' + (off ? '◌' : '●') + '</button>' +
-          '<button type="button" data-mm="pts" data-key="' + mmEsc(f.key) + '" aria-expanded="' + open + '" title="' + mmEsc(tr('fl.pts')) + '">' + (open ? '▾' : '▸') + '</button></span></div>';
+        else h += '<button type="button" data-mm="star" data-key="' + mmEsc(f.key) + '" class="' + (mine ? 'on' : '') + '" aria-pressed="' + mine + '" title="' + mmEsc(tr('fl.mine')) + '">★</button>' +
+          '<button type="button" data-mm="pts" data-key="' + mmEsc(f.key) + '" aria-expanded="' + open + '" title="' + mmEsc(tr('fl.pts')) + '">' + (open ? '▾' : '▸') + '</button></div>';
         if (open && !f.noRoute) {
           h += '<table class="mm-pts"><tr><th>' + mmEsc(tr('th.n')) + '</th><th>' + mmEsc(tr('th.pt')) + '</th><th class="r">' + mmEsc(tr('th.alt')) + '</th><th class="r">' + mmEsc(tr('th.t')) + '</th></tr>';
           f.points.forEach(function (q, i) { h += '<tr><td>' + i + '</td><td>' + mmEsc(q.name) + '</td><td class="r">' + mmEsc(altTxt(q)) + '</td><td class="r">' + mmEsc(f.tp[i]) + '</td></tr>'; });
@@ -25076,22 +25156,20 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       const drawn = l.source && l.source.kind === 'drawn', mine = l === mineL, arm = armed((mine ? 'dr:' : 'ly:') + l.id);
       const it = l.items.find(function (x) { return typeof x.color === 'string'; });
       const dep = shared ? SH.layerDep.get(l.id) : null, ren = SH.ren && l === mineL;
-      const eye = '<button type="button" data-mm="lyeye" data-id="' + mmEsc(l.id) + '" class="' + (l.visible ? '' : 'off') + '" aria-pressed="' + !!l.visible + '" title="' + mmEsc(tr('fl.eye')) + '">' + (l.visible ? '●' : '◌') + '</button>';
+      const eye = ren ? '<span class="mm-no"></span>' : '<span class="mm-fl-b">' + boxHtml('lyeye', 'data-id', l.id, !!l.visible, l.name) + '</span>';
       const rm = shared ? (mine || (!drawn && dep && dep.peut_retirer)) : !drawn;
-      h += '<div class="mm-pk" data-mm-ly="' + mmEsc(l.id) + '"><div class="mm-fl"><span class="mm-sw" style="background:' + mmEsc(it ? it.color : '#8a1c12') + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(l.name) + '</span><br>' +
+      h += '<div class="mm-pk" data-mm-ly="' + mmEsc(l.id) + '"><div class="mm-fl' + (l.visible ? '' : ' mm-off') + '">' + eye + '<span class="mm-sw" style="background:' + mmEsc(it ? it.color : '#8a1c12') + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(l.name) + '</span><br>' +
         (ren ? '<input type="text" id="mm-ren" class="mm-ren-in" maxlength="120" autocomplete="off" spellcheck="false" aria-label="' + mmEsc(tr('share.rename')) + '" value="' + mmEsc(SH.ren.value) + '">'
           : '<span class="mm-fl-t">' + mmEsc(drawn ? (l === mineL ? SH.dr.nom : tr('src.drawn')) : l.source.file) + '</span>') +
         '</span><span class="mm-fl-b">' +
         (ren ? '<button type="button" data-mm="ren-ok" title="OK" aria-label="OK">✓</button><button type="button" data-mm="ren-no" title="' + mmEsc(tr('f.close')) + '" aria-label="' + mmEsc(tr('f.close')) + '">✕</button>'
-          : eye + (l === mineL ? '<button type="button" class="mm-ren-bt" data-mm="rename">' + mmEsc(tr('share.rename')) + '</button>' : '') +
-            (rm ? '<button type="button" class="mm-ly-rm ' + (arm ? 'arm' : '') + '" data-mm="' + (mine ? 'drrm' : 'lyrm') + '" data-id="' + mmEsc(l.id) + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '')) +
+          : (l === mineL ? '<button type="button" class="mm-ren-bt mm-mg" data-mm="rename">' + mmEsc(tr('share.rename')) + '</button>' : '') +
+            (rm ? '<button type="button" class="mm-ly-rm mm-mg ' + (arm ? 'arm' : '') + '" data-mm="' + (mine ? 'drrm' : 'lyrm') + '" data-id="' + mmEsc(l.id) + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '')) +
         '</span></div></div>';
     });
     h += '</div>' + (shared && !SH.present ? '<p class="mm-note mm-maybe">' + mmEsc(tr('share.maybe')) + '</p>'
-      : '<button type="button" class="mm-imp" data-mm="import">' + mmEsc(tr(shared ? 'share.import' : 'import')) + '</button>') + '<p class="mm-note">' + mmEsc(tr('readonly')) + '</p>';
-    const hadFocus = document.activeElement && document.activeElement.id === 'mm-ren';
-    $('mm-body').innerHTML = h;
-    if (hadFocus) { const i = $('mm-ren'); if (i) i.focus(); }
+      : '<button type="button" class="mm-imp" data-mm="import">' + mmEsc(tr(shared ? 'share.import' : 'import')) + '</button>') + '<p class="mm-note mm-mg">' + mmEsc(tr('readonly')) + '</p>';
+    put(h);
   }
   function scheduleRender() {
     if (ST.rt || layersSig() === ST.lsig) return;
@@ -25286,28 +25364,43 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     return { left: Math.min.apply(null, parts.map(function (r) { return r.left; })), top: Math.min.apply(null, parts.map(function (r) { return r.top; })),
       right: Math.max.apply(null, parts.map(function (r) { return r.right; })), bottom: Math.max.apply(null, parts.map(function (r) { return r.bottom; })) };
   }
+  /* what stands over the map that a bubble has to clear: in flight mode the card of a point (for the coordinates bubble only), otherwise the unfolded legend, to its left
+     when it is on the side, above it when it is a drawer */
+  function coObstacle(pop, map) {
+    if (ST.vol) {
+      const fe = $('mm-fiche');
+      return fe && !fe.hidden && String(pop.options.className).split(/\s+/).indexOf('co-popup') >= 0 ? { r: fe.getBoundingClientRect(), up: true, left: true } : null;
+    }
+    if (LG.folded) return null;
+    const r = $('panel').getBoundingClientRect(), drawer = r.left <= map.left;
+    return { r: r, up: drawer, left: !drawer };
+  }
   function coClear(pop) {
-    if (!ST.vol || !pop.isOpen()) return;
-    const fe = $('mm-fiche'), b = coRect(pop);
-    if (!fe || fe.hidden || !b) return;
-    const f = fe.getBoundingClientRect(), m = RPMM.map().getContainer().getBoundingClientRect();
+    if (!pop.isOpen()) return;
+    const b = coRect(pop), m = RPMM.map().getContainer().getBoundingClientRect(), o = b && coObstacle(pop, m);
+    if (!o) return;
+    const f = o.r;
     if (!(f.width > 0 && f.height > 0) || b.right <= f.left || b.left >= f.right || b.bottom <= f.top || b.top >= f.bottom) return;       // the rectangles do not cut
     const up = b.bottom - f.top + CO_GAP, lf = b.right - f.left + CO_GAP;
-    const upOk = b.top - up >= m.top + CO_TOP, lfOk = b.left - lf >= m.left + CO_LEFT;
+    const upOk = o.up && b.top - up >= m.top + CO_TOP, lfOk = o.left && b.left - lf >= m.left + CO_LEFT;
     if (upOk && (!lfOk || up <= lf)) RPMM.map().panBy([0, up], { animate: false });
     else if (lfOk) RPMM.map().panBy([lf, 0], { animate: false });
   }
   function coBubble() {
     const map = RPMM.map();
     let auto = false;
-    map.on('autopanstart', function () { auto = true; });
-    map.on('popupopen', function (ev) {
-      const pop = ev.popup, was = auto;
+    const clear = function (pop) {
+      const was = auto;
       auto = false;
-      if (!ST.vol || !pop || !pop.options || String(pop.options.className).split(/\s+/).indexOf('co-popup') < 0) return;
       if (was) map.once('moveend', function () { coClear(pop); });
       else coClear(pop);
-    });
+    };
+    /* a bubble that grows once open (the ground elevation comes to the coordinates): looked at again, outside flight mode */
+    const grown = function () { const pop = this; if (!ST.vol) setTimeout(function () { clear(pop); }, 0); };
+    map.on('autopanstart', function () { auto = true; });
+    map.on('moveend', function () { auto = false; });
+    map.on('popupopen', function (ev) { ev.popup.on('contentupdate', grown); clear(ev.popup); });
+    map.on('popupclose', function (ev) { ev.popup.off('contentupdate', grown); });
   }
 
   function setVol(on, gesture) {
@@ -25619,6 +25712,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     RPMM.layers().splice(0, RPMM.layers().length); SH.arr = RPMM.layers();
     RPMM.layersChanged();
     pillRender();
+    legendReset();
     renderAll();
   }
 
@@ -25943,7 +26037,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
   }
   function bandHtml() {
     return '<div class="mm-mission"><b>' + mmEsc(missionHead()) + '</b>' + mmEsc(tr('share.band', { p: ST.pk.length, c: RPMM.layers().length })) + '<br>' + mmEsc(tr('share.all')) +
-      '<span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.choose')) + '</button></span></div>';
+      '<span class="mm-mission-bt mm-mg"><button type="button" data-mm="choose">' + mmEsc(tr('share.choose')) + '</button></span></div>';
   }
   function deniedHtml() {
     return '<div class="mm-mission err"><b>' + mmEsc(SH.denied) + '</b><span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.choose')) +
@@ -25982,6 +26076,8 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     const t = e.target.closest ? e.target.closest('[data-mm]') : null;
     if (!t) return;
     const act = t.dataset.mm, key = t.dataset.key, id = t.dataset.id;
+    if (act === 'fold') { LG.folded = !LG.folded; LG.manage = false; if (!NARROW.matches) lsSet(KEYS.legend, LG.folded); legendRender(); return; }
+    if (act === 'ger') { LG.manage = !LG.manage; legendRender(); return; }
     if (act === 'import') { picker(null); return; }
     if (act === 'replace') { picker(id); return; }
     if (act === 'choose') { location.assign(SHARE_PATH); return; }
@@ -26061,10 +26157,15 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     const panelEl = $('panel'), pn = document.createElement('div');
     pn.id = 'mm-panel';
     pn.innerHTML = '<div id="mm-body"></div>' +
-      '<p class="mm-signature" id="mm-signature"><img src="' + window.MM_BRAND.picto + '" alt="" width="18" height="18">Squadron Ready Room family</p>' +
-      '<p class="mm-foot" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>' +
-      '<p class="mm-attr" id="mm-attr">Based on Mission Map by MirabelleBenou — <a href="https://github.com/MirabelleBenou/dcs-mission-map" target="_blank" rel="noopener">https://github.com/MirabelleBenou/dcs-mission-map</a></p>';
+      '<p class="mm-signature mm-mg" id="mm-signature"><img src="' + window.MM_BRAND.picto + '" alt="" width="18" height="18">Squadron Ready Room family</p>' +
+      '<p class="mm-foot mm-mg" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>' +
+      '<p class="mm-attr mm-mg" id="mm-attr">Based on Mission Map by MirabelleBenou — <a href="https://github.com/MirabelleBenou/dcs-mission-map" target="_blank" rel="noopener">https://github.com/MirabelleBenou/dcs-mission-map</a></p>';
     panelEl.insertBefore(pn, panelEl.firstChild);
+    const head = document.createElement('div');
+    head.className = 'mm-lg-h';
+    head.innerHTML = '<b></b><button type="button" class="mm-lg-ger" data-mm="ger"></button><button type="button" class="mm-lg-fold" data-mm="fold" aria-controls="mm-panel"></button>';
+    panelEl.insertBefore(head, pn);
+    panelEl.setAttribute('role', 'region');
     $('mm-version').textContent = window.MM_BUILD.version;
     $('mm-rp').textContent = RPMM.version;
     window.MM_BUILD_MARK($('mm-version'));
@@ -26168,6 +26269,12 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
 
   function start() {
     chrome();
+    legendReset();
+    if (NARROW.addEventListener) NARROW.addEventListener('change', legendReset);
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(legendRoom), box = RPMM.map().getContainer();
+      [box, box.querySelector('.leaflet-bottom.leaflet-right'), $('dr-ui')].forEach(function (e) { if (e) ro.observe(e); });
+    }
     nightGrid();
     threats();
     const tsel = $('theatre');
@@ -26218,6 +26325,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
   }
   function boot(mode) {
     SH.mode = mode; SH.decided = true;
+    if (mode === 'choose') legendReset();
     if (mode === 'local') {
       const wantVol = restore();
       ST.ready = true;

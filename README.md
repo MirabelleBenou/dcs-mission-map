@@ -40,8 +40,8 @@ Flight mode on a phone, at night and in day mode: several flight packages on the
 
 Mission Map is designed to be used **where you actually fly** — on a tablet next to your stick, or on your phone.
 
-- **Touch** — the panel, the map and flight mode work with a finger as well as with a mouse
-- **Phone layout** — on a narrow screen the panel slides under the map, and the bar keeps its buttons on one row
+- **Touch** — the legend, the map and flight mode work with a finger as well as with a mouse
+- **Phone layout** — on a narrow screen the map fills the screen and the legend is a drawer at its bottom, and the bar keeps its buttons on one row
 - **Flight mode** — the map takes the whole screen, and the browser goes full screen where it allows it
 - **No install** — open a link or a single file in the mobile browser
 

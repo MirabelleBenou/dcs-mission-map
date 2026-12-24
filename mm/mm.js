@@ -14,7 +14,7 @@
   const NIGHT = { mine: '#ff3a1a', other: '#b8462a', edge: '#0d0806', label: '#d84a2c', grid: '#2a130d', coast: '#a23e25' };
   const MAX_ITEMS = 30;                 // packages and opened layers together
   const ARM_MS = 3000;                  // the second touch of Remove must come within this
-  const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1' };
+  const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1', legend: 'mm_legend_v1' };
   const FLINES = ['mgrs', 'geo', 'leg', 'diss', 'alt'];        // the lines of the point card, as the data-f of fiche()
   const FORMATS = ['dcs-flight-package-v2', 'dcs-flight-package-v1'];
   const THEMES = ['cw-nato', 'cw-soviet', 'modern-nato', 'modern-east'];       // the themes Mission Map offers, of those the list of the Route Planner holds
@@ -68,7 +68,8 @@
       'share.maybe': 'Inscrit « peut-être » : tu vois les dépôts, tu n\'en fais pas ; ton dessin reste sur cet écran.',
       'share.denied': 'Réservé aux inscrits de la mission.', 'share.big': 'Fichier trop gros : 10 Mio au plus.',
       'share.later': 'Partage interrompu : réessaie à son retour.', 'share.lost': 'Partage interrompu : la carte garde ce qu\'elle a.',
-      'share.back': 'Partage rétabli.', 'share.session': 'Session expirée : recharge la page.'
+      'share.back': 'Partage rétabli.', 'share.session': 'Session expirée : recharge la page.',
+      'n.ly.1': '{n} calque', 'n.ly.n': '{n} calques', 'lg.manage': 'Gérer', 'lg.fold': 'Replier la légende', 'lg.unfold': 'Déplier la légende', 'lg.name': 'Légende', 'lg.menu': 'Missions'
     },
     en: {
       'brand.main': 'MISSION MAP', 'brand.short': 'M·M', 'brand.sub': 'THE MISSION MAP',
@@ -108,7 +109,8 @@
       'share.maybe': 'Signed up as "maybe": you see what is shared, you cannot share; your drawing stays on this screen.',
       'share.denied': 'For the pilots signed up for the mission.', 'share.big': 'File too large: 10 MiB at most.',
       'share.later': 'Sharing interrupted: try again when it is back.', 'share.lost': 'Sharing interrupted: the map keeps what it has.',
-      'share.back': 'Sharing back.', 'share.session': 'Session expired: reload the page.'
+      'share.back': 'Sharing back.', 'share.session': 'Session expired: reload the page.',
+      'n.ly.1': '{n} layer', 'n.ly.n': '{n} layers', 'lg.manage': 'Manage', 'lg.fold': 'Fold the legend', 'lg.unfold': 'Unfold the legend', 'lg.name': 'Legend', 'lg.menu': 'Missions'
     }
   };
   function tr(k, a) {
@@ -745,7 +747,55 @@
   function fitAll() {
     const pts = [];
     shownFlights().forEach(function (f) { if (!f.noRoute && !isHidden(f)) f.ll.forEach(function (ll) { pts.push(ll); }); });
-    if (pts.length) RPMM.map().fitBounds(pts, { padding: [30, 30], animate: false });
+    if (pts.length) RPMM.map().fitBounds(pts, { paddingTopLeft: [30, 30], paddingBottomRight: [30 + legendRight(), 30], animate: false });
+  }
+
+  /* ---------- the legend: #panel, standing on the map. Folded or not (on a wide screen as it was left, written by the gesture alone), "Manage" or not ---------- */
+  const LG = { folded: false, manage: false };
+  const NARROW = window.matchMedia('(max-width: 759.98px), (max-height: 499.98px)');       // a phone, upright or on its side
+  function legendMenu() { return SH.mode === 'choose' || !!SH.denied; }
+  /* what a page or a new format starts with: a choice of a mission and a refusal are open; otherwise folded on a phone, as it was left on a wide screen */
+  function legendReset() {
+    LG.folded = !legendMenu() && (NARROW.matches || lsGet(KEYS.legend) === true);
+    LG.manage = false;
+    legendRender();
+  }
+  function nOf(what, n) { return tr('n.' + what + ((RPMM.lang() === 'fr' ? n < 2 : n === 1) ? '.1' : '.n'), { n: n }); }
+  function legendRender() {
+    const c = document.body.classList, menu = legendMenu(), head = document.querySelector('.mm-lg-h'), ger = head.querySelector('.mm-lg-ger'), fold = head.querySelector('.mm-lg-fold');
+    const name = tr(LG.folded ? 'lg.unfold' : 'lg.fold');
+    c.toggle('mm-plie', LG.folded); c.toggle('mm-gerer', LG.manage); c.toggle('mm-menu', menu);
+    $('panel').setAttribute('aria-label', tr('lg.name'));
+    head.querySelector('b').textContent = !SH.decided ? '' : menu ? tr('lg.menu') : nOf('fl', shownFlights().length) + ' · ' + nOf('ly', RPMM.layers().length);
+    ger.textContent = tr('lg.manage'); ger.setAttribute('aria-pressed', String(LG.manage));
+    fold.setAttribute('aria-expanded', String(!LG.folded)); fold.setAttribute('aria-label', name); fold.title = name;
+  }
+  /* the width of the map that the legend covers on its right: none when it is folded, hidden, or a drawer (as wide as the map) */
+  function legendRight() {
+    const p = $('panel').getBoundingClientRect(), m = RPMM.map().getContainer().getBoundingClientRect();
+    return !LG.folded && p.width > 0 && p.left > m.left ? Math.max(0, m.right - p.left) : 0;
+  }
+  /* where the legend has to end on a wide screen (read by mm.css): above the "i" of the credits and the MGRS strip of the bottom right corner, and above the drawing bar */
+  function legendRoom() {
+    const box = RPMM.map().getContainer(), corner = box.querySelector('.leaflet-bottom.leaflet-right'), tools = $('dr-ui');
+    let end = box.getBoundingClientRect().bottom;
+    if (corner && corner.offsetHeight) end = corner.getBoundingClientRect().top;
+    if (tools && tools.offsetHeight) end = Math.min(end, tools.getBoundingClientRect().top);
+    $('panel').style.setProperty('--mm-lg-end', Math.floor(end - 8) + 'px');
+  }
+  /* the content is written anew: the header follows, and the keyboard stays on the button it was on (on the header when that button is gone) */
+  function put(h) {
+    const body = $('mm-body'), was = body.contains(document.activeElement) ? document.activeElement : null;
+    body.innerHTML = h;
+    legendRender();
+    if (!was) return;
+    const now = was.id ? $(was.id) : Array.from(body.querySelectorAll('[data-mm]')).find(function (b) { return ['mm', 'key', 'id', 'ev', 'occ'].every(function (k) { return b.dataset[k] === was.dataset[k]; }); });
+    (now || document.querySelector(LG.folded || legendMenu() ? '.mm-lg-fold' : '.mm-lg-ger')).focus({ preventScroll: true });
+  }
+  /* the tick box of a line (the eye of before): it shows or hides a flight or a layer */
+  function boxHtml(act, attr, id, on, name) {
+    const t = tr('fl.eye');
+    return '<button type="button" data-mm="' + act + '" ' + attr + '="' + mmEsc(id) + '" class="mm-box' + (on ? '' : ' off') + '" aria-pressed="' + on + '" title="' + mmEsc(t) + '" aria-label="' + mmEsc(t + ' · ' + name) + '"></button>';
   }
 
   /* ---------- the panel ---------- */
@@ -760,35 +810,33 @@
   function panel() {
     if (!SH.decided) return;
     ST.lsig = layersSig();
-    if (SH.mode === 'choose') { $('mm-body').innerHTML = chooseHtml(); return; }
-    if (SH.mode === 'shared' && SH.denied) { $('mm-body').innerHTML = deniedHtml(); return; }
+    if (SH.mode === 'choose') { put(chooseHtml()); return; }
+    if (SH.mode === 'shared' && SH.denied) { put(deniedHtml()); return; }
     const shared = SH.mode === 'shared', byMission = shared && !!SH.theatre;
-    const here = byMission ? ST.pk : shared ? ST.pk.filter(function (p) { return p.bad || p.theatre === curTh(); }) : pkHere(), nFl = shownFlights().length, one = RPMM.lang() === 'fr' ? nFl < 2 : nFl === 1;
-    let h = shared ? bandHtml() : '<p class="mm-local">' + mmEsc(tr('local')) + (atShare() ? '<span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.mine.bt')) + '</button></span>' : '') + '</p>';
-    h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(tr(one ? 'n.fl.1' : 'n.fl.n', { n: nFl })) + '</small></div>';
+    const here = byMission ? ST.pk : shared ? ST.pk.filter(function (p) { return p.bad || p.theatre === curTh(); }) : pkHere();
+    let h = shared ? bandHtml() : '<p class="mm-local' + (atShare() ? '' : ' mm-mg') + '">' + mmEsc(tr('local')) + (atShare() ? '<span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.mine.bt')) + '</button></span>' : '') + '</p>';
+    h += '<div class="mm-sec" id="mm-sec-pk"><div class="mm-sec-h">' + mmEsc(tr('sec.pk')) + '<small>' + mmEsc(nOf('fl', shownFlights().length)) + '</small></div>';
     here.forEach(function (p) {
       const arm = armed('pk:' + p.id), other = isOther(p);
       if (shared) {
         const d = p.dep;
-        h += '<div class="mm-pk' + (other ? ' mm-autre' : '') + '" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(d.mien ? tr('share.you') : callsign(d.par && d.par.nom)) + '</b><span class="mm-pk-t">' + mmEsc(p.openedAt) +
-          '</span><span class="mm-pk-n">' + mmEsc(p.file) + '</span>' + (d.mien ? '<span class="mm-mien">' + mmEsc(tr('share.mine')) + '</span>' : '') +
-          (d.mien || d.peut_retirer ? '<span class="mm-pk-act">' +
+        h += '<div class="mm-pk' + (other ? ' mm-autre' : '') + '" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(d.mien ? tr('share.you') : callsign(d.par && d.par.nom)) + '</b><span class="mm-pk-t mm-mg">' + mmEsc(p.openedAt) +
+          '</span><span class="mm-pk-n mm-mg">' + mmEsc(p.file) + '</span>' + (d.mien ? '<span class="mm-mien">' + mmEsc(tr('share.mine')) + '</span>' : '') +
+          (d.mien || d.peut_retirer ? '<span class="mm-pk-act mm-mg">' +
             (d.mien ? '<button type="button" data-mm="replace" data-id="' + mmEsc(p.id) + '">' + mmEsc(tr('act.replace')) + '</button>' : '') +
             (d.peut_retirer ? '<button type="button" data-mm="remove" data-id="' + mmEsc(p.id) + '" class="' + (arm ? 'arm' : '') + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '') + '</span>' : '') + '</div>';
         if (p.bad) h += '<p class="mm-pk-bad">' + mmEsc(p.bad) + '</p>';
         if (other) h += '<p class="mm-pk-o">' + mmEsc(tr('share.other', { theatre: thLabel(p.theatre) })) + '</p>';
-      } else h += '<div class="mm-pk" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h"><b>' + mmEsc(p.file) + '</b><span>' + mmEsc(p.openedAt) + '</span><span class="mm-pk-act">' +
+      } else h += '<div class="mm-pk" data-mm-pk="' + mmEsc(p.id) + '"><div class="mm-pk-h mm-mg"><b>' + mmEsc(p.file) + '</b><span>' + mmEsc(p.openedAt) + '</span><span class="mm-pk-act">' +
         '<button type="button" data-mm="replace" data-id="' + mmEsc(p.id) + '">' + mmEsc(tr('act.replace')) + '</button>' +
         '<button type="button" data-mm="remove" data-id="' + mmEsc(p.id) + '" class="' + (arm ? 'arm' : '') + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button></span></div>';
       (other ? [] : p.fl).forEach(function (f) {
         const off = ST.hidden.has(f.key), mine = f.key === ST.mine, open = ST.open.has(f.key);
-        h += '<div class="mm-fl" data-mm-fl="' + mmEsc(f.key) + '">' + sampleHtml(f, false, 'mk') + '<span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(f.name) + '</span><br><span class="mm-fl-t">' +
+        h += '<div class="mm-fl' + (off ? ' mm-off' : '') + '" data-mm-fl="' + mmEsc(f.key) + '">' + (f.noRoute ? '<span class="mm-no"></span>' : boxHtml('eye', 'data-key', f.key, !off, f.name)) + sampleHtml(f, false, 'mk') + '<span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(f.name) + '</span><br><span class="mm-fl-t">' +
           mmEsc(f.type ? f.n + '× ' + f.type : f.n + '×') + ' · ' + mmEsc(f.noRoute ? tr('fl.noroute') : f.tp[0] + ' → ' + f.tp[f.tp.length - 1]) + '</span></span>';
         if (f.noRoute) h += '</div>';
-        else h += '<span class="mm-fl-b">' +
-          '<button type="button" data-mm="star" data-key="' + mmEsc(f.key) + '" class="' + (mine ? 'on' : '') + '" aria-pressed="' + mine + '" title="' + mmEsc(tr('fl.mine')) + '">★</button>' +
-          '<button type="button" data-mm="eye" data-key="' + mmEsc(f.key) + '" class="' + (off ? 'off' : '') + '" aria-pressed="' + !off + '" title="' + mmEsc(tr('fl.eye')) + '">' + (off ? '◌' : '●') + '</button>' +
-          '<button type="button" data-mm="pts" data-key="' + mmEsc(f.key) + '" aria-expanded="' + open + '" title="' + mmEsc(tr('fl.pts')) + '">' + (open ? '▾' : '▸') + '</button></span></div>';
+        else h += '<button type="button" data-mm="star" data-key="' + mmEsc(f.key) + '" class="' + (mine ? 'on' : '') + '" aria-pressed="' + mine + '" title="' + mmEsc(tr('fl.mine')) + '">★</button>' +
+          '<button type="button" data-mm="pts" data-key="' + mmEsc(f.key) + '" aria-expanded="' + open + '" title="' + mmEsc(tr('fl.pts')) + '">' + (open ? '▾' : '▸') + '</button></div>';
         if (open && !f.noRoute) {
           h += '<table class="mm-pts"><tr><th>' + mmEsc(tr('th.n')) + '</th><th>' + mmEsc(tr('th.pt')) + '</th><th class="r">' + mmEsc(tr('th.alt')) + '</th><th class="r">' + mmEsc(tr('th.t')) + '</th></tr>';
           f.points.forEach(function (q, i) { h += '<tr><td>' + i + '</td><td>' + mmEsc(q.name) + '</td><td class="r">' + mmEsc(altTxt(q)) + '</td><td class="r">' + mmEsc(f.tp[i]) + '</td></tr>'; });
@@ -809,22 +857,20 @@
       const drawn = l.source && l.source.kind === 'drawn', mine = l === mineL, arm = armed((mine ? 'dr:' : 'ly:') + l.id);
       const it = l.items.find(function (x) { return typeof x.color === 'string'; });
       const dep = shared ? SH.layerDep.get(l.id) : null, ren = SH.ren && l === mineL;
-      const eye = '<button type="button" data-mm="lyeye" data-id="' + mmEsc(l.id) + '" class="' + (l.visible ? '' : 'off') + '" aria-pressed="' + !!l.visible + '" title="' + mmEsc(tr('fl.eye')) + '">' + (l.visible ? '●' : '◌') + '</button>';
+      const eye = ren ? '<span class="mm-no"></span>' : '<span class="mm-fl-b">' + boxHtml('lyeye', 'data-id', l.id, !!l.visible, l.name) + '</span>';
       const rm = shared ? (mine || (!drawn && dep && dep.peut_retirer)) : !drawn;
-      h += '<div class="mm-pk" data-mm-ly="' + mmEsc(l.id) + '"><div class="mm-fl"><span class="mm-sw" style="background:' + mmEsc(it ? it.color : '#8a1c12') + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(l.name) + '</span><br>' +
+      h += '<div class="mm-pk" data-mm-ly="' + mmEsc(l.id) + '"><div class="mm-fl' + (l.visible ? '' : ' mm-off') + '">' + eye + '<span class="mm-sw" style="background:' + mmEsc(it ? it.color : '#8a1c12') + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(l.name) + '</span><br>' +
         (ren ? '<input type="text" id="mm-ren" class="mm-ren-in" maxlength="120" autocomplete="off" spellcheck="false" aria-label="' + mmEsc(tr('share.rename')) + '" value="' + mmEsc(SH.ren.value) + '">'
           : '<span class="mm-fl-t">' + mmEsc(drawn ? (l === mineL ? SH.dr.nom : tr('src.drawn')) : l.source.file) + '</span>') +
         '</span><span class="mm-fl-b">' +
         (ren ? '<button type="button" data-mm="ren-ok" title="OK" aria-label="OK">✓</button><button type="button" data-mm="ren-no" title="' + mmEsc(tr('f.close')) + '" aria-label="' + mmEsc(tr('f.close')) + '">✕</button>'
-          : eye + (l === mineL ? '<button type="button" class="mm-ren-bt" data-mm="rename">' + mmEsc(tr('share.rename')) + '</button>' : '') +
-            (rm ? '<button type="button" class="mm-ly-rm ' + (arm ? 'arm' : '') + '" data-mm="' + (mine ? 'drrm' : 'lyrm') + '" data-id="' + mmEsc(l.id) + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '')) +
+          : (l === mineL ? '<button type="button" class="mm-ren-bt mm-mg" data-mm="rename">' + mmEsc(tr('share.rename')) + '</button>' : '') +
+            (rm ? '<button type="button" class="mm-ly-rm mm-mg ' + (arm ? 'arm' : '') + '" data-mm="' + (mine ? 'drrm' : 'lyrm') + '" data-id="' + mmEsc(l.id) + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '')) +
         '</span></div></div>';
     });
     h += '</div>' + (shared && !SH.present ? '<p class="mm-note mm-maybe">' + mmEsc(tr('share.maybe')) + '</p>'
-      : '<button type="button" class="mm-imp" data-mm="import">' + mmEsc(tr(shared ? 'share.import' : 'import')) + '</button>') + '<p class="mm-note">' + mmEsc(tr('readonly')) + '</p>';
-    const hadFocus = document.activeElement && document.activeElement.id === 'mm-ren';
-    $('mm-body').innerHTML = h;
-    if (hadFocus) { const i = $('mm-ren'); if (i) i.focus(); }
+      : '<button type="button" class="mm-imp" data-mm="import">' + mmEsc(tr(shared ? 'share.import' : 'import')) + '</button>') + '<p class="mm-note mm-mg">' + mmEsc(tr('readonly')) + '</p>';
+    put(h);
   }
   function scheduleRender() {
     if (ST.rt || layersSig() === ST.lsig) return;
@@ -1019,28 +1065,43 @@
     return { left: Math.min.apply(null, parts.map(function (r) { return r.left; })), top: Math.min.apply(null, parts.map(function (r) { return r.top; })),
       right: Math.max.apply(null, parts.map(function (r) { return r.right; })), bottom: Math.max.apply(null, parts.map(function (r) { return r.bottom; })) };
   }
+  /* what stands over the map that a bubble has to clear: in flight mode the card of a point (for the coordinates bubble only), otherwise the unfolded legend, to its left
+     when it is on the side, above it when it is a drawer */
+  function coObstacle(pop, map) {
+    if (ST.vol) {
+      const fe = $('mm-fiche');
+      return fe && !fe.hidden && String(pop.options.className).split(/\s+/).indexOf('co-popup') >= 0 ? { r: fe.getBoundingClientRect(), up: true, left: true } : null;
+    }
+    if (LG.folded) return null;
+    const r = $('panel').getBoundingClientRect(), drawer = r.left <= map.left;
+    return { r: r, up: drawer, left: !drawer };
+  }
   function coClear(pop) {
-    if (!ST.vol || !pop.isOpen()) return;
-    const fe = $('mm-fiche'), b = coRect(pop);
-    if (!fe || fe.hidden || !b) return;
-    const f = fe.getBoundingClientRect(), m = RPMM.map().getContainer().getBoundingClientRect();
+    if (!pop.isOpen()) return;
+    const b = coRect(pop), m = RPMM.map().getContainer().getBoundingClientRect(), o = b && coObstacle(pop, m);
+    if (!o) return;
+    const f = o.r;
     if (!(f.width > 0 && f.height > 0) || b.right <= f.left || b.left >= f.right || b.bottom <= f.top || b.top >= f.bottom) return;       // the rectangles do not cut
     const up = b.bottom - f.top + CO_GAP, lf = b.right - f.left + CO_GAP;
-    const upOk = b.top - up >= m.top + CO_TOP, lfOk = b.left - lf >= m.left + CO_LEFT;
+    const upOk = o.up && b.top - up >= m.top + CO_TOP, lfOk = o.left && b.left - lf >= m.left + CO_LEFT;
     if (upOk && (!lfOk || up <= lf)) RPMM.map().panBy([0, up], { animate: false });
     else if (lfOk) RPMM.map().panBy([lf, 0], { animate: false });
   }
   function coBubble() {
     const map = RPMM.map();
     let auto = false;
-    map.on('autopanstart', function () { auto = true; });
-    map.on('popupopen', function (ev) {
-      const pop = ev.popup, was = auto;
+    const clear = function (pop) {
+      const was = auto;
       auto = false;
-      if (!ST.vol || !pop || !pop.options || String(pop.options.className).split(/\s+/).indexOf('co-popup') < 0) return;
       if (was) map.once('moveend', function () { coClear(pop); });
       else coClear(pop);
-    });
+    };
+    /* a bubble that grows once open (the ground elevation comes to the coordinates): looked at again, outside flight mode */
+    const grown = function () { const pop = this; if (!ST.vol) setTimeout(function () { clear(pop); }, 0); };
+    map.on('autopanstart', function () { auto = true; });
+    map.on('moveend', function () { auto = false; });
+    map.on('popupopen', function (ev) { ev.popup.on('contentupdate', grown); clear(ev.popup); });
+    map.on('popupclose', function (ev) { ev.popup.off('contentupdate', grown); });
   }
 
   function setVol(on, gesture) {
@@ -1352,6 +1413,7 @@
     RPMM.layers().splice(0, RPMM.layers().length); SH.arr = RPMM.layers();
     RPMM.layersChanged();
     pillRender();
+    legendReset();
     renderAll();
   }
 
@@ -1676,7 +1738,7 @@
   }
   function bandHtml() {
     return '<div class="mm-mission"><b>' + mmEsc(missionHead()) + '</b>' + mmEsc(tr('share.band', { p: ST.pk.length, c: RPMM.layers().length })) + '<br>' + mmEsc(tr('share.all')) +
-      '<span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.choose')) + '</button></span></div>';
+      '<span class="mm-mission-bt mm-mg"><button type="button" data-mm="choose">' + mmEsc(tr('share.choose')) + '</button></span></div>';
   }
   function deniedHtml() {
     return '<div class="mm-mission err"><b>' + mmEsc(SH.denied) + '</b><span class="mm-mission-bt"><button type="button" data-mm="choose">' + mmEsc(tr('share.choose')) +
@@ -1715,6 +1777,8 @@
     const t = e.target.closest ? e.target.closest('[data-mm]') : null;
     if (!t) return;
     const act = t.dataset.mm, key = t.dataset.key, id = t.dataset.id;
+    if (act === 'fold') { LG.folded = !LG.folded; LG.manage = false; if (!NARROW.matches) lsSet(KEYS.legend, LG.folded); legendRender(); return; }
+    if (act === 'ger') { LG.manage = !LG.manage; legendRender(); return; }
     if (act === 'import') { picker(null); return; }
     if (act === 'replace') { picker(id); return; }
     if (act === 'choose') { location.assign(SHARE_PATH); return; }
@@ -1794,10 +1858,15 @@
     const panelEl = $('panel'), pn = document.createElement('div');
     pn.id = 'mm-panel';
     pn.innerHTML = '<div id="mm-body"></div>' +
-      '<p class="mm-signature" id="mm-signature"><img src="' + window.MM_BRAND.picto + '" alt="" width="18" height="18">Squadron Ready Room family</p>' +
-      '<p class="mm-foot" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>' +
-      '<p class="mm-attr" id="mm-attr">Based on Mission Map by MirabelleBenou — <a href="https://github.com/MirabelleBenou/dcs-mission-map" target="_blank" rel="noopener">https://github.com/MirabelleBenou/dcs-mission-map</a></p>';
+      '<p class="mm-signature mm-mg" id="mm-signature"><img src="' + window.MM_BRAND.picto + '" alt="" width="18" height="18">Squadron Ready Room family</p>' +
+      '<p class="mm-foot mm-mg" id="mm-foot">Mission Map <span id="mm-version"></span> · Route Planner <span id="mm-rp"></span></p>' +
+      '<p class="mm-attr mm-mg" id="mm-attr">Based on Mission Map by MirabelleBenou — <a href="https://github.com/MirabelleBenou/dcs-mission-map" target="_blank" rel="noopener">https://github.com/MirabelleBenou/dcs-mission-map</a></p>';
     panelEl.insertBefore(pn, panelEl.firstChild);
+    const head = document.createElement('div');
+    head.className = 'mm-lg-h';
+    head.innerHTML = '<b></b><button type="button" class="mm-lg-ger" data-mm="ger"></button><button type="button" class="mm-lg-fold" data-mm="fold" aria-controls="mm-panel"></button>';
+    panelEl.insertBefore(head, pn);
+    panelEl.setAttribute('role', 'region');
     $('mm-version').textContent = window.MM_BUILD.version;
     $('mm-rp').textContent = RPMM.version;
     window.MM_BUILD_MARK($('mm-version'));
@@ -1901,6 +1970,12 @@
 
   function start() {
     chrome();
+    legendReset();
+    if (NARROW.addEventListener) NARROW.addEventListener('change', legendReset);
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(legendRoom), box = RPMM.map().getContainer();
+      [box, box.querySelector('.leaflet-bottom.leaflet-right'), $('dr-ui')].forEach(function (e) { if (e) ro.observe(e); });
+    }
     nightGrid();
     threats();
     const tsel = $('theatre');
@@ -1951,6 +2026,7 @@
   }
   function boot(mode) {
     SH.mode = mode; SH.decided = true;
+    if (mode === 'choose') legendReset();
     if (mode === 'local') {
       const wantVol = restore();
       ST.ready = true;

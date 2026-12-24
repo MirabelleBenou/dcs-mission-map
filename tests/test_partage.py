@@ -307,12 +307,13 @@ def test_g2_my_missions_button_of_the_local_files(shared):
     """At the Ready Room's address, the local mode carries My missions (no request before the press, the press leads to the list of missions); anywhere else, no button."""
     pg = shared(412, 915, True, query='?local=1')
     pg.wait_for_timeout(300)
+    _banc.open_legend(pg)                     # the band and its button show in the drawer, without "Manage"
     bt = pg.evaluate("""() => { const b = document.querySelector('.mm-local [data-mm=choose]'), l = document.querySelector('.mm-local'); const r = b.getBoundingClientRect();
       const rg = document.createRange(); rg.selectNodeContents(l.firstChild); return { text: b.textContent, h: r.height, below: r.top >= rg.getBoundingClientRect().bottom - 0.5,
         band: l.classList.contains('mm-mission'), sw: document.getElementById('mm-body').scrollWidth, cw: document.getElementById('mm-body').clientWidth }; }""")
     assert bt == {'text': 'Mes missions', 'h': bt['h'], 'below': True, 'band': False, 'sw': bt['cw'], 'cw': bt['cw']} and bt['h'] >= 44, bt
     assert pg.mm_srv.log == [] and pg.evaluate("window.__sse.log") == []
-    pg.tap('.mm-local [data-mm=choose]')
+    tap(pg, '.mm-local [data-mm=choose]')
     pg.wait_for_selector('.mm-choix')
     assert urlsplit(pg.url).path == '/outils/mission-map/' and urlsplit(pg.url).query == '' and len(pg.query_selector_all('.mm-msn')) == 1
     en = shared(1280, 800, False, lang='en-US', query='?local=1')
@@ -321,6 +322,29 @@ def test_g2_my_missions_button_of_the_local_files(shared):
     other = shared(1280, 800, False, path='/autre/')
     other.wait_for_timeout(300)
     assert other.query_selector('.mm-local') is not None and other.query_selector('.mm-local [data-mm=choose]') is None and other.mm_srv.log == []
+
+
+# ---------------------------------------------------------------- (g3) what the shared legend shows without "Manage"
+
+@pytest.mark.parametrize('w, h, touch', _banc.SIZES, ids=_banc.SIZE_IDS)
+def test_g3_the_shared_legend_and_the_choice_of_a_mission(shared, w, h, touch):
+    count = """s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').length"""
+    pg = shared(w, h, touch, query=QUERY, setup=seed_depots)
+    settle(pg)
+    _banc.open_legend(pg)
+    band = pg.inner_text('.mm-mission')
+    assert 'Partagé par la Ready Room' in band and 'Changer de mission' not in band
+    assert [pg.evaluate(count, s) for s in ('#mm-share', '.mm-pk-h b', '.mm-mien', '.mm-imp')] == [1, 3, 1, 1]           # who dropped each package, mine, the import
+    manage = '.mm-pk-t, .mm-pk-n, [data-mm=replace], [data-mm=remove], [data-mm=choose], .mm-note, .mm-attr'
+    assert pg.evaluate(count, manage) == 0
+    _banc.open_legend(pg, manage=True)
+    assert pg.evaluate(count, manage) == 3 + 3 + 1 + 2 + 1 + 1 + 1
+    # the choice of a mission is open, on a phone too: its list and the version at its foot, no "Manage"
+    ch = shared(w, h, touch)
+    ch.wait_for_selector('.mm-choix')
+    assert not ch.evaluate("document.body.classList.contains('mm-plie')")
+    assert ch.text_content('.mm-lg-h b') == 'Missions' and ch.evaluate(count, '.mm-lg-ger') == 0
+    assert ch.is_visible('.mm-msn') and ch.evaluate(count, '.mm-foot') == 1 and ch.evaluate(count, '#mm-rp') == 1
 
 
 # ---------------------------------------------------------------- (h) the files of the device do not move
@@ -372,11 +396,11 @@ def test_i_remove_takes_my_whole_drawing_away(shared):
     mine_dep = [d for d in srv.depots[(srv.EV, srv.OC)] if d['mien']][0]
     sel = '[data-mm-ly="%s"] [data-mm=drrm]' % row['id']
     assert pg.text_content(sel) == 'Retirer' and 'mm-ly-rm' in pg.get_attribute(sel, 'class')
-    pg.click(sel)
+    tap(pg, sel)
     assert pg.text_content(sel) == 'Confirmer' and 'arm' in pg.get_attribute(sel, 'class').split()
     assert reqs(srv, 'DELETE') == []                                          # the first press sends nothing
     draw_point(pg, 35.3, 33.4)                                                # a change waits for its 3 s: Remove cancels it
-    pg.click(sel)
+    tap(pg, sel)
     until(pg, "drDrawn().length === 0")
     dels = reqs(srv, 'DELETE')
     assert len(dels) == 1 and dels[0]['path'] == '/api/depots/' + mine_dep['id']
@@ -416,8 +440,8 @@ def test_j_my_other_device_follows_the_removal(shared):
         settle(p)
 
     def remove(p):
-        p.click('[data-mm-ly="%s"] [data-mm=drrm]' % mine_row(p)['id'])
-        p.click('[data-mm=drrm]')
+        tap(p, '[data-mm-ly="%s"] [data-mm=drrm]' % mine_row(p)['id'])
+        tap(p, '[data-mm=drrm]')
         until(p, "drDrawn().length === 0")
     # a change waiting on the other device: the removal does not take it away, it goes as a new deposit
     draw_point(b, 35.2, 33.3)
