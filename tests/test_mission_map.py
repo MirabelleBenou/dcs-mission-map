@@ -13,7 +13,8 @@ import pytest
 import _banc
 from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, flights, open_files, real_keys, record, reload, rp_tplus, sample_flights, tap, toast, traces, wait_idle)
 
-PALETTE = ['#b3261e', '#1f5fa8', '#2e7d32', '#7b3fa0', '#c77700']
+# the marks of the Route Planner (routeMark) by rank: [colour, dash pattern]; test_marks_of_ten_flights compares them with the page's own routeMark
+MARKS = [['#7f5000', '9 5'], ['#1f6b45', '12 4 2.5 4'], ['#7a2f5a', '2.5 4.5'], ['#4f5a10', '20 6']]
 MSG_CAUCASUS = 'Carte passée sur Caucase (Caucasus).'
 
 
@@ -151,18 +152,19 @@ def test_traces_star_eye_reload(pages, size):
     pg = open3(pages, size)
     st = read_state(pg)
     assert [t['flight'].split('|')[1] for t in st['traces']] == ['CAESAR', 'SOKOL', 'GRACH', 'BERKUT']
-    assert [t['stroke'] for t in st['traces']] == PALETTE[:4]
-    assert all(t['width'] == 4 and t['dash'] == '10 6' for t in st['traces'])        # nothing starred: every flight dashed
-    assert [f['color'] for f in st['flights']] == [rgb(c) for c in PALETTE[:4]]
+    assert [[t['stroke'], t['dash']] for t in st['traces']] == MARKS                  # nothing starred: every flight has its colour and its pattern
+    assert all(t['width'] == 2.5 and t['opacity'] == 1 for t in st['traces'])
+    assert [f['color'] for f in st['flights']] == [rgb(c) for c, _ in MARKS]
     assert st['points'] == 6 + 5 + 5 + 5
-    # ★ CAESAR: solid and thicker, the others dashed
+    # ★ CAESAR: ink, solid and thicker, the others as before
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     t1 = traces(pg)
     mine = [t for t in t1 if t['flight'].endswith('|CAESAR')][0]
-    assert mine['width'] == 6 and mine['dash'] is None
-    assert all(t['width'] == 4 and t['dash'] == '10 6' for t in t1 if t is not mine)
+    assert mine['width'] == 4 and mine['dash'] is None and mine['stroke'] == '#1a1a1a'
+    assert [[t['stroke'], t['dash']] for t in t1 if t is not mine] == MARKS[1:]
+    assert all(t['width'] == 2.5 for t in t1 if t is not mine)
     radius = pg.evaluate("""() => [...document.querySelectorAll('.mm-pt')].map(e => [e.getAttribute('data-mm-flight').split('|')[1], Number(/a(\\d+),/.exec(e.getAttribute('d'))[1])])""")
-    assert {r[1] for r in radius if r[0] == 'CAESAR'} == {7} and {r[1] for r in radius if r[0] != 'CAESAR'} == {5}
+    assert {r[1] for r in radius if r[0] == 'CAESAR'} == {6} and {r[1] for r in radius if r[0] != 'CAESAR'} == {4}
     # ● SOKOL: gone from the map, and from the count
     tap(pg, row('SOKOL') + ' [data-mm=eye]')
     t2 = traces(pg)
@@ -171,7 +173,7 @@ def test_traces_star_eye_reload(pages, size):
     before = read_state(pg)
     # what is kept, and nothing else of the package
     keys = sorted(k for k in ls_keys(pg) if k.startswith('mm_'))
-    assert keys == ['mm_colors_v1', 'mm_hidden_v1', 'mm_mine_v2', 'mm_packages_v1', 'mm_vol_v1']
+    assert keys == ['mm_hidden_v1', 'mm_mine_v2', 'mm_packages_v1', 'mm_vol_v1']
     raw = pg.evaluate("localStorage.getItem('mm_packages_v1')")
     o = json.loads(raw)
     assert o['format'] == 'mm-packages-v1' and len(o['packages']) == 3
@@ -200,7 +202,7 @@ def test_storage_is_prefixed(pages):
     open_files(pg, ['layer_zones.cf'])
     tap(pg, '[data-mm=star]')
     keys = real_keys(pg)
-    assert [k for k in keys if k.startswith('mm.mm_')] == ['mm.mm_colors_v1', 'mm.mm_hidden_v1', 'mm.mm_mine_v2', 'mm.mm_packages_v1', 'mm.mm_vol_v1']
+    assert [k for k in keys if k.startswith('mm.mm_')] == ['mm.mm_hidden_v1', 'mm.mm_mine_v2', 'mm.mm_packages_v1', 'mm.mm_vol_v1']
     assert all(k.startswith('mm.') or k == 'lang_v1' for k in keys), keys
     assert 'mm.route_layers_v1' in keys
 
@@ -548,9 +550,9 @@ def test_flight_mode(pages, size):
     # the highlighted leg and the ring on the next point; mine full, the others softer
     assert pg.evaluate('document.querySelectorAll(".mm-leg").length') == 1 and pg.evaluate('document.querySelectorAll(".mm-next-ring").length') == 1
     t = {x['flight'].split('|')[1]: x for x in traces(pg)}
-    assert t['CAESAR']['opacity'] == 1 and t['CAESAR']['dash'] is None and t['SOKOL']['opacity'] == 0.55 and t['SOKOL']['dash'] == '10 6'
+    assert t['CAESAR']['opacity'] == 1 and t['CAESAR']['dash'] is None and t['SOKOL']['opacity'] == 1 and t['SOKOL']['dash'] == MARKS[1][1]
     # only my flight is labelled, with T+ ; a point passed again carries both
-    labels = pg.evaluate("[...document.querySelectorAll('.leaflet-tooltip.mm-lbl')].map(e => [e.firstChild.textContent, (e.querySelector('em') || {}).textContent])")
+    labels = pg.evaluate("[...document.querySelectorAll('.leaflet-tooltip.mm-lbl')].map(e => [[...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(''), (e.querySelector('em') || {}).textContent])")
     assert [l[0] for l in labels] == ['CAESAR · AKROTIRI', 'WP1', 'POLIS', 'IP', 'KARAVOSTASI']
     assert dict(labels)['POLIS'] == 'T+0:21 · T+0:42' and dict(labels)['WP1'] == 'T+0:08'
     # ◀ and ▶ move the next point by hand, within the route
@@ -969,3 +971,106 @@ def test_the_layer_remove_button_looks_like_the_package_one(pages, size):
         assert m['scroll'] <= m['client'] and m['height'] >= 44 and m['width'] >= 44, m
         assert m['font'] == m['refFont'] and m['weight'] == m['refWeight'], m
     record('layer_remove_%dx%d' % (w, h), got)
+
+
+# ---------------------------------------------------------------- the marks of the flights: colour, pattern, letter; the night
+
+def ten_flights(tmp_path):
+    """A package of ten flights F0 to F9 that leave from the same point, two by two with the same first leg."""
+    d = json.loads((SAMPLES / 'package_caesar.json').read_text(encoding='utf-8'))
+    base = d['flights'][0]
+    d['flights'] = []
+    for k in range(10):
+        f = json.loads(json.dumps(base))
+        f['groupName'] = 'F%d' % k
+        for n, q in f['route']['points'].items():
+            if n != min(f['route']['points'], key=int):
+                q['x'] += 9000 * (k // 2)
+                q['y'] += 4000 * (k // 2)
+        d['flights'].append(f)
+    p = tmp_path / 'ten.json'
+    p.write_text(json.dumps(d), encoding='utf-8')
+    return p
+
+
+def overlaps(pg, sel, gap):
+    """The pairs of elements of sel that are less than gap px apart."""
+    return pg.evaluate("""([sel, gap]) => { const r = [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect()), out = [];
+      r.forEach((a, i) => r.forEach((b, j) => { if (j > i && a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap) out.push([i, j]); }));
+      return { n: r.length, close: out }; }""", [sel, gap])
+
+
+def test_marks_of_ten_flights(pages, size, tmp_path):
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, [ten_flights(tmp_path)])
+    want = pg.evaluate("Array.from({ length: 10 }, (_, k) => routeMark(k))")
+    assert [[t['stroke'], t['dash']] for t in traces(pg)] == [[m['color'], m['dash']] for m in want]
+    letters = [m['letter'] for m in want]
+    in_panel = "[...document.querySelectorAll('[data-mm-fl] .mm-sw')].map(e => e.textContent)"
+    in_labels = "[...document.querySelectorAll('.mm-lbl.mk-dep')].map(e => [e.querySelector('.mk-in').textContent, e.childNodes[1].textContent.split(' · ')[0]])"
+    assert pg.evaluate(in_panel) == letters
+    assert pg.evaluate(in_labels) == [[c, 'F%d' % k] for k, c in enumerate(letters)]
+    for z in (6, 9, 13):                                                     # one under the other, whatever the zoom
+        pg.evaluate('z => map.setView(dcsToLl("Syria", -35775.78, -268903.87), z, { animate: false })', z)
+        got = overlaps(pg, '.mm-lbl.mk-dep', 2)
+        assert got == {'n': 10, 'close': []}, (z, got)
+    # a hidden flight keeps its letter: the others do not move up
+    tap(pg, row('F1') + ' [data-mm=eye]')
+    assert [c for c, _ in pg.evaluate(in_labels)] == letters[:1] + letters[2:]
+    tap(pg, row('F1') + ' [data-mm=eye]')
+    # flight mode: my label, and a letter square at the departure of each of the others
+    tap(pg, row('F2') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    assert pg.evaluate("[...document.querySelectorAll('.mk-sq')].map(e => e.textContent)") == letters[:2] + letters[3:]
+    for z in (6, 9, 13):
+        pg.evaluate('z => map.setZoom(z, { animate: false })', z)
+        got = overlaps(pg, '.mk-sq', 2)
+        assert got == {'n': 9, 'close': []}, (z, got)
+        assert overlaps(pg, '.mk-sq, .mm-lbl.mk-dep', 2) == {'n': 10, 'close': []}, z
+    record('marks_%dx%d' % (w, h), {'letters': letters, 'marks': want})
+
+
+def my_look(pg):
+    """My flight (CAESAR) and another (SOKOL): the trace, the casing and the points as drawn, and the letters."""
+    return pg.evaluate("""() => Object.fromEntries(['CAESAR', 'SOKOL'].map(n => {
+      const of = c => [...document.querySelectorAll(c)].find(e => (e.getAttribute('data-mm-flight') || '').endsWith('|' + n));
+      const line = e => [e.getAttribute('stroke'), Number(e.getAttribute('stroke-width')), Number(e.getAttribute('stroke-opacity')), e.getAttribute('stroke-dasharray'),
+        e.getAttribute('stroke-linecap'), e.getAttribute('stroke-linejoin')];
+      const pt = of('.mm-pt');
+      return [n, { trace: line(of('.mm-trace')), casing: line(of('.mm-halo')), point: [pt.getAttribute('fill'), pt.getAttribute('stroke')] }]; }))""")
+
+
+def test_my_flight_by_day_and_at_night(pages, size):
+    w, h, touch = size
+    pg = pages(w, h, touch, seed={'mm.mm_colors_v1': 'left by an earlier version'})
+    open_files(pg, PACKAGES)
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+
+    def look(mine, other, edge):
+        return {'CAESAR': {'trace': [mine, 4, 1, None, 'butt', 'round'], 'casing': [edge, 8, 1, None, 'butt', 'round'], 'point': [mine, edge]},
+                'SOKOL': {'trace': [other, 2.5, 1, MARKS[1][1], 'butt', 'round'], 'casing': [edge, 6.5, 0.85, None, 'butt', 'round'], 'point': [other, edge]}}
+    day, night = look('#1a1a1a', MARKS[1][0], '#f4ecd8'), look('#ff3a1a', '#b8462a', '#0d0806')
+    assert my_look(pg) == day
+    tap(pg, '#mm-vol')                                                       # entering flight mode redraws at once
+    assert my_look(pg) == night
+    card = "[(e => [e.textContent, e.style.backgroundColor, e.style.color])(document.querySelector('#mm-fiche .mf-sw .mm-sw')), document.querySelector('#mm-fiche .mk-line').getAttribute('stroke')]"
+    square = "(e => [e.textContent, e.style.backgroundColor, e.style.color])(document.querySelector('.mk-sq'))"
+    assert pg.evaluate(card) == [['A', rgb('#ff3a1a'), rgb('#0d0806')], '#ff3a1a']
+    assert pg.evaluate(square) == ['B', rgb('#b8462a'), rgb('#0d0806')]
+    # the halo of the current leg is under the casing of my flight, the dashes and the ring are above
+    order = """(() => { const all = [...document.querySelectorAll('.leaflet-overlay-pane path')];
+      return ['.mm-leg-halo', '.mm-halo[data-mm-flight$="|CAESAR"]', '.mm-trace[data-mm-flight$="|CAESAR"]', '.mm-leg', '.mm-next-ring'].map(s => all.indexOf(document.querySelector(s))); })()"""
+    at = pg.evaluate(order)
+    assert at == sorted(at) and at[0] >= 0 and pg.evaluate('document.querySelectorAll(".mm-leg-halo").length') == 1, at
+    tap(pg, '#mm-band [data-mm=day]')                                        # the day button redraws the map and the card
+    assert my_look(pg) == day
+    assert pg.evaluate(card) == [['A', rgb('#1a1a1a'), rgb('#f4ecd8')], '#1a1a1a']
+    assert pg.evaluate(square) == ['B', rgb(MARKS[1][0]), rgb('#f4ecd8')]
+    tap(pg, '#mm-band [data-mm=day]')
+    assert my_look(pg) == night and pg.evaluate(card)[1] == '#ff3a1a'
+    tap(pg, '#mm-vol')                                                       # leaving it too
+    assert my_look(pg) == day and pg.evaluate('document.querySelectorAll(".mk-sq").length') == 0
+    # the colours are not kept any more: the key an earlier version left is neither read nor written
+    assert pg.evaluate("__realLS.getItem('mm.mm_colors_v1')") == 'left by an earlier version'
+    record('look_%dx%d' % (w, h), {'day': day, 'night': night})

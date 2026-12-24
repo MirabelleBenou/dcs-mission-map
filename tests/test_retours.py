@@ -152,14 +152,13 @@ def test_replace_by_another_theatre(pages, tmp_path):
     assert toast(pg) == MOVED and theatre(pg) == 'Caucasus' and names(pg) == CAUCASUS_ONLY
     assert json.loads(pg.evaluate("localStorage.getItem('mm_mine_v2')")) == {}          # the star of the old package is lost
     assert other_line(pg) == 'Autres théâtres : Syrie (1)'
-    # a flight of the same name keeps its colour and its hidden state, even across theatres
+    # a flight of the same name keeps its hidden state, even across theatres; the colour and the letter follow its rank, not its name
     d = json.loads((_banc.SAMPLES / 'package_sokol_grach.json').read_text(encoding='utf-8'))
     d['theatre'] = 'Caucasus'
     d['missionDate'] = '2026-12-13'
     p = tmp_path / 'sg_cauc.json'
     p.write_text(json.dumps(d), encoding='utf-8')
     tap(pg, '.mm-oth button')
-    colors = {f['name']: f['color'] for f in flights(pg)}
     hid = {f['name']: f['hidden'] for f in flights(pg)}
     assert hid['GRACH'] is True
     sg = '[data-mm-pk]:has([data-mm-fl$="|SOKOL"])'
@@ -169,7 +168,8 @@ def test_replace_by_another_theatre(pages, tmp_path):
     _banc.wait_idle(pg)
     assert theatre(pg) == 'Caucasus'
     now = {f['name']: (f['color'], f['hidden']) for f in flights(pg)}
-    assert now['GRACH'] == (colors['GRACH'], True) and now['SOKOL'][0] == colors['SOKOL']
+    ranks = pg.evaluate("Array.from({ length: 6 }, (_, k) => routeMark(k).color)")
+    assert now['GRACH'][1] is True and [c for c, _ in now.values()] == ['rgb(%d, %d, %d)' % tuple(bytes.fromhex(c[1:])) for c in ranks[:len(now)]], now
 
 
 def test_one_star_per_theatre(pages, size):

@@ -5,10 +5,14 @@
 (function () {
   'use strict';
 
-  const COLORS = ['#b3261e', '#1f5fa8', '#2e7d32', '#7b3fa0', '#c77700'];
+  /* the marks of the flights: the table of routeMark() of the Route Planner, which RPMM does not expose (a test compares the two): [colour, dash pattern] by rank, round again after eight */
+  const MARKS = [['#7f5000', '9 5'], ['#1f6b45', '12 4 2.5 4'], ['#7a2f5a', '2.5 4.5'], ['#4f5a10', '20 6'],
+    ['#5a4632', '8 3 8 9'], ['#2f5f5f', '10 4 2.5 4 2.5 4'], ['#9a3d00', '5 4'], ['#6b2f8f', '16 4 2.5 4 2.5 4']];
+  /* my flight and the outline (casing, rim of the points, letter), by day and at night; the other flights at night. Red and blue by day are left to the coalitions */
+  const DAY = { mine: '#1a1a1a', edge: '#f4ecd8' }, NIGHT = { mine: '#ff3a1a', other: '#b8462a', edge: '#0d0806' };
   const MAX_ITEMS = 30;                 // packages and opened layers together
   const ARM_MS = 3000;                  // the second touch of Remove must come within this
-  const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', col: 'mm_colors_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1' };
+  const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1' };
   const FLINES = ['mgrs', 'geo', 'leg', 'diss', 'alt'];        // the lines of the point card, as the data-f of fiche()
   const FORMATS = ['dcs-flight-package-v2', 'dcs-flight-package-v1'];
   const THEMES = ['cw-nato', 'cw-soviet', 'modern-nato', 'modern-east'];       // the themes Mission Map offers, of those the list of the Route Planner holds
@@ -152,8 +156,6 @@
     get mine() { return this.mines[curTh()] || null; },
     set mine(k) { if (k) this.mines[curTh()] = k; else delete this.mines[curTh()]; },
     hidden: new Set(),     // the keys of the hidden flights
-    colors: {},            // flight key -> colour
-    colorN: 0,             // how many colours were given since the last empty map
     open: new Set(),       // the flights whose points are listed
     th: null,              // the theatre of the map as last seen (the Route Planner's: RPMM.state().theatre)
     want: null,            // the theatre named by the last file accepted in the opening in progress
@@ -164,6 +166,7 @@
     hide: new Set(),       // the lines of the point card that are hidden (FLINES)
     arm: null,             // { id, until }: a Remove waiting for its second touch
     lyr: [],               // the Leaflet groups drawn for the flights
+    dep: { squares: [], labels: [] },      // what stands at the departures, to be laid out: the letter squares and the departure labels
     leg: null,             // the highlighted leg and the ring on the next point
     wake: null, wakeOn: false, wakeBusy: false,
     ready: false,          // what the page keeps may be written: the device settings have been read (in the shared mode, once the first list is in)
@@ -192,7 +195,7 @@
     arr: null,             // the array CF_LAYERS was when the page last set it (another one: the Route Planner replaced it)
     vis: new Map(),        // layer id -> the eye of this screen (the layers of the others keep it from one list to the next); in memory only
     wrapped: false, logged: false, guarding: false,
-    kept: { mines: {}, hidden: [], colors: {} },       // what the device settings hold for flights this session does not know (a shared session writes them back as they were)
+    kept: { mines: {}, hidden: [] },       // what the device settings hold for flights this session does not know (a shared session writes them back as they were)
     dr: { id: null, nom: '', sha: '', body: '', fp: '[]', dirty: false, last: '', timer: 0, busy: 0, done: 0 }       // my drawing deposit
   };
 
@@ -219,7 +222,6 @@
     /* the device settings: those of the flights of a shared mission are added to the ones the device holds for other flights, which stay as they were */
     lsSet(KEYS.mine, local ? ST.mines : Object.assign({}, SH.kept.mines, ST.mines));
     lsSet(KEYS.hidden, { format: 'mm-hidden-v1', keys: local ? Array.from(ST.hidden) : Array.from(ST.hidden).concat(SH.kept.hidden.filter(function (k) { return !ST.hidden.has(k); })) });
-    lsSet(KEYS.col, { format: 'mm-colors-v1', n: ST.colorN, colors: local ? ST.colors : Object.assign({}, SH.kept.colors, ST.colors) });
     persistVol();
   }
   function persistVol() { if (!ST.ready) return; lsSet(KEYS.vol, { format: 'mm-vol-v1', on: ST.vol, key: ST.mine, i: ST.next }); }
@@ -301,15 +303,29 @@
   function flightOf(key) { return allFlights().find(function (f) { return f.key === key; }) || null; }
   function total() { return ST.pk.length + RPMM.layers().filter(function (l) { return l.source && l.source.kind === 'combatflite'; }).length; }
 
-  /* ---------- colours: in the order the flights are opened, then round again; a flight keeps its colour while it is open ---------- */
-  function giveColors(p) {
-    p.fl.forEach(function (f) {
-      if (ST.colors[f.key]) return;
-      ST.colors[f.key] = COLORS[ST.colorN % COLORS.length];
-      ST.colorN++;
-    });
+  /* ---------- the marks: a letter, and for the flights that are not mine a colour and a dash pattern ---------- */
+  /* A to Z, then AA, AB... */
+  function letterOf(k) {
+    let s = '';
+    for (let n = k + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s;
+    return s;
   }
-  function colorOf(f) { return ST.colors[f.key] || COLORS[0]; }
+  /* the rank of a flight is its place among the flights of the theatre shown, hidden and routeless ones too: in a shared mission that is the order of the deposits, the same for everyone */
+  function markOf(f, night) {
+    const k = Math.max(0, shownFlights().findIndex(function (z) { return z.key === f.key; })), mine = f.key === ST.mine, m = MARKS[k % MARKS.length];
+    return { letter: letterOf(k), color: night ? (mine ? NIGHT.mine : NIGHT.other) : (mine ? DAY.mine : m[0]), dash: mine ? null : m[1],
+      edge: night ? NIGHT.edge : DAY.edge, width: mine ? 4 : 2.5, casing: mine ? 8 : 6.5, casingOpacity: mine ? 1 : 0.85 };
+  }
+  /* flight mode in its night red (not the day mode) */
+  function isNight() { return ST.vol && !ST.day; }
+  function letterHtml(m, cls) { return '<i class="' + cls + '" style="background:' + m.color + ';color:' + m.edge + '">' + m.letter + '</i>'; }
+  /* the mark in the panel and on the card: the letter square above a sample of the trace */
+  function sampleHtml(f, night, cls) {
+    const m = markOf(f, night);
+    const line = function (kind, color, width, more) { return '<path class="' + kind + '" d="M0 4H26" stroke="' + color + '" stroke-width="' + width + '"' + more + '/>'; };
+    return '<span class="' + cls + '">' + letterHtml(m, 'mm-sw') + '<svg width="26" height="8" aria-hidden="true">' +
+      line('mk-casing', m.edge, m.casing, ' stroke-opacity="' + m.casingOpacity + '"') + line('mk-line', m.color, m.width, m.dash ? ' stroke-dasharray="' + m.dash + '"' : '') + '</svg></span>';
+  }
 
   /* ---------- opening files ---------- */
   function readText(bytes) {
@@ -349,7 +365,6 @@
     if (total() >= MAX_ITEMS) return { err: 'err.max' };
     decorate(p);
     ST.pk.push(p);
-    giveColors(p);
     ST.want = p.theatre;
     return { ok: true };
   }
@@ -360,20 +375,18 @@
     const p = newPackage(r, file);
     if (p.id === old.id || others.some(function (x) { return x.id === p.id; })) return { err: 'err.dup' };
     decorate(p);
-    /* what a flight of the same name keeps: colour, ★, hidden, points listed */
+    /* what a flight of the same name keeps: ★, hidden, points listed */
     const taken = new Set();
     p.fl.forEach(function (nf) {
       const of = old.fl.find(function (x) { return x.name === nf.name && !taken.has(x.key); });
       if (!of) return;
       taken.add(of.key);
-      if (ST.colors[of.key]) ST.colors[nf.key] = ST.colors[of.key];
       if (p.theatre === old.theatre && ST.mines[old.theatre] === of.key) ST.mines[old.theatre] = nf.key;       // the star stays in the theatre of the old package, never follows it elsewhere
       if (ST.hidden.has(of.key)) { ST.hidden.delete(of.key); ST.hidden.add(nf.key); }
       if (ST.open.has(of.key)) { ST.open.delete(of.key); ST.open.add(nf.key); }
     });
     forget(old);
     ST.pk[i] = p;
-    giveColors(p);
     clampMine();
     ST.want = p.theatre;
     return { ok: true };
@@ -381,7 +394,7 @@
   /* what a package leaves behind when it goes: the state of its flights */
   function forget(p) {
     p.fl.forEach(function (f) {
-      delete ST.colors[f.key]; ST.hidden.delete(f.key); ST.open.delete(f.key);
+      ST.hidden.delete(f.key); ST.open.delete(f.key);
       if (ST.mines[p.theatre] === f.key) delete ST.mines[p.theatre];
       if (ST.sel && ST.sel.key === f.key) ST.sel = null;
     });
@@ -398,7 +411,6 @@
     if (i < 0) return;
     forget(ST.pk[i]);
     ST.pk.splice(i, 1);
-    if (!allFlights().length) ST.colorN = 0;
     clampMine();
   }
 
@@ -466,6 +478,7 @@
   function clearDraw() {
     ST.lyr.forEach(function (g) { RPMM.map().removeLayer(g); });
     ST.lyr = [];
+    ST.dep = { squares: [], labels: [] };
     if (ST.leg) { RPMM.map().removeLayer(ST.leg); ST.leg = null; }
   }
   function tag(layer, key, i) {
@@ -479,36 +492,80 @@
   }
   function drawFlights() {
     clearDraw();
+    const night = isNight(), my = ST.vol && ST.mine ? flightOf(ST.mine) : null;
+    const leg = my && !my.noRoute && my.ll[ST.next - 1] && my.ll[ST.next] ? [my.ll[ST.next - 1], my.ll[ST.next]] : null;
     shownFlights().forEach(function (f) {
       if (f.noRoute || isHidden(f)) return;
-      const g = L.layerGroup(), mine = f.key === ST.mine, w = mine ? 6 : 4, col = colorOf(f), tagged = [];
-      tagged.push([L.polyline(f.ll, { color: '#111', weight: w + 3, opacity: ST.vol ? 0 : 0.35, interactive: false, className: 'mm-halo' }).addTo(g), null]);
-      tagged.push([L.polyline(f.ll, { color: col, weight: w, opacity: mine || !ST.vol ? 1 : 0.55, dashArray: mine ? null : '10 6', interactive: false, className: 'mm-trace ' + (mine ? 'mm-mine' : 'mm-other') }).addTo(g), null]);
+      const g = L.layerGroup(), mine = f.key === ST.mine, m = markOf(f, night), tagged = [];
+      /* the halo of the current leg goes under the casing of my flight, so that my colour stays full on it */
+      if (mine && leg) L.polyline(leg, { color: '#ffe08a', weight: 11, opacity: 0.35, interactive: false, className: 'mm-leg-halo' }).addTo(g);
+      tagged.push([L.polyline(f.ll, { color: m.edge, weight: m.casing, opacity: m.casingOpacity, lineCap: 'butt', lineJoin: 'round', interactive: false, className: 'mm-halo' }).addTo(g), null]);
+      tagged.push([L.polyline(f.ll, { color: m.color, weight: m.width, opacity: 1, dashArray: m.dash, lineCap: 'butt', lineJoin: 'round', interactive: false, className: 'mm-trace ' + (mine ? 'mm-mine' : 'mm-other') }).addTo(g), null]);
       const seen = {};
       f.points.forEach(function (q, i) { const k = q.x + ',' + q.y; (seen[k] = seen[k] || []).push(f.tp[i]); });
       f.points.forEach(function (q, i) {
         const k = q.x + ',' + q.y, first = f.points.findIndex(function (z) { return z.x === q.x && z.y === q.y; }) === i;
         const isSel = ST.vol && ST.sel && ST.sel.key === f.key && ST.sel.i === i;
-        const cm = L.circleMarker(f.ll[i], { radius: isSel ? 10 : (mine ? 7 : 5), color: isSel ? '#ffe08a' : '#111', weight: isSel ? 4 : 2, fillColor: col, fillOpacity: 1, bubblingMouseEvents: false, interactive: ST.vol, className: 'mm-pt' });
+        const cm = L.circleMarker(f.ll[i], { radius: isSel ? 10 : (mine ? 6 : 4), color: isSel ? '#ffe08a' : m.edge, weight: isSel ? 4 : 1.5, fillColor: m.color, fillOpacity: 1, bubblingMouseEvents: false, interactive: ST.vol, className: 'mm-pt' });
         cm.on('click', function (ev) { if (!ST.vol) return; L.DomEvent.stop(ev); ST.sel = { key: f.key, i: i }; ST.fiche = true; renderVol(true); });
         cm.addTo(g);
         tagged.push([cm, i]);
         if (!first || !(!ST.vol || mine)) return;
-        L.tooltip({ permanent: true, direction: 'right', offset: [8, 0], className: 'mm-lbl' }).setLatLng(f.ll[i])
-          .setContent((i === 0 ? mmEsc(f.name) + ' · ' : '') + mmEsc(q.name) + (ST.vol || mine ? '<em>' + seen[k].join(' · ') + '</em>' : '')).addTo(g);
+        const tip = L.tooltip({ permanent: true, direction: 'right', offset: [8, 0], className: 'mm-lbl' + (i === 0 ? ' mk-dep' : '') }).setLatLng(f.ll[i])
+          .setContent((i === 0 ? letterHtml(m, 'mk-in') + mmEsc(f.name) + ' · ' : '') + mmEsc(q.name) + (ST.vol || mine ? '<em>' + seen[k].join(' · ') + '</em>' : '')).addTo(g);
+        if (i === 0) ST.dep.labels.push({ tip: tip, ll: f.ll[0] });
       });
+      /* a flight without its departure label (not mine, in flight mode) has its letter square at the departure */
+      if (ST.vol && !mine) {
+        const square = L.marker(f.ll[0], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'mk-l', html: letterHtml(m, 'mk-sq'), iconSize: [SQUARE, SQUARE] }) }).addTo(g);
+        tagged.push([square, null]);
+        ST.dep.squares.push({ marker: square, ll: f.ll });
+      }
       g.addTo(RPMM.map());
       tagged.forEach(function (t) { tag(t[0], f.key, t[1]); });
       ST.lyr.push(g);
     });
-    const f = ST.vol && ST.mine ? flightOf(ST.mine) : null;
-    if (f && !f.noRoute) {
-      const a = f.ll[ST.next - 1], b = f.ll[ST.next];
-      if (a && b) ST.leg = L.layerGroup([
-        L.polyline([a, b], { color: '#ffe08a', weight: 11, opacity: 0.35, interactive: false, className: 'mm-leg-halo' }),
-        L.polyline([a, b], { color: '#ffe08a', weight: 3, opacity: 1, dashArray: '2 8', interactive: false, className: 'mm-leg' }),
-        L.circleMarker(b, { radius: 13, color: '#ffe08a', weight: 3, fill: false, interactive: false, className: 'mm-next-ring' })]).addTo(RPMM.map());
-    }
+    if (leg) ST.leg = L.layerGroup([
+      L.polyline(leg, { color: '#ffe08a', weight: 3, opacity: 1, dashArray: '2 8', interactive: false, className: 'mm-leg' }),
+      L.circleMarker(leg[1], { radius: 13, color: '#ffe08a', weight: 3, fill: false, interactive: false, className: 'mm-next-ring' })]).addTo(RPMM.map());
+    layoutDepartures();
+  }
+  /* the departures, laid out in screen pixels (again at each zoom): flights that leave from the same airfield never cover each other.
+     A letter square stands behind the first point, in the axis of the first leg, as far back as needed; then the departure labels go one under the other, clear of the squares */
+  const SQUARE = 20, SQUARE_BACK = 18, SQUARE_GAP = 5, LABEL_GAP = 3, LABEL_LEFT = 14;       // LABEL_LEFT: the offset of the tooltip and its margin
+  function layoutDepartures() {
+    const map = RPMM.map(), taken = [];
+    const hit = function (b, gap) { return taken.find(function (t) { return b.left < t.right + gap && b.right > t.left - gap && b.top < t.bottom + gap && b.bottom > t.top - gap; }); };
+    const box = function (left, top, w, h) { return { left: left, top: top, right: left + w, bottom: top + h }; };
+    ST.dep.squares.forEach(function (s) {
+      const P = s.ll.map(function (x) { return map.latLngToContainerPoint(x); });
+      let ux = -1, uy = 0;
+      for (let j = 1; j < P.length; j++) {
+        const len = Math.hypot(P[j].x - P[0].x, P[j].y - P[0].y);
+        if (len >= 1) { ux = (P[0].x - P[j].x) / len; uy = (P[0].y - P[j].y) / len; break; }
+      }
+      let d = SQUARE_BACK, anchor, b;
+      for (;;) {
+        anchor = [Math.round(SQUARE / 2 - ux * d), Math.round(SQUARE / 2 - uy * d)];
+        b = box(P[0].x - anchor[0], P[0].y - anchor[1], SQUARE, SQUARE);
+        if (!hit(b, SQUARE_GAP)) break;
+        d++;
+      }
+      taken.push(b);
+      const icon = s.marker.options.icon;
+      icon.options.iconAnchor = anchor;
+      s.marker.setIcon(icon);
+    });
+    ST.dep.labels.forEach(function (l) {
+      const el = l.tip.getElement();
+      if (!el) return;
+      const p = map.latLngToContainerPoint(l.ll), w = el.offsetWidth, h = el.offsetHeight, top = p.y - h / 2;
+      let dy = 0, b, t;
+      while ((t = hit((b = box(p.x + LABEL_LEFT, top + dy, w, h)), LABEL_GAP - 1))) dy = Math.ceil(t.bottom + LABEL_GAP - top);
+      taken.push(b);
+      l.tip.options.offset = L.point(8, dy);
+      l.tip.update();
+    });
   }
   function fitAll() {
     const pts = [];
@@ -550,7 +607,7 @@
         '<button type="button" data-mm="remove" data-id="' + mmEsc(p.id) + '" class="' + (arm ? 'arm' : '') + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button></span></div>';
       (other ? [] : p.fl).forEach(function (f) {
         const off = ST.hidden.has(f.key), mine = f.key === ST.mine, open = ST.open.has(f.key);
-        h += '<div class="mm-fl" data-mm-fl="' + mmEsc(f.key) + '"><span class="mm-sw" style="background:' + colorOf(f) + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(f.name) + '</span><br><span class="mm-fl-t">' +
+        h += '<div class="mm-fl" data-mm-fl="' + mmEsc(f.key) + '">' + sampleHtml(f, false, 'mk') + '<span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(f.name) + '</span><br><span class="mm-fl-t">' +
           mmEsc(f.type ? f.n + '× ' + f.type : f.n + '×') + ' · ' + mmEsc(f.noRoute ? tr('fl.noroute') : f.tp[0] + ' → ' + f.tp[f.tp.length - 1]) + '</span></span>';
         if (f.noRoute) h += '</div>';
         else h += '<span class="mm-fl-b">' +
@@ -642,7 +699,7 @@
     try { ys = RPMM.navYear(); } catch (e) { ys = null; }
     const dv = RPMM.declAt(p, ys), mag = dv != null;       /* magnetic heading and the variation only when the Route Planner really computes a variation */
     const rows = {};
-    let h = '<div class="mf-h"><span class="mf-sw" style="background:' + colorOf(f) + '"></span><b>' + mmEsc(f.name) + ' · ' + i + ' · ' + mmEsc(q.name) + '</b>' +
+    let h = '<div class="mf-h">' + sampleHtml(f, isNight(), 'mk mf-sw') + '<b>' + mmEsc(f.name) + ' · ' + i + ' · ' + mmEsc(q.name) + '</b>' +
       '<button type="button" data-mm="fg" title="' + mmEsc(tr('f.cfg')) + '" aria-label="' + mmEsc(tr('f.cfg')) + '" aria-pressed="' + ST.cfg + '">⚙</button>' +
       '<button type="button" data-mm="fx" title="' + mmEsc(tr('f.close')) + '" aria-label="' + mmEsc(tr('f.close')) + '">✕</button></div>';
     rows.mgrs = '<div class="mf-r big" data-f="mgrs"><small>MGRS</small><b>' + mmEsc(RPMM.toMGRS(p.lat, p.lon)) + '</b></div>';
@@ -830,7 +887,7 @@
     ST.day = on;
     document.body.classList.toggle('mm-jour', on);
     try { if (on) localStorage.setItem(KEYS.day, '1'); else localStorage.removeItem(KEYS.day); } catch (e) { warnStore(); }
-    band();
+    band(); draw(); fiche();       // the marks of the flights change with the night
   }
 
   /* ---------- the sharing through the Squadron Ready Room ----------
@@ -1131,26 +1188,23 @@
       const keys = new Set(allFlights().map(function (f) { return f.key; }));
       oldKeys.forEach(function (k) {
         if (keys.has(k)) return;
-        delete ST.colors[k]; ST.hidden.delete(k); ST.open.delete(k);
+        ST.hidden.delete(k); ST.open.delete(k);
         Object.keys(ST.mines).forEach(function (th) { if (ST.mines[th] === k) delete ST.mines[th]; });
         if (ST.sel && ST.sel.key === k) ST.sel = null;
       });
-      if (!allFlights().length) ST.colorN = 0;
     }
     let wantVol = false;
-    if (!SH.restored) {                  // the device settings (★, hidden, colours, flight mode, day) are read once the flights are known
+    if (!SH.restored) {                  // the device settings (★, hidden, flight mode, day) are read once the flights are known
       SH.restored = true;
       wantVol = restore();
       ST.ready = true;
       document.body.classList.toggle('mm-jour', ST.day);
       wakeText();
     }
-    const nCol = Object.keys(ST.colors).length;
-    ST.pk.forEach(giveColors);
     clampMine();
     if (layersNew) RPMM.layersChanged();
     pillRender();
-    if (Object.keys(ST.colors).length !== nCol) persist();
+    if (allFlights().some(function (f) { return !oldKeys.has(f.key); })) persist();       // new flights: the device settings are written back, without those of the flights that left
     renderAll();
     if (first && !ST.vol) fitAll();
     if (wantVol) setVol(true);
@@ -1607,8 +1661,7 @@
 
   /* in the shared mode, the device settings the session does not know (the flights of the local packages) are kept, to be written back as they were */
   function keepUnclaimed() {
-    const c = lsGet(KEYS.col), h = lsGet(KEYS.hidden), m = lsGet(KEYS.mine), known = new Set(allFlights().map(function (f) { return f.key; }));
-    if (c && isObj(c.colors)) Object.keys(c.colors).forEach(function (k) { if (!known.has(k) && typeof c.colors[k] === 'string') SH.kept.colors[k] = c.colors[k]; });
+    const h = lsGet(KEYS.hidden), m = lsGet(KEYS.mine), known = new Set(allFlights().map(function (f) { return f.key; }));
     if (h && Array.isArray(h.keys)) h.keys.forEach(function (k) { if (typeof k === 'string' && !known.has(k)) SH.kept.hidden.push(k); });
     if (isObj(m)) Object.keys(m).forEach(function (th) { if (typeof m[th] === 'string' && !known.has(m[th])) SH.kept.mines[th] = m[th]; });
   }
@@ -1624,13 +1677,7 @@
     }
     if (SH.mode !== 'local') keepUnclaimed();
     ST.th = curTh();
-    const c = lsGet(KEYS.col);
     const known = new Set(allFlights().map(function (f) { return f.key; }));
-    if (c && c.format === 'mm-colors-v1' && isObj(c.colors)) {
-      Object.keys(c.colors).forEach(function (k) { if (known.has(k) && typeof c.colors[k] === 'string' && /^#[0-9a-f]{6}$/i.test(c.colors[k])) ST.colors[k] = c.colors[k]; });
-      ST.colorN = isNum(c.n) && c.n >= 0 ? Math.floor(c.n) : 0;
-    }
-    ST.pk.forEach(giveColors);
     const h = lsGet(KEYS.hidden);
     if (h && h.format === 'mm-hidden-v1' && Array.isArray(h.keys)) h.keys.forEach(function (k) { if (known.has(k)) ST.hidden.add(k); });
     let m = lsGet(KEYS.mine);
@@ -1666,6 +1713,7 @@
     if (fb) fb.addEventListener('click', function () { if (ST.syn) return; if (mapFull()) fsAsk(); else fsLeave(); });
     window.addEventListener('focus', onTheatre);
     coBubble();
+    RPMM.map().on('zoomend resize', layoutDepartures);
     /* the mode is decided once, here, before restore(): a page that is not served by the Ready Room at its address, or asked to stay local, is local at once (no request at all);
        otherwise /api/me decides, and the panel shows neither package nor layer until it has */
     const cand = shareCandidate();

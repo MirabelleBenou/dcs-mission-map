@@ -15,6 +15,10 @@ Between two releases, the hosted version shows its build number at the bottom of
 
 - Opened from a mission of the Ready Room more than a week ahead, or that began more than 12 hours ago, a pilot present at it can now share packages, layers and drawings there, as within the week, and the map shows the mission's title, day and theatre; until now they could only look.
 
+**The flights on the map**
+- Your flight is drawn in black ink on a cream outline. Each other flight has its own colour, line pattern and letter, on the map, in the panel and on the point card; red and blue are left to the coalitions. In a shared mission, a flight has the same letter for everyone.
+- Flights that leave from the same airfield have their labels one under the other.
+
 **On the Route Planner of DCS Mission Plan 2.5.0**
 - *DCS map* is the default base map, and Cold War Germany has its own, sharper up to the airfields; *Paper* and *Dark paper* are offered on every theatre that has a paper map online.
 - *Intensity*, under *Base map* in *Display*, softens the base map and its relief from 20 to 100%.
@@ -25,6 +29,7 @@ Between two releases, the hosted version shows its build number at the bottom of
 
 **Flight mode**
 - At night, the base map tag and the *i* are in the red of the mode; on a phone, the tag no longer runs into *Screen kept on*.
+- The other flights are no longer faded; at night, your flight is bright red and the others dark red.
 
 ## MM-V1.2.1 — 2026-12-17
 
