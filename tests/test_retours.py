@@ -280,7 +280,7 @@ def test_day_mode(pages, size):
     night = pg.evaluate("""() => { const q = s => getComputedStyle(document.querySelector(s)), b = document.querySelector('#mm-band [data-mm=day]'), r = b.getBoundingClientRect();
       return { bar: q('.toolbar').backgroundColor, band: q('#mm-band').backgroundColor, tiles: q('#map .leaflet-tile-pane').filter, text: b.textContent, title: b.title, aria: b.getAttribute('aria-label'),
         size: [r.width, r.height], next: document.querySelector('#mm-band [data-mm=prev]').getBoundingClientRect().left >= r.right, jour: document.body.classList.contains('mm-jour') }; }""")
-    assert night['bar'] == 'rgb(20, 12, 10)' and night['band'] != var_color(pg, '--paper-light') and night['tiles'] != 'none' and night['jour'] is False
+    assert night['bar'] == 'rgb(13, 8, 6)' and night['band'] != var_color(pg, '--paper-light') and night['tiles'] != 'none' and night['jour'] is False
     assert (night['text'], night['title'], night['aria']) == ('☀', 'Mode jour', 'Mode jour') and night['size'][0] >= 44 and night['size'][1] >= 44 and night['next']
     tap(pg, '#mm-band [data-mm=day]')
     day = pg.evaluate("""() => { const q = s => getComputedStyle(document.querySelector(s)), b = document.querySelector('#mm-band [data-mm=day]');
@@ -289,7 +289,7 @@ def test_day_mode(pages, size):
         fiche: q('#mm-fiche').backgroundColor, panel: document.getElementById('panel').offsetParent, mapw: map.getSize().x }; }""")
     assert day['jour'] and day['vol'] and day['bar'] == tb_plain                # the bar is the one of the page without flight mode, for the same theme
     assert day['band'] == var_color(pg, '--paper-light') and day['fiche'] == var_color(pg, '--paper-light') and day['ink'] == var_color(pg, '--ink')
-    assert day['tiles'] == 'none' and day['mapbg'] != 'rgb(18, 11, 8)' and day['panel'] is None and day['mapw'] == w         # same layout, no darkening
+    assert day['tiles'] == 'none' and day['mapbg'] != 'rgb(13, 8, 6)' and day['panel'] is None and day['mapw'] == w         # same layout, no darkening
     assert (day['text'], day['title'], day['aria']) == ('☾', 'Mode nuit', 'Mode nuit')
     assert pg.evaluate("localStorage.getItem('mm_day_v1')") == '1'
     assert pg.evaluate('document.querySelectorAll(".mm-leg").length') == 1 and band_cells(pg)[1]['name'] == 'WP1'     # the leg and the next point are still there
@@ -298,7 +298,7 @@ def test_day_mode(pages, size):
     assert pg.evaluate('document.body.classList.contains("mm-jour") && document.body.classList.contains("mm-vol")') and pg.evaluate("localStorage.getItem('mm_day_v1')") == '1'
     tap(pg, '#mm-band [data-mm=day]')                                           # back to the night
     back = pg.evaluate("[getComputedStyle(document.querySelector('.toolbar')).backgroundColor, getComputedStyle(document.querySelector('#map .leaflet-tile-pane')).filter, localStorage.getItem('mm_day_v1')]")
-    assert back[0] == 'rgb(20, 12, 10)' and back[1] != 'none' and back[2] is None and not pg.evaluate('document.body.classList.contains("mm-jour")')
+    assert back[0] == 'rgb(13, 8, 6)' and back[1] != 'none' and back[2] is None and not pg.evaluate('document.body.classList.contains("mm-jour")')
     record('day_%dx%d' % (w, h), {'night': night, 'day': day, 'back': back})
 
 
@@ -542,7 +542,7 @@ def test_flight_mode_opens_without_a_star(pages, size):
     assert in_vol(pg) and not toast(pg) and fs(pg) == [1, 0, True]              # red night, the full screen asked in the touch, the screen kept on
     assert empty['day'] and empty['dayAria'] == 'Mode jour' and empty['cells'] == [NONE_TEXT] and empty['cellVisible'] and empty['cellFits']
     assert not (empty['prev'] or empty['pass'] or empty['next'])
-    assert pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor") == 'rgb(20, 12, 10)' and pg.evaluate('map.getSize().x') == w
+    assert pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor") == 'rgb(13, 8, 6)' and pg.evaluate('map.getSize().x') == w
     assert pg.evaluate('document.querySelectorAll(".mm-leg, .mm-next-ring").length') == 0
     tap(pg, '#mm-band [data-mm=day]')                                           # the button is where it was: day mode, then night again
     assert pg.evaluate('document.body.classList.contains("mm-jour")') and band_none(pg)['dayAria'] == 'Mode nuit'

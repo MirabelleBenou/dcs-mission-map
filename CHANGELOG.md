@@ -29,7 +29,10 @@ Between two releases, the hosted version shows its build number at the bottom of
 - The bar is calmer: amber only marks what you act on. The Soviet theme uses a grey-beige paper and army green.
 
 **Flight mode**
-- At night, the base map tag and the *i* are in the red of the mode; on a phone, the tag no longer runs into *Screen kept on*.
+- The night is much darker, and red-orange only: the base map is almost black, and nothing stays white, cream or amber, on the map (airfields, grid, next point, layers) nor in the menus.
+- At night, the current leg shows by its shape, a wide line cut by dark dashes. Layers and threats take a single orange; military symbols keep their shape, drawn in outline.
+- The small labels of the strip and of the point card are larger, by day as at night.
+- On a phone, the base map tag no longer runs into *Screen kept on*.
 - The other flights are no longer faded; at night, your flight is bright red and the others dark red.
 - On a phone, the point card stays closed when flight mode opens, so that the map keeps the screen; touch the next point in the strip, or a point on the map, to open it.
 - *Screen kept on* shows for a few seconds, then leaves the map clear; if the screen may go to sleep, the warning stays.

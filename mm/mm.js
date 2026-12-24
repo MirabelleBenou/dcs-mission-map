@@ -9,7 +9,9 @@
   const MARKS = [['#7f5000', '9 5'], ['#1f6b45', '12 4 2.5 4'], ['#7a2f5a', '2.5 4.5'], ['#4f5a10', '20 6'],
     ['#5a4632', '8 3 8 9'], ['#2f5f5f', '10 4 2.5 4 2.5 4'], ['#9a3d00', '5 4'], ['#6b2f8f', '16 4 2.5 4 2.5 4']];
   /* my flight and the outline (casing, rim of the points, letter), by day and at night; the other flights at night. Red and blue by day are left to the coalitions */
-  const DAY = { mine: '#1a1a1a', edge: '#f4ecd8' }, NIGHT = { mine: '#ff3a1a', other: '#b8462a', edge: '#0d0806' };
+  /* leg: the dashes and the ring of the current leg. At night every ink is a token of the night, the same as the --mm-n-* variables of mm.css (edge is --mm-n-bg) */
+  const DAY = { mine: '#1a1a1a', edge: '#f4ecd8', leg: '#ffe08a' };
+  const NIGHT = { mine: '#ff3a1a', other: '#b8462a', edge: '#0d0806', label: '#d84a2c', grid: '#2a130d', coast: '#a23e25' };
   const MAX_ITEMS = 30;                 // packages and opened layers together
   const ARM_MS = 3000;                  // the second touch of Remove must come within this
   const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1' };
@@ -160,6 +162,7 @@
     th: null,              // the theatre of the map as last seen (the Route Planner's: RPMM.state().theatre)
     want: null,            // the theatre named by the last file accepted in the opening in progress
     vol: false, next: 1, sel: null, fiche: true, cfg: false, day: false, fs: false,
+    gridNight: false,      // the night the grid was last drawn for
     pre: false,            // the full map of the Route Planner as it was when flight mode opened
     syn: false,            // a click Mission Map sends itself to the full-map button
     chartAt: null,         // the point of the card that the charts button was made for
@@ -318,6 +321,32 @@
   }
   /* flight mode in its night red (not the day mode) */
   function isNight() { return ST.vol && !ST.day; }
+  /* The grid of the Route Planner is one canvas with inks written in its code: at night its context gives each ink the night colour that its role has (lines, figures and their
+     cartouches, letters of the 100 km squares, limits of the zones). By day every ink goes through unchanged. An ink that is not listed takes the darkest line at night. */
+  const GRID_NIGHT = {
+    fillStyle: { 'rgba(20,20,16,.7)': NIGHT.edge + 'e6', 'rgba(240,232,214,.85)': NIGHT.edge + 'e6',         // the cartouche of a figure
+      '#f0e8d6': NIGHT.label, '#1f1c16': NIGHT.label,                                                         // the figure
+      'rgba(240,232,214,.55)': NIGHT.coast, 'rgba(31,28,22,.30)': NIGHT.coast },                             // the letters of a square
+    strokeStyle: { 'rgba(240,232,214,.85)': NIGHT.grid, 'rgba(31,28,22,.62)': NIGHT.grid,                    // the lines
+      'rgba(20,20,16,.45)': NIGHT.edge + '99', 'rgba(240,232,214,.55)': NIGHT.edge + '99',                   // their halo
+      'rgba(168,53,36,.75)': NIGHT.coast }                                                                    // the limits of the zones and bands
+  };
+  function nightGrid() {
+    const cv = document.querySelector('.mgrs-canvas');
+    if (!cv) return;
+    const real = cv.getContext('2d');
+    const ctx = new Proxy(real, {
+      get: function (t, k) { const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+      set: function (t, k, v) { t[k] = isNight() && GRID_NIGHT[k] ? GRID_NIGHT[k][v] || NIGHT.grid : v; return true; }
+    });
+    cv.getContext = function () { return ctx; };
+  }
+  /* the grid is drawn again as soon as the night comes or goes */
+  function gridFollows() {
+    if (ST.gridNight === isNight()) return;
+    ST.gridNight = isNight();
+    RPMM.map().fire('move');
+  }
   function letterHtml(m, cls) { return '<i class="' + cls + '" style="background:' + m.color + ';color:' + m.edge + '">' + m.letter + '</i>'; }
   /* the mark in the panel and on the card: the letter square above a sample of the trace */
   function sampleHtml(f, night, cls) {
@@ -492,22 +521,29 @@
   }
   function drawFlights() {
     clearDraw();
+    gridFollows();
     const night = isNight(), my = ST.vol && ST.mine ? flightOf(ST.mine) : null;
     const leg = my && !my.noRoute && my.ll[ST.next - 1] && my.ll[ST.next] ? [my.ll[ST.next - 1], my.ll[ST.next]] : null;
     let own = null;
     shownFlights().forEach(function (f) {
       if (f.noRoute || isHidden(f)) return;
       const g = L.layerGroup(), mine = f.key === ST.mine, m = markOf(f, night), tagged = [];
-      /* the halo of the current leg goes under the casing of my flight, so that my colour stays full on it */
-      if (mine && leg) L.polyline(leg, { color: '#ffe08a', weight: 11, opacity: 0.35, interactive: false, className: 'mm-leg-halo' }).addTo(g);
+      /* by day, the halo of the current leg goes under the casing of my flight, so that my colour stays full on it */
+      if (mine && leg && !night) L.polyline(leg, { color: '#ffe08a', weight: 11, opacity: 0.35, interactive: false, className: 'mm-leg-halo' }).addTo(g);
       tagged.push([L.polyline(f.ll, { color: m.edge, weight: m.casing, opacity: m.casingOpacity, lineCap: 'butt', lineJoin: 'round', interactive: false, className: 'mm-halo' }).addTo(g), null]);
       tagged.push([L.polyline(f.ll, { color: m.color, weight: m.width, opacity: 1, dashArray: m.dash, lineCap: 'butt', lineJoin: 'round', interactive: false, className: 'mm-trace ' + (mine ? 'mm-mine' : 'mm-other') }).addTo(g), null]);
+      /* at night the current leg is told by its shape, not by a lighter colour: a wide line cut by dark dashes, over my trace and under my points */
+      if (mine && leg && night) {
+        L.polyline(leg, { color: NIGHT.edge, weight: 11, interactive: false, className: 'mm-leg-casing' }).addTo(g);
+        L.polyline(leg, { color: NIGHT.mine, weight: 8, interactive: false, className: 'mm-leg-wide' }).addTo(g);
+        L.polyline(leg, { color: NIGHT.edge, weight: 3, opacity: 1, dashArray: '6 10', interactive: false, className: 'mm-leg' }).addTo(g);
+      }
       const seen = {};
       f.points.forEach(function (q, i) { const k = q.x + ',' + q.y; (seen[k] = seen[k] || []).push(f.tp[i]); });
       f.points.forEach(function (q, i) {
         const k = q.x + ',' + q.y, first = f.points.findIndex(function (z) { return z.x === q.x && z.y === q.y; }) === i;
         const isSel = ST.vol && ST.sel && ST.sel.key === f.key && ST.sel.i === i;
-        const cm = L.circleMarker(f.ll[i], { radius: isSel ? 10 : (mine ? 6 : 4), color: isSel ? '#ffe08a' : m.edge, weight: isSel ? 4 : 1.5, fillColor: m.color, fillOpacity: 1, bubblingMouseEvents: false, interactive: ST.vol, className: 'mm-pt' });
+        const cm = L.circleMarker(f.ll[i], { radius: isSel ? 10 : (mine ? 6 : 4), color: isSel ? (night ? NIGHT.mine : DAY.leg) : m.edge, weight: isSel ? 4 : 1.5, fillColor: m.color, fillOpacity: 1, bubblingMouseEvents: false, interactive: ST.vol, className: 'mm-pt' });
         cm.on('click', function (ev) { if (!ST.vol) return; L.DomEvent.stop(ev); ST.sel = { key: f.key, i: i }; ST.fiche = true; renderVol(true); });
         cm.addTo(g);
         tagged.push([cm, i]);
@@ -529,9 +565,10 @@
     });
     /* my flight above all the others, whatever the order the files were opened in: moved up once drawn, so that the departures keep their layout */
     if (own) own.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
-    if (leg) ST.leg = L.layerGroup([
-      L.polyline(leg, { color: '#ffe08a', weight: 3, opacity: 1, dashArray: '2 8', interactive: false, className: 'mm-leg' }),
-      L.circleMarker(leg[1], { radius: 13, color: '#ffe08a', weight: 3, fill: false, interactive: false, className: 'mm-next-ring' })]).addTo(RPMM.map());
+    if (leg) {
+      ST.leg = L.layerGroup(night ? [] : [L.polyline(leg, { color: DAY.leg, weight: 3, opacity: 1, dashArray: '2 8', interactive: false, className: 'mm-leg' })]).addTo(RPMM.map());
+      L.circleMarker(leg[1], { radius: 13, color: night ? NIGHT.mine : DAY.leg, weight: 3, fill: false, interactive: false, className: 'mm-next-ring' }).addTo(ST.leg);
+    }
     layoutDepartures();
   }
   /* the departures, laid out in screen pixels (again at each zoom): flights that leave from the same airfield never cover each other.
@@ -1730,6 +1767,7 @@
 
   function start() {
     chrome();
+    nightGrid();
     const tsel = $('theatre');
     tsel.addEventListener('change', onTheatre);
     window.addEventListener('storage', onTheatre);

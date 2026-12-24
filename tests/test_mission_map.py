@@ -2,6 +2,7 @@
 
 What is read: the DOM (the panel, the strip, the card, the toast) and what Leaflet drew (its SVG), the storage, and the page's own functions
 (RPMM, rtmCompute, dcsToLl) for the expected values. Never a screenshot. One test = one verification of the contract of the page."""
+import base64
 import json
 import math
 import re
@@ -518,7 +519,7 @@ def test_flight_mode(pages, size):
     pg.wait_for_function('() => __wake.requests === 2')
     assert pg.evaluate('document.body.classList.contains("mm-vol")')
     dark = pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor")
-    assert dark == 'rgb(20, 12, 10)'
+    assert dark == 'rgb(13, 8, 6)'
     mapw = pg.evaluate('map.getSize().x')
     assert mapw == w, (mapw, w)                                     # the map takes the whole width
     assert pg.evaluate("document.getElementById('panel').offsetParent") is None
@@ -575,11 +576,11 @@ def test_flight_mode(pages, size):
     assert fi['head'] == 'SOKOL · 2 · CAP OUEST' and 'diss' not in fi and fi['alt'].endswith('Type' + 'MiG-21Bis')
     theatre2, sg = sample_flights('package_sokol_grach.json')
     assert fi['mgrs'] == 'MGRS' + point_expect(pg, theatre2, sg[0]['points'][2])['mgrs']
-    ring = pg.evaluate("[...document.querySelectorAll('.mm-pt')].filter(e => e.getAttribute('stroke') === '#ffe08a').map(e => [e.getAttribute('data-mm-flight').split('|')[1], e.getAttribute('data-mm-i')])")
+    ring = pg.evaluate("[...document.querySelectorAll('.mm-pt')].filter(e => e.getAttribute('stroke') === '#ff3a1a').map(e => [e.getAttribute('data-mm-flight').split('|')[1], e.getAttribute('data-mm-i')])")
     assert ring == [['SOKOL', '2']]
     if w < 600:                                                      # on a phone the map goes to the point, above the card
         spot = pg.evaluate("""() => { const mr = map.getContainer().getBoundingClientRect(), fr = document.getElementById('mm-fiche').getBoundingClientRect();
-          const e = document.querySelector('.mm-pt[stroke="#ffe08a"]').getBoundingClientRect(); return { y: e.top + e.height / 2, x: e.left + e.width / 2, ficheTop: fr.top, mapTop: mr.top, mapW: mr.width }; }""")
+          const e = document.querySelector('.mm-pt[stroke="#ff3a1a"]').getBoundingClientRect(); return { y: e.top + e.height / 2, x: e.left + e.width / 2, ficheTop: fr.top, mapTop: mr.top, mapW: mr.width }; }""")
         assert spot['y'] < spot['ficheTop'] - 8 and abs(spot['y'] - (spot['mapTop'] + spot['ficheTop']) / 2) < 6 and abs(spot['x'] - spot['mapW'] / 2) < 6, spot
         record('recenter_%dx%d' % (w, h), spot)
     tap(pg, '#mm-band [data-mm=fo]')                                    # back to the next point, card open
@@ -611,7 +612,7 @@ def test_flight_mode(pages, size):
     tap(pg, '#mm-vol')
     assert not pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('__wake.sentinels.every(s => s.released)')
     assert pg.evaluate("getComputedStyle(document.getElementById('mm-band')).display") == 'none'
-    assert pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor") != 'rgb(20, 12, 10)'
+    assert pg.evaluate("getComputedStyle(document.querySelector('.toolbar')).backgroundColor") != 'rgb(13, 8, 6)'
     tap(pg, '#mm-vol')
     pg.wait_for_function('(n) => __wake.requests === n + 1', arg=sent)
     pg.evaluate("__wake.sentinels[__wake.sentinels.length - 1].release()")             # the system lets the screen go
@@ -728,7 +729,7 @@ def test_flight_mode_on_a_phone_without_base_map(pages):
     pg.keyboard.press('Escape')
     tap(pg, '#mm-vol')
     pg.wait_for_selector('#fallback.show')
-    assert pg.evaluate("['#fallback .fb-m', '.rp-info'].map(s => getComputedStyle(document.querySelector(s)).color)") == ['rgb(212, 85, 63)'] * 2
+    assert pg.evaluate("['#fallback .fb-m', '.rp-info'].map(s => getComputedStyle(document.querySelector(s)).color)") == ['rgb(216, 74, 44)'] * 2
     for lang in ('fr', 'en'):
         pg.evaluate('l => setLang(l)', lang)
         assert pg.evaluate(themes) == four
@@ -1119,15 +1120,18 @@ def test_my_flight_by_day_and_at_night(pages, size):
     square = "(e => [e.textContent, e.style.backgroundColor, e.style.color])(document.querySelector('.mk-sq'))"
     assert pg.evaluate(card) == [['A', rgb('#ff3a1a'), rgb('#0d0806')], '#ff3a1a']
     assert pg.evaluate(square) == ['B', rgb('#b8462a'), rgb('#0d0806')]
-    # the halo of the current leg is under the casing of my flight, the dashes and the ring are above
-    order = """(() => { const all = [...document.querySelectorAll('.leaflet-overlay-pane path')];
-      return ['.mm-leg-halo', '.mm-halo[data-mm-flight$="|CAESAR"]', '.mm-trace[data-mm-flight$="|CAESAR"]', '.mm-leg', '.mm-next-ring'].map(s => all.indexOf(document.querySelector(s))); })()"""
-    at = pg.evaluate(order)
-    assert at == sorted(at) and at[0] >= 0 and pg.evaluate('document.querySelectorAll(".mm-leg-halo").length') == 1, at
+    # at night the current leg (casing, wide line, dark dashes) lies over my trace and under my points, the ring above; no halo
+    order = """sel => { const all = [...document.querySelectorAll('.leaflet-overlay-pane path')]; return sel.map(s => all.indexOf(document.querySelector(s))); }"""
+    casing, trace, point = ['.mm-halo[data-mm-flight$="|CAESAR"]', '.mm-trace[data-mm-flight$="|CAESAR"]', '.mm-pt[data-mm-flight$="|CAESAR"]']
+    at = pg.evaluate(order, [casing, trace, '.mm-leg-casing', '.mm-leg-wide', '.mm-leg', point, '.mm-next-ring'])
+    assert at == sorted(at) and at[0] >= 0 and pg.evaluate('document.querySelectorAll(".mm-leg-halo").length') == 0, at
     tap(pg, '#mm-band [data-mm=day]')                                        # the day button redraws the map and the card
     assert my_look(pg) == day
     assert pg.evaluate(card) == [['A', rgb('#1a1a1a'), rgb('#f4ecd8')], '#1a1a1a']
     assert pg.evaluate(square) == ['B', rgb(MARKS[1][0]), rgb('#f4ecd8')]
+    # by day the leg is unchanged: its halo under the casing of my flight, the dashes and the ring above everything
+    at = pg.evaluate(order, ['.mm-leg-halo', casing, trace, point, '.mm-leg', '.mm-next-ring'])
+    assert at == sorted(at) and at[0] >= 0 and pg.evaluate('document.querySelectorAll(".mm-leg-wide").length') == 0, at
     tap(pg, '#mm-band [data-mm=day]')
     assert my_look(pg) == night and pg.evaluate(card)[1] == '#ff3a1a'
     tap(pg, '#mm-vol')                                                       # leaving it too
@@ -1135,3 +1139,105 @@ def test_my_flight_by_day_and_at_night(pages, size):
     # the colours are not kept any more: the key an earlier version left is neither read nor written
     assert pg.evaluate("__realLS.getItem('mm.mm_colors_v1')") == 'left by an earlier version'
     record('look_%dx%d' % (w, h), {'day': day, 'night': night})
+
+
+# ---------------------------------------------------------------- the night, between its two bounds
+
+# A screenshot read in the page (no dependency): how many pixels are above 0.25 of relative luminance, how many are lit outside red-orange, and the share above 0.01
+PIXELS = """async url => { const img = new Image(); img.src = url; await img.decode();
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height).data, lin = v => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+  let over = 0, off = 0, lit = 0, max = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i] / 255, v = d[i + 1] / 255, b = d[i + 2] / 255, l = .2126 * lin(r) + .7152 * lin(v) + .0722 * lin(b), hi = Math.max(r, v, b), span = hi - Math.min(r, v, b);
+    max = Math.max(max, l);
+    if (l > .25) over++;
+    if (l > .01) lit++;
+    if (l > .004) {
+      const h = span ? 60 * (hi === r ? ((v - b) / span + 6) % 6 : hi === v ? (b - r) / span + 2 : (r - v) / span + 4) : 0;
+      if ((h > 33 && h < 340) || span < .3 * hi) off++;
+    }
+  }
+  return { over: over, off: off, max: max, lit: lit / (d.length / 4) }; }"""
+
+
+def pixels(pg):
+    return pg.evaluate(PIXELS, 'data:image/png;base64,' + base64.b64encode(pg.screenshot()).decode('ascii'))
+
+
+def test_the_night_stays_between_its_bounds(pages, size):
+    """Three packages, a layer, military symbols and a white picture in the tile pane: nothing above the ceiling, nothing outside red-orange, on the bare map and with the Display menu open."""
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, PACKAGES + ['layer_zones.cf'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    tap(pg, '#mm-vol')
+    pg.evaluate("""async () => { const l = RPMM.layers()[0], c = RPMM.map().getCenter();
+      [['fill', -.25], ['line', .25]].forEach((s, i) => l.items.push({ type: 'symbol', id: 'night' + i, lat: c.lat + .2, lon: c.lng + s[1], sidc: 'SHGPUCD----D---', style: s[0], size: 'm', name: 'SA-6', formation: '' }));
+      RPMM.drawLayers();
+      const cv = document.createElement('canvas'); cv.width = cv.height = 8;
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 8);
+      const white = L.imageOverlay(cv.toDataURL(), RPMM.map().getBounds().pad(.5), { pane: 'tilePane' }).addTo(RPMM.map());
+      await white.getElement().decode(); }""")
+    pg.wait_for_selector('.ms-ic')
+    pg.wait_for_timeout(500)
+    bare = pixels(pg)
+    assert bare['over'] == 0 and bare['off'] == 0 and bare['lit'] < .2, bare       # the white picture comes out under 0.01: only lines and texts are above
+    tap(pg, '#btn-display')
+    pg.wait_for_selector('.dsp-opt')
+    pg.wait_for_timeout(300)
+    menu = pixels(pg)
+    assert menu['over'] == 0 and menu['off'] == 0, menu
+    record('night_bounds_%dx%d' % (w, h), {'bare': bare, 'menu': menu})
+
+
+# every ink the grid canvas really receives, noted on the context itself
+INKS = """window.__inks = { fillStyle: new Set(), strokeStyle: new Set() };
+for (const k of ['fillStyle', 'strokeStyle']) {
+  const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, k);
+  Object.defineProperty(CanvasRenderingContext2D.prototype, k, { configurable: true, get: d.get,
+    set(v) { if (this.canvas.className === 'mgrs-canvas') window.__inks[k].add(String(v).replace(/ /g, '')); d.set.call(this, v); } });
+}"""
+
+
+def test_the_inks_of_the_night(pages, size):
+    """The grid receives the tokens of the night at night and the inks of the Route Planner by day, at once when the day button is touched; NIGHT of mm.js equals the variables of mm.css."""
+    w, h, touch = size
+    pg = pages(w, h, touch, init=INKS)
+    js = (_banc.ROOT / 'mm' / 'mm.js').read_text(encoding='utf-8')
+    night = dict(re.findall(r"(\w+): '(#[0-9a-f]{6})'", re.search(r'const NIGHT = \{(.*?)\};', js).group(1)))
+    names = {'edge': 'bg', 'mine': 'mine', 'other': 'other', 'label': 'label', 'grid': 'grid', 'coast': 'coast'}
+    assert set(night) == set(names)
+    assert {k: pg.evaluate("n => getComputedStyle(document.body).getPropertyValue('--mm-n-' + n).trim()", names[k]) for k in night} == night
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+
+    def inks(move):
+        """The inks used while `move` draws the grid again."""
+        pg.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { __inks.fillStyle.clear(); __inks.strokeStyle.clear(); r(); })))')
+        move()
+        pg.wait_for_function('__inks.strokeStyle.size > 0')
+        pg.wait_for_timeout(200)
+        return pg.evaluate('({ fill: [...__inks.fillStyle].sort(), stroke: [...__inks.strokeStyle].sort() })')
+
+    def zooms():
+        for z in (6, 10):               # 100 km letters and zone limits, then the figures of the 10 km lines
+            pg.evaluate('z => RPMM.map().setView([34.6, 36.05], z, { animate: false })', z)
+            pg.wait_for_timeout(200)
+
+    tap(pg, '#mm-vol')
+    pg.wait_for_selector('body.mm-vol')
+    got = inks(zooms)
+    bg_90, bg_60 = night['edge'] + 'e6', night['edge'] + '99'                    # the ground of the night, let through by a tenth and by four tenths
+    assert got['fill'] == sorted([bg_90, night['label'], night['coast']]), got
+    assert got['stroke'] == sorted([night['grid'], bg_60, night['coast']]), got
+    day = inks(lambda: tap(pg, '#mm-band [data-mm=day]'))                        # the map does not move: the button alone redraws the grid
+    # the default base map of the page is a dark one: the Route Planner's own inks for it, unchanged
+    assert day == {'fill': sorted(['#f0e8d6', 'rgba(20,20,16,.7)', 'rgba(240,232,214,.55)']),
+                   'stroke': sorted(['rgba(240,232,214,.85)', 'rgba(20,20,16,.45)', 'rgba(168,53,36,.75)'])}, day
+    again = inks(lambda: tap(pg, '#mm-band [data-mm=day]'))
+    assert set(again['stroke']) <= {night['grid'], bg_60, night['coast']}, again
+    # an ink nobody listed never stays light at night
+    assert pg.evaluate("(() => { const g = document.querySelector('.mgrs-canvas').getContext('2d'); g.fillStyle = '#ffffff'; return g.fillStyle; })()") == night['grid']
+    record('night_inks_%dx%d' % (w, h), {'night': got, 'day': day})

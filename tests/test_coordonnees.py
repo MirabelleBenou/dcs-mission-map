@@ -2,6 +2,8 @@
 
 What is read: the styles computed by the browser and the rectangles of the DOM, never a screenshot.
 The gesture: a right click with the mouse; with a finger, a "contextmenu" event sent to the element under the point aimed at (what the long press of a touch screen ends in)."""
+import re
+
 import pytest
 
 from _banc import PACKAGES, SIZE_IDS, SIZES, open_files, record, tap
@@ -10,7 +12,7 @@ RECT = "e => { const r = e.getBoundingClientRect(); return { left: r.left, top: 
 WRAP = '.co-popup .leaflet-popup-content-wrapper'
 
 # the night red of flight mode (mm/mm.css), and the colours of the Route Planner's own bubble and strip
-BG, EDGE, TEXT, LABEL, VALUE, PRESSED, PRESSED_TEXT, ACCENT = 'rgb(20, 12, 10)', 'rgb(90, 26, 18)', 'rgb(212, 85, 63)', 'rgb(224, 122, 98)', 'rgb(255, 185, 166)', 'rgb(122, 30, 18)', 'rgb(255, 217, 204)', 'rgb(224, 122, 98)'
+BG, EDGE, TEXT, LABEL, VALUE, PRESSED, PRESSED_TEXT = 'rgb(13, 8, 6)', 'rgb(58, 29, 21)', 'rgb(216, 74, 44)', 'rgb(216, 74, 44)', 'rgb(224, 77, 45)', 'rgb(36, 16, 11)', 'rgb(224, 77, 45)'
 PAPER, INK = 'rgb(227, 214, 181)', 'rgb(31, 28, 22)'
 
 
@@ -74,7 +76,7 @@ def test_bubble_colours(pages, size):
     }
     assert got['wrapper'] == [BG, EDGE, '1px', VALUE] and got['tip'] == [BG]
     assert got['title'] == [LABEL] and got['sigla'] == [LABEL] and got['value'] == [VALUE]
-    assert got['row'] == ['rgba(212, 85, 63, 0.3)'] and got['close'] == [TEXT]
+    assert got['row'] == [EDGE] and got['close'] == [TEXT]
     assert got['button'] == [TEXT, EDGE, 'rgba(0, 0, 0, 0)']
     assert pg.evaluate("[...document.querySelectorAll('.co-v')].map(e => getComputedStyle(e).color)") == [VALUE] * 3
     # pressed: the mouse hovers the first button; the copy turns the button to "Copié"
@@ -89,10 +91,10 @@ def test_bubble_colours(pages, size):
     got['copied'] = style(pg, '.co-cp.ok', 'backgroundColor', 'borderTopColor', 'color')
     assert got['copied'] == [PRESSED, TEXT, PRESSED_TEXT]
     # by day: the bubble goes back to the paper of the theme (the bubble stays open)
-    paper = pg.evaluate("""() => { const e = document.createElement('i'); e.style.background = 'var(--paper-light)'; document.body.appendChild(e);
-      const c = getComputedStyle(e).backgroundColor; e.remove(); return c; }""")
     tap(pg, '#mm-band [data-mm=day]')
     assert pg.evaluate('document.body.classList.contains("mm-jour")')
+    paper = pg.evaluate("""() => { const e = document.createElement('i'); e.style.background = 'var(--paper-light)'; document.body.appendChild(e);
+      const c = getComputedStyle(e).backgroundColor; e.remove(); return c; }""")
     got['day'] = style(pg, WRAP, 'backgroundColor', 'color')
     assert got['day'][0] == paper == PAPER and got['day'][1] != VALUE
     assert style(pg, '.co-v', 'color') != [VALUE] and style(pg, '.co-cp', 'borderTopColor') != [EDGE]
@@ -122,7 +124,8 @@ def test_strip_and_bubble_clear_of_the_card(pages):
     pg.wait_for_function("() => !document.getElementById('co-bar').hidden")
     mgrs = pg.evaluate("document.getElementById('co-bar').textContent")
     assert mgrs.startswith('MGRS') and len(mgrs) > 8
-    assert style(pg, '#co-bar', 'backgroundColor', 'borderTopColor', 'color') == ['rgba(20, 10, 8, 0.88)', EDGE, VALUE]
+    ground, edge, text = style(pg, '#co-bar', 'backgroundColor', 'borderTopColor', 'color')
+    assert re.fullmatch(r'color\(srgb 0\.0509\d* 0\.0313\d* 0\.0235\d* / 0\.88\)', ground) and [edge, text] == [EDGE, VALUE]       # the ground of the night, 88 %
     bar = pg.eval_on_selector('#co-bar', RECT)
     mapr = pg.evaluate("map.getContainer().getBoundingClientRect().toJSON()")
     fiche = pg.eval_on_selector('#mm-fiche', RECT)
