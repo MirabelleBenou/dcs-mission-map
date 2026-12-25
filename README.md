@@ -27,7 +27,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Flight packages.** Open one or more packages made by the Flight Configurator of DCS Mission Plan (`dcs-flight-package-v2`, and v1; a `.json`, or a `.zip` that holds `package.json`). Your own flight, marked with a star, is drawn in black; each other flight has its own colour, line pattern and letter. Each point shows its time since departure (**T+**), computed from the speeds in the package. A package carries no clock time, so there is none.
 - **Layers.** Open CombatFlite layers (`.cf`) and show or hide them. The drawing tools, the ruler, the map backgrounds, the themes and the display options are those of the Route Planner.
 - **Shared through the Squadron Ready Room.** Opened from a mission of the [Squadron Ready Room](https://github.com/MirabelleBenou/dcs-squadron-ready-room), Mission Map shares the packages and layers that the pilots present at the mission open, and what they draw: everyone sees everyone's plan, live. Outside the Ready Room, your files stay on your device.
-- **Flight mode.** Night red theme, full-screen map, your current leg highlighted and the next point circled; a strip at the bottom shows the passed, next and following points. The card of a point gives its MGRS, latitude and longitude, the heading and distance of the leg, DISS-15 from the first point (Mi-24P, Mi-8), altitude, T+ and magnetic variation. The screen stays on while the mode is open, where the browser allows it. Right-click the map, or long-press it, to get the MGRS, latitude and longitude of any point, ready to copy.
+- **Flight mode.** Night red theme, full-screen map, your current leg highlighted and the next point circled; a flight board, at the bottom of an upright screen and on the right of a wide one, gives the next point and the list of the others: for each, its MGRS, latitude and longitude, the heading and distance of the leg, DISS-15 from the first point (Mi-24P, Mi-8), altitude, T+ and magnetic variation. The screen stays on while the mode is open, where the browser allows it. Right-click the map, or long-press it, to get the MGRS, latitude and longitude of any point, ready to copy.
 - French and English, with the language button of the bar.
 
 ## 📸 In flight
@@ -42,7 +42,7 @@ Mission Map is designed to be used **where you actually fly** — on a tablet ne
 
 - **Touch** — the legend, the map and flight mode work with a finger as well as with a mouse
 - **Phone layout** — on a narrow screen the map fills the screen and the legend is a drawer at its bottom, and the bar keeps its buttons on one row
-- **Flight mode** — the bar goes away and the map takes the whole screen, and the browser goes full screen where it allows it
+- **Flight mode** — the bar goes away and the map takes the whole screen, and the browser goes full screen where it allows it, and the flight board follows the screen when you turn it
 - **No install** — open a link or a single file in the mobile browser
 
 ## 🔒 Local-first & read-only

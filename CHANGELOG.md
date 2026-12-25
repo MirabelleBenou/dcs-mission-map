@@ -23,7 +23,7 @@ Between two releases, the hosted version shows its build number at the bottom of
 - In the bar, the sharing label is as tall as the buttons next to it.
 
 **The flights on the map**
-- Your flight is drawn in black ink on a cream outline. Each other flight has its own colour, line pattern and letter, on the map, in the legend and on the point card; red and blue are left to the coalitions. In a shared mission, a flight has the same letter for everyone.
+- Your flight is drawn in black ink on a cream outline. Each other flight has its own colour, line pattern and letter, on the map, in the legend and on the flight board; red and blue are left to the coalitions. In a shared mission, a flight has the same letter for everyone.
 - Your flight is always drawn above the others.
 - Flights that leave from the same airfield have their labels one under the other.
 
@@ -41,17 +41,20 @@ Between two releases, the hosted version shows its build number at the bottom of
 - The bar is calmer: amber only marks what you act on. The Soviet theme uses a grey-beige paper and army green.
 
 **Flight mode**
+- One flight board takes the place of the strip and of the point card. It stands at the bottom of an upright screen and on the right of a wide one, follows the screen when you turn it, and never covers the map.
+- The board gives the next point, its heading, distance and T+, then MGRS, DISS-15, latitude and longitude, the magnetic variation, and all the points of the flight: touch one to read it, on the board or on the map.
+- *Fold* and *Open* are always at the same place. Folded, the board keeps the next point and its button; on an upright phone, it opens folded.
+- The ▶ button now says what it does: *POLIS passed*. At each point passed, the map moves to the current leg, at your zoom, on every screen; the new target button frames the leg.
+- Without a flight of your own, the board asks *Which flight is yours?* and lists them; *Change flight* is behind the settings of the board.
+- Day and night have their button on the map.
 - The bar goes away: the map takes the whole screen. An amber tag, *In flight*, shows that the mode is on; touch it to leave. *Open*, *Display*, the theatre, the theme and the language come back with the bar.
 - In a shared mission, a label under the tag says *Shared*, or *Sharing interrupted*. By day, it no longer turns red while sharing works.
 - The full screen button only shows when the browser has left the full screen, to ask for it again.
 - The night is much darker, and red-orange only: the base map is almost black, and nothing stays white, cream or amber, on the map (airfields, grid, next point, layers) nor in the menus.
 - At night, the current leg shows by its shape, a wide line cut by dark dashes. Layers and threats take a single orange; military symbols keep their shape, drawn in outline.
-- The small labels of the strip and of the point card are larger, by day as at night.
 - On a phone, the base map tag no longer runs into *Screen kept on*.
 - The other flights are no longer faded; at night, your flight is bright red and the others dark red.
-- On a phone, the point card stays closed when flight mode opens, so that the map keeps the screen; touch the next point in the strip, or a point on the map, to open it.
 - *Screen kept on* shows for a few seconds, then leaves the map clear; if the screen may go to sleep, the warning stays.
-- The strip at the bottom no longer covers the edge of the map, nor the *i* of the credits.
 
 ## MM-V1.2.1 — 2026-12-17
 

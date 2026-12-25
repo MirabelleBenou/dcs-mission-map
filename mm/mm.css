@@ -136,7 +136,8 @@ body.mm-vol:not(.mm-jour) .mk-sq { box-shadow: 0 0 0 1.5px var(--mm-n-bg); }
 
 /* ===== FLIGHT MODE ===== */
 /* The tokens of the night, written here and nowhere else in this file (mm.js keeps its own in NIGHT: a test holds the two equal). Declared on body, so that no rule ever reads an unset one. */
-body { --mm-n-bg: #0d0806; --mm-n-text: #e04d2d; --mm-n-label: #d84a2c; --mm-n-mine: #ff3a1a; --mm-n-other: #b8462a; --mm-n-draw: #d85c18; --mm-n-line: #3a1d15; --mm-n-grid: #2a130d;
+body { --mm-amber: #e8b04a; --mm-amber-ink: #1d2416;       /* the amber and the ink of the tag "In flight", shared with the flight board by day */
+  --mm-n-bg: #0d0806; --mm-n-text: #e04d2d; --mm-n-label: #d84a2c; --mm-n-mine: #ff3a1a; --mm-n-other: #b8462a; --mm-n-draw: #d85c18; --mm-n-line: #3a1d15; --mm-n-grid: #2a130d;
   --mm-n-press: #24100b; --mm-n-coast: #a23e25; --mm-thr: #c8102e; }       /* --mm-thr: the red of the threats by day */
 .mm-band { display: none; }
 body.mm-vol #panel { display: none !important; }
@@ -148,10 +149,10 @@ body.mm-vol .leaflet-top { top: env(safe-area-inset-top, 0px); }
 /* the tag "In flight", beside the search button: it says the mode is on, and leaves it */
 .mm-envol, .mm-shst { display: none; }
 body.mm-vol .mm-envol { display: flex; align-items: stretch; position: fixed; z-index: 1200; top: calc(var(--mp-top) + 10px); left: 66px; height: 48px; box-sizing: border-box; padding: 0;
-  background: #e8b04a; color: #1d2416; border: 2px solid #1d2416; box-shadow: 0 0 0 1px #e8b04a, 0 3px 10px rgba(0,0,0,.45); font: 700 14px var(--f-ui); letter-spacing: 1.5px; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+  background: var(--mm-amber); color: var(--mm-amber-ink); border: 2px solid var(--mm-amber-ink); box-shadow: 0 0 0 1px var(--mm-amber), 0 3px 10px rgba(0,0,0,.45); font: 700 14px var(--f-ui); letter-spacing: 1.5px; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
 .mm-envol > span { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; padding: 0 12px; }
 .mm-envol-on b { font-size: 18px; }
-.mm-envol-x { border-left: 2px solid #1d2416; }
+.mm-envol-x { border-left: 2px solid var(--mm-amber-ink); }
 .mm-envol.noplane .mm-envol-on b { display: none; }
 body.mm-vol .mm-envol.tight { font-size: 12px; letter-spacing: 0; }
 .mm-envol.tight > span { min-width: 24px; padding: 0 5px; }
@@ -170,12 +171,10 @@ body.mm-vol:not(.mm-jour) .mm-shst.off i { border-color: var(--mm-n-draw); backg
 /* the tag of an unreachable base map goes under them */
 body.mm-vol #fallback { left: 66px !important; top: calc(var(--mp-top) + 96px) !important; max-width: calc(100% - 76px) !important; }
 body.mm-vol:has(#mm-shst[hidden]) #fallback { top: calc(var(--mp-top) + 64px) !important; }
-body.mm-vol.mm-card-over :is(#fallback, #mm-wake) { opacity: 0 !important; pointer-events: none; }       /* the card of a point needs their room: unseen, still read */
 /* the search, open, stands under the tag and the label; what would be under its results waits until it closes */
 body.mm-vol .sr-panel { top: 86px !important; }
 body.mm-vol:has(#mm-shst[hidden]) .sr-panel { top: 54px !important; }
 body.mm-vol:has(.sr-panel:not([hidden])) :is(#fallback, #mm-wake) { visibility: hidden; }
-@media (max-width: 819.98px) { body.mm-vol:has(.sr-panel:not([hidden])) .mm-fiche { visibility: hidden; } }
 /* the full screen button: only when the browser has left the full screen */
 body.mm-vol:not(.mm-fsoff) .leaflet-control.rp-full { display: none; }
 @media (max-width: 599.98px) {
@@ -197,68 +196,142 @@ body.mm-vol:not(.mm-jour) #fallback, body.mm-vol:not(.mm-jour) .rp-info, body.mm
 body.mm-vol:not(.mm-jour) #fallback .fb-dot { background: var(--mm-n-label); }
 body.mm-vol:not(.mm-jour) .rp-info:focus-visible { outline-color: var(--mm-n-label); }
 body.mm-vol:not(.mm-jour) .leaflet-control-attribution a { color: var(--mm-n-label); }
-body.mm-vol .mm-band { display: grid; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200; grid-template-columns: 64px 64px 1fr 1fr 1fr 64px; gap: 8px;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--mm-n-bg) 94%, transparent); border-top: 2px solid var(--mm-n-line); color: var(--mm-n-text); font-family: var(--f-ui); }
-.mm-band button { border: 1px solid var(--mm-n-line); background: var(--mm-n-bg); color: var(--mm-n-label); font: 700 26px var(--f-ui); min-height: 64px; cursor: pointer; }
-.mm-band .c { border: 1px solid var(--mm-n-line); padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-.mm-band .c small { font: 700 12px/15px var(--f-ui); letter-spacing: 1px; color: var(--mm-n-label); text-transform: uppercase; }
-.mm-band .c b { font: 700 22px var(--f-typewriter, monospace); letter-spacing: 1px; color: var(--mm-n-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-band .c span { font: 400 14px var(--f-typewriter, monospace); color: var(--mm-n-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-band .c.next { border-color: var(--mm-n-label); background: var(--mm-n-press); }
-.mm-band .c.next b { font-size: 26px; color: var(--mm-n-mine); }
-.mm-band .c.prev b { color: var(--mm-n-other); }       /* 22 px bold: the only text of the passed point that keeps the fainter red */
-.mm-band .c.prev span, .mm-band .c.prev small { color: var(--mm-n-label); }
-body.mm-jour .mm-band .c.prev { opacity: .55; }
-/* flight mode without a chosen flight: the day/night button and one cell that says so */
-body.mm-vol .mm-band.none { grid-template-columns: 64px 1fr; }
-.mm-band .c.none span { font-size: 16px; white-space: normal; overflow: visible; }
-.mm-wake { position: fixed; right: 12px; z-index: 1200; display: none; padding: 6px 10px; border: 1px solid var(--mm-n-line); background: color-mix(in srgb, var(--mm-n-bg) 90%, transparent);
+/* ===== THE FLIGHT BOARD (#mm-band): at the bottom of an upright screen, on the right of a wide one (body.mm-side), open (body.mm-bopen) or folded ===== */
+/* its colours, shared with the two buttons of the map: the tokens of the night; by day, those of the theme */
+.mm-band, .mm-fab { --b-bg: var(--mm-n-bg); --b-tx: var(--mm-n-text); --b-lb: var(--mm-n-label); --b-ln: var(--mm-n-line); --b-pr: var(--mm-n-press); --b-hi: var(--mm-n-mine); --b-ac: var(--mm-n-label);
+  --b-on: var(--mm-n-text); }       /* --b-on: a small text on the pressed surface (the label token stays under 4.5 there) */
+body.mm-jour :is(.mm-band, .mm-fab) { --b-bg: var(--paper-light, #e3d6b5); --b-tx: var(--ink, #1f1c16); --b-lb: var(--ink-faded, #463f30); --b-ln: var(--paper-dark, #b8a77c); --b-pr: var(--paper, #d8c9a5);
+  --b-hi: var(--ink, #1f1c16); --b-ac: var(--amber-dark, #8a5e15); --b-on: var(--ink, #1f1c16); }
+body.mm-vol .mm-band { display: flex; flex-direction: column; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200; box-sizing: border-box; max-height: 64vh; max-height: 64dvh; container-type: inline-size;
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: var(--b-bg); color: var(--b-tx); border-top: 2px solid var(--b-ac); font-family: var(--f-ui); }
+body.mm-vol.mm-side .mm-band { left: auto; top: 0; max-height: none; width: calc(clamp(250px, min(38vw, max(300px, 27vw)), 380px) + env(safe-area-inset-right, 0px));
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0; border-top: 0; border-left: 2px solid var(--b-ac); }
+body.mm-vol.mm-side:not(.mm-bopen) .mm-band { width: calc(104px + env(safe-area-inset-right, 0px)); }
+.mm-band button { display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 44px; margin: 0; background: transparent; color: var(--b-tx); border: 0; border-radius: 0; font-family: var(--f-ui); cursor: pointer; }
+.mm-band svg { flex: none; }
+.mm-band button:focus-visible, .mm-fab:focus-visible, .bd-c input:focus-visible { outline: 2px solid var(--b-tx); outline-offset: -3px; }
+.mm-band .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }       /* off the screen, still read */
+/* the head: the sample of the flight, what the point is, its name, and the button that folds or opens, at the same place in both states */
+.bd-h { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 8px 8px 12px; }
+.bd-t { flex: 1; min-width: 0; }
+.bd-t small { display: flex; flex-wrap: wrap; column-gap: 4px; font: 600 12px/16px var(--f-ui); letter-spacing: .8px; color: var(--b-lb); text-transform: uppercase; }
+.bd-t small span { white-space: nowrap; }
+.bd-t small .fn { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.bd-t b { display: block; font: 700 24px/28px var(--f-typewriter, monospace); letter-spacing: 1px; color: var(--b-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-band.pick .bd-t b { font-size: 18px; line-height: 24px; white-space: normal; }
+.mm-band button.fo { flex: none; flex-direction: column; gap: 0; width: 72px; height: 52px; padding: 0; border: 1px solid var(--b-ac); background: var(--b-pr); }
+.fo span { font: 600 13px/16px var(--f-ui); letter-spacing: .8px; text-transform: uppercase; }
+body.mm-side .bd-h { padding-right: 16px; }
+/* the inside scrolls, the head and the foot stay; the three figures stay at the top of what scrolls */
+.bd-b { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.bd-d { display: contents; }
+.d3 { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1.45fr) minmax(max-content, 1fr); background: var(--b-bg); border-top: 1px solid var(--b-ln); }
+.d3 > span { display: flex; flex-direction: column; padding: 6px 4px 6px 12px; }
+.d3 > span + span { border-left: 1px solid var(--b-ln); }
+.d3 small, .ln small { font: 600 12px/16px var(--f-ui); letter-spacing: .8px; color: var(--b-lb); text-transform: uppercase; }
+.d3 small { white-space: nowrap; }
+.d3 b { font: 700 24px/28px var(--f-typewriter, monospace); color: var(--b-tx); white-space: nowrap; }
+@container (max-width: 297.98px) { .d3 b { font-size: 18px; line-height: 24px; } }       /* a column under 300 px (2 px of it are its border) */
+.ln { display: flex; flex-direction: column; padding: 6px 12px; border-top: 1px solid var(--b-ln); }
+.ln b { font: 400 14px/20px var(--f-typewriter, monospace); color: var(--b-tx); }
+.ln.big b { font: 700 18px/24px var(--f-typewriter, monospace); letter-spacing: .5px; }
+.mm-band button.act { width: 100%; padding: 0 12px; border-top: 1px solid var(--b-ln); font: 600 14px var(--f-ui); letter-spacing: .5px; }
+.mm-band button.gear { color: var(--b-lb); }
+.mm-band button.gear[aria-pressed="true"] { background: var(--b-pr); color: var(--b-on); }
+.bd-c { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-top: 1px solid var(--b-ln); font: 400 14px var(--f-typewriter, monospace); color: var(--b-tx); cursor: pointer; }
+.bd-c input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--b-ac); }
+/* the list of the points, and that of the flights */
+.mm-band button.rw { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto minmax(48px, auto); column-gap: 8px; width: 100%; padding: 0 12px; border-top: 1px solid var(--b-ln); text-align: left; }
+.rw i { display: flex; font: 400 14px var(--f-typewriter, monospace); color: var(--b-lb); }
+.rw i svg { width: 16px; height: 16px; }
+.rw b { font: 700 14px var(--f-typewriter, monospace); color: var(--b-tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw span:not(.mk, .vh) { font: 400 12px var(--f-typewriter, monospace); color: var(--b-lb); white-space: nowrap; }
+.rw em { font: 400 14px var(--f-typewriter, monospace); font-style: normal; color: var(--b-tx); text-align: right; }
+.rw.ps b, .rw.ps em { font-weight: 400; color: var(--b-lb); }
+.mm-band button.rw.nx { background: var(--b-pr); box-shadow: inset 4px 0 0 var(--b-ac); }
+.mm-band .rw.nx :is(i, span) { color: var(--b-on); }
+.mm-band button.rw.se:not(.nx) { outline: 2px solid var(--b-ac); outline-offset: -2px; }
+.mm-band button.rw.fl { grid-template-columns: 26px minmax(0, 1fr) auto; min-height: 56px; padding: 4px 12px; }
+.rw.fl .mk { grid-row: 1 / 3; }
+.rw.fl b { font-size: 16px; }
+.rw.fl em { grid-column: 2 / 4; font-size: 12px; color: var(--b-lb); text-align: left; }
+.bd-no { margin: 0; padding: 12px; border-top: 1px solid var(--b-ln); font: 400 14px var(--f-typewriter, monospace); color: var(--b-tx); }
+/* a narrow column: the altitude goes under the name */
+@container (max-width: 297.98px) {
+  .mm-band button.rw:not(.fl) { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .rw:not(.fl) i { grid-area: 1 / 1 / 3 / 2; }
+  .rw:not(.fl) b { grid-area: 1 / 2; }
+  .rw:not(.fl) span:not(.vh) { grid-area: 2 / 2; }
+  .rw:not(.fl) em { grid-area: 1 / 3 / 3 / 4; }
+}
+/* the foot: "Previous" and "passed"; a name too long is cut, never the word */
+.bd-f { display: flex; gap: 8px; flex: none; padding: 8px; border-top: 1px solid var(--b-ln); }
+.mm-band .bd-f button { gap: 6px; min-height: 56px; padding: 0 12px 0 8px; border: 1px solid var(--b-ln); font: 600 16px var(--f-ui); letter-spacing: .8px; text-transform: uppercase; white-space: nowrap; }
+.mm-band .bd-f button.pv { color: var(--b-lb); }
+.mm-band .bd-f button.go { flex: 1; min-width: 0; border: 2px solid var(--b-hi); background: var(--b-pr); color: var(--b-hi); }
+body.mm-jour .mm-band .bd-f button.go { border-color: var(--mm-amber-ink); background: var(--mm-amber); color: var(--mm-amber-ink); }
+.mm-band .bd-f button.go:focus-visible { outline-offset: -5px; }
+body.mm-vol .mm-band .bd-f button:disabled { border: 1px dashed var(--b-ln); background: transparent; color: var(--b-lb); cursor: default; }
+.lb { display: flex; min-width: 0; }
+.lb .w { flex: none; white-space: pre; }
+.lb .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+body.mm-side .mm-band .bd-f button { font-size: 14px; letter-spacing: .4px; padding: 0 8px 0 4px; }
+/* upright from 720 px: the list stands beside the data, each scrolls by itself */
+@media (min-width: 720px) {
+  body.mm-vol:not(.mm-side) .mm-band:not(.pick) .bd-b { display: flex; overflow: hidden; }
+  body.mm-vol:not(.mm-side) .bd-d { display: block; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
+  body.mm-vol:not(.mm-side) .bd-r { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
+  body.mm-vol:not(.mm-side).mm-bopen .mm-band:not(.pick) .bd-r { border-left: 1px solid var(--b-ln); }
+}
+/* upright under 720 px, and in a low column: the points passed leave the list */
+@media (max-width: 719.98px) { body.mm-vol:not(.mm-side) .mm-band .rw.ps { display: none; } }
+body.mm-vol.mm-side.mm-low .mm-band .rw.ps { display: none; }
+/* a low column */
+body.mm-side.mm-low .bd-h { padding-top: 6px; padding-bottom: 6px; }
+body.mm-side.mm-low .bd-f { padding: 6px; }
+body.mm-side.mm-low .mm-band .bd-f button { min-height: 48px; }
+body.mm-side.mm-low .mm-band .bd-f button.pv { width: 48px; flex: none; padding: 0; }
+body.mm-side.mm-low .bd-f .pv span { display: none; }
+/* folded in a column: the same button at the same place, the point under it, the three figures one under the other */
+body.mm-side:not(.mm-bopen) .bd-h { flex-direction: column; align-items: flex-end; gap: 4px; }
+body.mm-side:not(.mm-bopen) .bd-h .fo { order: -1; }
+body.mm-side:not(.mm-bopen) .bd-h .mk { display: none; }
+body.mm-side:not(.mm-bopen) .bd-t { flex: none; align-self: stretch; margin: 0 -10px 0 -6px; }       /* the whole width of the column, past the padding of the head */
+body.mm-side:not(.mm-bopen) .bd-t small { justify-content: center; letter-spacing: 0; text-align: center; }
+body.mm-side:not(.mm-bopen) .mm-band .bd-t b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; line-height: 20px; letter-spacing: 0; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+body.mm-side:not(.mm-bopen) .d3 { grid-template-columns: minmax(0, 1fr); border-bottom: 1px solid var(--b-ln); }
+body.mm-side:not(.mm-bopen) .d3 > span { padding: 4px 6px; border-left: 0; }
+body.mm-side:not(.mm-bopen) .d3 > span + span { border-top: 1px solid var(--b-ln); }
+body.mm-side:not(.mm-bopen) .d3 b { font-size: 18px; line-height: 22px; letter-spacing: -.3px; white-space: normal; }
+body.mm-side:not(.mm-bopen) .bd-f .pv { display: none; }
+body.mm-side:not(.mm-bopen) .bd-f { margin-top: auto; }
+body.mm-side:not(.mm-bopen) .mm-band .bd-f button.go { flex-direction: column; justify-content: center; gap: 0; min-width: 0; min-height: 68px; padding: 2px; }
+body.mm-side:not(.mm-bopen) .bd-f .lb { flex-direction: column; align-items: center; max-width: 100%; }
+body.mm-side:not(.mm-bopen) .bd-f .lb .nm { max-width: 100%; }
+body.mm-side.mm-low:not(.mm-bopen) .mm-band .bd-f button.go { min-height: 56px; }
+/* the two buttons on the map, above the "i" of the credits: day or night, and back to the leg */
+.mm-fab { display: none; }
+body.mm-vol .mm-fab { display: grid; place-items: center; position: fixed; z-index: 1100; width: 48px; height: 48px; margin: 0; padding: 0; right: calc(var(--mm-col, 0px) + 10px + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--mm-band, 0px) + var(--mm-tools, 56px)); background: var(--b-bg); color: var(--b-tx); border: 1px solid var(--b-ac); border-radius: 0; cursor: pointer; }
+body.mm-vol #mm-dayb { bottom: calc(var(--mm-band, 0px) + var(--mm-tools, 56px) + 56px); }
+body.mm-vol.mm-side .mm-fab { right: calc(var(--mm-col, 0px) + 10px); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--mm-tools, 56px)); }
+body.mm-vol.mm-side #mm-dayb { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--mm-tools, 56px) + 56px); }
+body.mm-vol .mm-fab[hidden] { display: none; }
+body.mm-vol:has(.leaflet-container.rp-attr-open) .mm-fab { visibility: hidden; }       /* the credits, opened by the "i", take their room */
+/* a message stands above the board, never on its buttons */
+body.mm-vol { --mp-toast-bottom: calc(var(--mm-band, 0px) + 12px); }
+body.mm-vol #toast { left: calc(50% - var(--mm-col, 0px) / 2); max-width: calc(100vw - var(--mm-col, 0px) - 24px); }
+.mm-wake { position: fixed; right: calc(var(--mm-col, 0px) + 12px); z-index: 1200; display: none; padding: 6px 10px; border: 1px solid var(--mm-n-line); background: color-mix(in srgb, var(--mm-n-bg) 90%, transparent);
   color: var(--mm-n-label); font: 700 10px var(--f-ui); letter-spacing: 1.5px; }
 body.mm-vol .mm-wake { display: block; }
 body.mm-vol .mm-wake.ok { color: var(--mm-n-label); }
 /* faded, not removed: a screen reader keeps the state */
 body.mm-vol .mm-wake.gone, body.mm-vol .mm-wake:empty { opacity: 0; pointer-events: none; }
-@media (max-width: 599.98px) {
-  body.mm-vol .mm-band { grid-template-columns: 56px 56px 1fr 56px; }
-  body.mm-vol .mm-band.none { grid-template-columns: 56px 1fr; }
-  body.mm-vol .mm-band .c.prev, body.mm-vol .mm-band .c.after { display: none; }
-  body.mm-vol .mm-band .c.next b { font-size: 24px; }
-}
 body:not(.mm-vol) .app { bottom: var(--mm-drawer) !important; }
 body:not(.mm-vol):is(.rp-mapfull, .rp-kbmap) .app { bottom: 0 !important; }       /* the Route Planner has hidden the panel: the map takes the drawer's header back */
-body.mm-vol .app { bottom: var(--mm-band, 0px) !important; }       /* --mm-band: the height of the strip, measured by mm.js, safe area included */
-/* The card of the selected point (flight mode) */
-.mm-fiche { position: fixed; right: 12px; bottom: calc(var(--mm-band, 0px) + 12px); z-index: 1200; width: 400px; max-width: calc(100vw - 24px);
-  background: color-mix(in srgb, var(--mm-n-bg) 95%, transparent); border: 2px solid var(--mm-n-label); color: var(--mm-n-text); font-family: var(--f-ui);
-  max-height: calc(100vh - var(--mm-head, 66px) - var(--mm-band, 0px) - 12px);
-  max-height: calc(100dvh - var(--mm-head, 66px) - var(--mm-band, 0px) - 12px); overflow-y: auto; overscroll-behavior: contain; }
-.mm-fiche[hidden] { display: none; }
-.mf-h { position: sticky; top: 0; z-index: 1; background: var(--mm-n-bg); display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--mm-n-line); }
-.mf-h b { font: 700 15px var(--f-typewriter, monospace); color: var(--mm-n-mine); letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mf-h button { margin-left: auto; flex: none; width: 44px; height: 44px; border: 1px solid var(--mm-n-line); background: transparent; color: var(--mm-n-label); font: 700 18px var(--f-ui); cursor: pointer; }
-.mf-h button + button { margin-left: 0; }
-.mf-h button[aria-pressed="true"] { background: var(--mm-n-press); }
-.mf-c { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-bottom: 1px dotted var(--mm-n-line); font: 400 14px var(--f-typewriter, monospace); color: var(--mm-n-text); cursor: pointer; }
-.mf-c input { width: 22px; height: 22px; flex: none; accent-color: #d4553f; }
-.mf-r { padding: 7px 12px; border-bottom: 1px dotted var(--mm-n-line); }
-.mf-r small { display: block; font: 700 12px/15px var(--f-ui); letter-spacing: 1px; color: var(--mm-n-label); text-transform: uppercase; }
-.mf-r span { font: 400 14px var(--f-typewriter, monospace); color: var(--mm-n-label); }
-.mf-r.big b { font: 700 22px var(--f-typewriter, monospace); color: var(--mm-n-text); letter-spacing: 1px; }
-.mf-r.three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; border-bottom: 0; }
-.mf-r.three span { font-size: 16px; color: var(--mm-n-text); }
-.mf-charts { display: block; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-top: 1px solid var(--mm-n-line); background: var(--mm-n-press); color: var(--mm-n-mine);
-  font: 700 14px var(--f-typewriter, monospace); letter-spacing: 1px; text-align: center; cursor: pointer; }
-body.mm-vol .mm-band .c.next { cursor: pointer; }
-@media (min-width: 600px) and (max-height: 439.98px) {
-  .mm-fiche { bottom: calc(var(--mm-band, 0px) + 8px); max-height: calc(100vh - var(--mm-head, 66px) - var(--mm-band, 0px) - 8px); max-height: calc(100dvh - var(--mm-head, 66px) - var(--mm-band, 0px) - 8px); }
-}
+body.mm-vol .app { bottom: var(--mm-band, 0px) !important; right: var(--mm-col, 0px) !important; }       /* the map ends where the board begins: both measured by mm.js, safe areas included */
+body.mm-vol.mm-side #fallback { max-width: calc(100% - 76px) !important; }
 body.mm-vol .mm-wake { top: var(--mm-wake-top, calc(var(--mp-top, 0px) + 64px)); }
-@media (max-width: 599.98px) {
-  .mm-fiche { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(var(--mm-band, 0px) + 8px);
-    max-height: calc(100vh - var(--mm-head, 66px) - var(--mm-band, 0px) - 8px); max-height: calc(100dvh - var(--mm-head, 66px) - var(--mm-band, 0px) - 8px); }
-  .mf-r.big b { font-size: 20px; }
-  .mf-r { padding: 5px 10px; }
-}
 
 /* ===== THE NIGHT, between two bounds: at least 4.5:1 for a text and 3:1 for a line, nothing above 0.25 of relative luminance (0.01 for a surface), red-orange only ===== */
 body.mm-vol:not(.mm-jour) { --paper: var(--mm-n-text); --paper-light: var(--mm-n-text); --paper-dark: var(--mm-n-label); --paper-edge: var(--mm-n-line); --page-bg: var(--mm-n-bg); --kraft-bg: none; --ink: var(--mm-n-bg); --ink-faded: var(--mm-n-press);
@@ -274,14 +347,13 @@ body.mm-vol:not(.mm-jour) :is(.tbm-opt, .dsp-opt, .tbm-head, .dsp-sub, .dsp-n) {
 body.mm-vol:not(.mm-jour) :is(.tbm-opt, .dsp-opt):is(:hover, :focus-visible, .active, [aria-selected="true"], [aria-checked="true"]) { background: var(--mm-n-press) !important; color: var(--mm-n-text) !important; }
 body.mm-vol:not(.mm-jour) :is(.tbm-head, .dsp-sub, .sr-row) { border-color: var(--mm-n-line) !important; }
 /* a text on the pressed surface takes the text token: the label one stays under 4.5 there */
-body.mm-vol:not(.mm-jour) :is(.mm-band .c.next small, .mm-band .c.next span, .mf-h button[aria-pressed="true"], .dsp-n, #tapmode .tb-btn:hover, #tapmode .tb-btn:focus-visible) { color: var(--mm-n-text) !important; }
+body.mm-vol:not(.mm-jour) :is(.dsp-n, #tapmode .tb-btn:hover, #tapmode .tb-btn:focus-visible) { color: var(--mm-n-text) !important; }
 body.mm-vol:not(.mm-jour) .dr-hint .tb-btn.go { background: var(--mm-n-press); }
 body.mm-vol:not(.mm-jour) input[type="range"] { background: transparent; }
 body.mm-vol:not(.mm-jour) .dsp-opt:not([aria-checked="true"]) .dsp-box { background: var(--mm-n-bg) !important; border-color: var(--mm-n-label) !important; }       /* a ticked box is the Route Planner's: full, its tick dark */
 body.mm-vol:not(.mm-jour) input { accent-color: var(--mm-n-label); }
-body.mm-vol:not(.mm-jour) .mf-c input { appearance: none; border: 2px solid var(--mm-n-label); background: var(--mm-n-bg); }
-body.mm-vol:not(.mm-jour) .mf-c input:checked { box-shadow: inset 0 0 0 4px var(--mm-n-bg), inset 0 0 0 20px var(--mm-n-label); }
-body.mm-vol:not(.mm-jour) .mf-c input:disabled { opacity: .45; }
+body.mm-vol:not(.mm-jour) .bd-c input { appearance: none; border: 2px solid var(--mm-n-label); background: var(--mm-n-bg); }
+body.mm-vol:not(.mm-jour) .bd-c input:checked { box-shadow: inset 0 0 0 4px var(--mm-n-bg), inset 0 0 0 20px var(--mm-n-label); }
 body.mm-vol:not(.mm-jour) #tapmode .tb-btn.on, body.mm-vol:not(.mm-jour) #tapmode .tb-btn[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--mm-n-text) !important; border-color: var(--mm-n-line) !important; }
 body.mm-vol:not(.mm-jour) .leaflet-bar .rp-full-btn, body.mm-vol:not(.mm-jour) .leaflet-bar .rp-full-btn[aria-pressed="true"] { background: var(--mm-n-bg) !important; color: var(--mm-n-label) !important; border: 1px solid var(--mm-n-line) !important; }
 body.mm-vol:not(.mm-jour) .leaflet-bar .rp-full-btn[aria-pressed="true"] { background: var(--mm-n-press) !important; color: var(--mm-n-text) !important; }
@@ -328,17 +400,8 @@ body.mm-vol:not(.mm-jour) .leaflet-drawedit-pane path[fill]:not([fill="none"]) {
 body.mm-vol:not(.mm-jour) .dr-h i { background: var(--mm-n-bg) !important; border-color: var(--mm-n-draw) !important; color: var(--mm-n-label) !important; box-shadow: none; }
 body.mm-vol:not(.mm-jour) :is(.dr-h.v.on, .dr-h.r, .dr-h.first, .dr-h.v.rot) i { background: var(--mm-n-mine) !important; border-color: var(--mm-n-bg) !important; color: var(--mm-n-bg) !important; }
 body.mm-vol:not(.mm-jour) .dr-h.r.rot i::after { color: var(--mm-n-bg); }
-/* Day mode (flight mode without the night red): the strip, the card and the wake mark take the colours of the chosen theme */
-body.mm-jour .mm-band, body.mm-jour .mm-fiche, body.mm-jour .mm-wake { background: var(--paper-light, #e3d6b5); color: var(--ink, #1f1c16); border-color: var(--paper-edge, #8a7a52); }
-body.mm-jour .mf-h { background: var(--paper-light, #e3d6b5); }
-body.mm-jour .mm-band button, body.mm-jour .mf-h button { background: var(--paper, #d8c9a5); color: var(--ink, #1f1c16); border-color: var(--paper-edge, #8a7a52); }
-body.mm-jour .mf-h button[aria-pressed="true"] { background: var(--paper-dark, #b8a77c); }
-body.mm-jour .mm-band .c, body.mm-jour .mf-h, body.mm-jour .mf-r, body.mm-jour .mf-c { border-color: var(--paper-dark, #b8a77c); }
-body.mm-jour .mm-band .c small, body.mm-jour .mf-r small, body.mm-jour .mm-band .c span, body.mm-jour .mf-r span { color: var(--ink-faded, #463f30); }
-body.mm-jour .mm-band .c b, body.mm-jour .mf-r.big b, body.mm-jour .mf-r.three span, body.mm-jour .mf-h b, body.mm-jour .mf-c { color: var(--ink, #1f1c16); }
-body.mm-jour .mm-band .c.next { border-color: var(--amber-dark, #8a5e15); background: rgba(192,137,42,.25); }
-body.mm-jour .mm-fiche { border-color: var(--amber-dark, #8a5e15); }
-body.mm-jour .mf-charts { background: var(--paper, #d8c9a5); color: var(--ink, #1f1c16); border-top-color: var(--paper-dark, #b8a77c); }
+/* Day mode (flight mode without the night red): the wake mark takes the colours of the chosen theme (the flight board has its own, above) */
+body.mm-jour .mm-wake { background: var(--paper-light, #e3d6b5); color: var(--ink, #1f1c16); border-color: var(--paper-edge, #8a7a52); }
 body.mm-jour .mm-wake.ok { color: var(--amber-dark, #8a5e15); }
 /* The coordinates of a point (bubble and strip of the Route Planner) in the red of flight mode at night; by day, and outside flight mode, they stay as the Route Planner draws them */
 body.mm-vol:not(.mm-jour) .co-popup .leaflet-popup-content-wrapper { background: var(--mm-n-bg); color: var(--mm-n-text); border: 1px solid var(--mm-n-line); }

@@ -15,7 +15,7 @@
   const MAX_ITEMS = 30;                 // packages and opened layers together
   const ARM_MS = 3000;                  // the second touch of Remove must come within this
   const KEYS = { pk: 'mm_packages_v1', mine: 'mm_mine_v2', mine1: 'mm_mine_v1', hidden: 'mm_hidden_v1', vol: 'mm_vol_v1', day: 'mm_day_v1', fiche: 'mm_fiche_v1', legend: 'mm_legend_v1' };
-  const FLINES = ['mgrs', 'geo', 'leg', 'diss', 'alt'];        // the lines of the point card, as the data-f of fiche()
+  const FLINES = ['mgrs', 'diss', 'geo', 'var'];        // the lines of the flight board that can be hidden, as the data-f of linesHtml(); older names kept in the storage are ignored
   const FORMATS = ['dcs-flight-package-v2', 'dcs-flight-package-v1'];
   const THEMES = ['cw-nato', 'cw-soviet', 'modern-nato', 'modern-east'];       // the themes Mission Map offers, of those the list of the Route Planner holds
   /* the sharing through the Squadron Ready Room: where the page is served, the timings, the theatre of a mission (map_name -> the Route Planner's theatre; a closed table) */
@@ -43,13 +43,14 @@
       'src.drawn': 'dessiné',
       'import': '+ Ouvrir un paquet ou un calque',
       'readonly': 'Lecture seule : les routes des paquets ne se modifient pas. Le dessin et la règle restent ceux du Route Planner.',
-      'vol.none': 'Aucun vol choisi — ★ dans la liste', 'charts': 'Charts — {name}',
-      'band.prev': 'Passé ✓', 'band.next': 'Prochain · {name}', 'band.after': 'Ensuite', 'band.back': 'Point précédent', 'band.pass': 'Point passé',
+      'charts': 'Charts — {name}',
+      'bd.name': 'Planchette de vol', 'bd.fold': 'Replier', 'bd.open': 'Ouvrir', 'bd.next': 'Prochain {i}/{n}', 'bd.point': 'Point {i}/{n}', 'bd.prev': 'Précédent', 'bd.passed': '{name} passé', 'bd.pass': 'Passé',
+      'bd.last': 'Dernier point', 'bd.to': 'Prochain : {name}', 'bd.which': 'Quel est ton vol ?', 'bd.none': 'Aucun vol sur ce théâtre', 'bd.change': 'Changer de vol', 'bd.aim': 'Recentrer',
       'wake.on': 'ÉCRAN GARDÉ ALLUMÉ', 'wake.off': 'ÉCRAN : VEILLE DU SYSTÈME',
-      'f.close': 'Fermer', 'f.geo': 'Géographiques', 'f.leg': 'Branche {a} à {b}', 'f.hdg.t': 'cap vrai', 'f.hdg.m': 'cap mag.',
-      'f.diss': 'DISS-15 · depuis {name}', 'f.north.m': ' · nord mag.', 'f.north.g': ' · nord grille', 'f.alt': 'Alt.', 'f.t': 'T+', 'f.var': 'Décl.', 'f.type': 'Type',
+      'f.close': 'Fermer', 'f.geo': 'Géographiques', 'f.hdg.t': 'cap vrai', 'f.hdg.m': 'cap mag.', 'f.dist': 'Distance',
+      'f.diss': 'DISS-15 · depuis {name}', 'f.north.m': ' · nord mag.', 'f.north.g': ' · nord grille', 'f.t': 'T+', 'f.var': 'Déclinaison',
       'th.moved': 'Carte passée sur {theatre}.', 'th.other': 'Autres théâtres :',
-      'day': 'Mode jour', 'night': 'Mode nuit', 'f.cfg': 'Lignes de la fiche', 'f.lines': ['MGRS', 'Géographiques', 'Branche', 'DISS-15', 'Alt., T+ et décl.'],
+      'day': 'Mode jour', 'night': 'Mode nuit', 'f.cfg': 'Lignes de la planchette', 'f.lines': ['MGRS', 'DISS-15', 'Géographiques', 'Déclinaison'],
       'err.read': 'Fichier illisible : {file}.',
       'err.format': '{file} : ce n\'est pas un paquet de vol.',
       'err.theatre': '{file} : théâtre inconnu ou sans projection DCS ({theatre}).',
@@ -84,13 +85,14 @@
       'src.drawn': 'drawn',
       'import': '+ Open a package or a layer',
       'readonly': 'Read-only: the routes of the packages cannot be edited. Drawing and the ruler stay those of the Route Planner.',
-      'vol.none': 'No flight chosen — ★ in the list', 'charts': 'Charts — {name}',
-      'band.prev': 'Passed ✓', 'band.next': 'Next · {name}', 'band.after': 'Then', 'band.back': 'Previous point', 'band.pass': 'Point passed',
+      'charts': 'Charts — {name}',
+      'bd.name': 'Flight board', 'bd.fold': 'Fold', 'bd.open': 'Open', 'bd.next': 'Next {i}/{n}', 'bd.point': 'Point {i}/{n}', 'bd.prev': 'Previous', 'bd.passed': '{name} passed', 'bd.pass': 'Passed',
+      'bd.last': 'Last point', 'bd.to': 'Next: {name}', 'bd.which': 'Which flight is yours?', 'bd.none': 'No flight on this theatre', 'bd.change': 'Change flight', 'bd.aim': 'Recentre',
       'wake.on': 'SCREEN KEPT ON', 'wake.off': 'SCREEN: SYSTEM SLEEP',
-      'f.close': 'Close', 'f.geo': 'Lat / long', 'f.leg': 'Leg {a} to {b}', 'f.hdg.t': 'true hdg', 'f.hdg.m': 'mag. hdg',
-      'f.diss': 'DISS-15 · from {name}', 'f.north.m': ' · mag. north', 'f.north.g': ' · grid north', 'f.alt': 'Alt.', 'f.t': 'T+', 'f.var': 'Var.', 'f.type': 'Type',
+      'f.close': 'Close', 'f.geo': 'Lat / long', 'f.hdg.t': 'true hdg', 'f.hdg.m': 'mag. hdg', 'f.dist': 'Distance',
+      'f.diss': 'DISS-15 · from {name}', 'f.north.m': ' · mag. north', 'f.north.g': ' · grid north', 'f.t': 'T+', 'f.var': 'Variation',
       'th.moved': 'Map moved to {theatre}.', 'th.other': 'Other theatres:',
-      'day': 'Day mode', 'night': 'Night mode', 'f.cfg': 'Card lines', 'f.lines': ['MGRS', 'Latitude/longitude', 'Leg', 'DISS-15', 'Alt., T+ and var.'],
+      'day': 'Day mode', 'night': 'Night mode', 'f.cfg': 'Board lines', 'f.lines': ['MGRS', 'DISS-15', 'Lat / long', 'Variation'],
       'err.read': 'Unreadable file: {file}.',
       'err.format': '{file}: not a flight package.',
       'err.theatre': '{file}: unknown theatre, or no DCS projection ({theatre}).',
@@ -151,7 +153,6 @@
     const o = Array.from($('theatre').options).find(function (x) { return x.value === id; }), lbl = o ? o.textContent.trim() : '';
     return lbl && lbl !== id ? lbl + ' (' + id + ')' : id;
   }
-  function mqPhone() { return window.matchMedia('(max-width: 599.98px)').matches; }
 
   /* ---------- the state ---------- */
   const ST = {
@@ -163,17 +164,22 @@
     open: new Set(),       // the flights whose points are listed
     th: null,              // the theatre of the map as last seen (the Route Planner's: RPMM.state().theatre)
     want: null,            // the theatre named by the last file accepted in the opening in progress
-    vol: false, next: 1, sel: null, fiche: true, cfg: false, day: false, fs: false,
+    vol: false, next: 1, sel: null, cfg: false, day: false, fs: false,
+    side: false, low: false,       // the shape of the screen, as the flight board reads it
+    open2: {},              // the flight board open or folded: { side, up }, from the start of flight mode
+    view: '',               // what the flight board last showed (to keep its scroll)
+    see: false,             // a point was passed: the next one is brought into sight in the list
+    from: null,             // the control of the flight board a gesture was made on
     gridNight: false,      // the night the grid was last drawn for
     pre: false,            // the full map of the Route Planner as it was when flight mode opened
     syn: false,            // a click Mission Map sends itself to the full-map button
-    chartAt: null,         // the point of the card that the charts button was made for
-    hide: new Set(),       // the lines of the point card that are hidden (FLINES)
+    chartAt: null,         // the point of the flight board that the charts button was made for
+    hide: new Set(),       // the lines of the flight board that are hidden (FLINES)
     arm: null,             // { id, until }: a Remove waiting for its second touch
     lyr: [],               // the Leaflet groups drawn for the flights
     dep: { squares: [], labels: [] },      // what stands at the departures, to be laid out: the letter squares and the departure labels
     leg: null,             // the highlighted leg and the ring on the next point
-    wake: null, wakeOn: false, wakeBusy: false, wakeMsg: null, wakeTimer: 0, bandH: 0,
+    wake: null, wakeOn: false, wakeBusy: false, wakeMsg: null, wakeTimer: 0,
     ready: false,          // what the page keeps may be written: the device settings have been read (in the shared mode, once the first list is in)
     lsig: '', storeWarned: false, storePending: false, busy: false, pick: null, armTimer: 0, rt: 0
   };
@@ -680,7 +686,7 @@
         const k = q.x + ',' + q.y, first = f.points.findIndex(function (z) { return z.x === q.x && z.y === q.y; }) === i;
         const isSel = ST.vol && ST.sel && ST.sel.key === f.key && ST.sel.i === i;
         const cm = L.circleMarker(f.ll[i], { radius: isSel ? 10 : (mine ? 6 : 4), color: isSel ? (night ? NIGHT.mine : DAY.leg) : m.edge, weight: isSel ? 4 : 1.5, fillColor: m.color, fillOpacity: 1, bubblingMouseEvents: false, interactive: ST.vol, className: 'mm-pt' });
-        cm.on('click', function (ev) { if (!ST.vol) return; L.DomEvent.stop(ev); ST.sel = { key: f.key, i: i }; ST.fiche = true; renderVol(true); });
+        cm.on('click', function (ev) { if (!ST.vol) return; L.DomEvent.stop(ev); ST.sel = { key: f.key, i: i }; ST.cfg = false; ST.open2[ST.side ? 'side' : 'up'] = true; renderVol('seen'); });
         cm.addTo(g);
         tagged.push([cm, i]);
         if (!first || !(!ST.vol || mine)) return;
@@ -782,6 +788,9 @@
     if (corner && corner.offsetHeight) end = corner.getBoundingClientRect().top;
     if (tools && tools.offsetHeight) end = Math.min(end, tools.getBoundingClientRect().top);
     $('panel').style.setProperty('--mm-lg-end', Math.floor(end - 8) + 'px');
+    /* the two buttons of the map in flight mode stand above the "i" of the credits, and above the drawing bar when it is open */
+    const up = tools && tools.offsetHeight ? Math.ceil(box.getBoundingClientRect().bottom - tools.getBoundingClientRect().top) + 8 : 0;
+    document.documentElement.style.setProperty('--mm-tools', Math.max(56, up) + 'px');
   }
   /* the content is written anew: the header follows, and the keyboard stays on the button it was on (on the header when that button is gone) */
   function put(h) {
@@ -877,22 +886,171 @@
     ST.rt = setTimeout(function () { ST.rt = 0; panel(); }, 0);
   }
 
-  /* ---------- flight mode: the strip, the card ---------- */
+  /* ---------- flight mode: the flight board (#mm-band): at the bottom of an upright screen, on the right of a wide one ---------- */
+  const IC = function (d) { return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+  const ICON = {
+    sun: IC('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'), moon: IC('<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'),
+    lines: IC('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'), aim: IC('<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/>'),
+    left: IC('<path d="M15 5l-7 7 7 7"/>'), right: IC('<path d="M9 5l7 7-7 7"/>'), up: IC('<path d="M5 15l7-7 7 7"/>'), down: IC('<path d="M5 9l7 7 7-7"/>'),
+    ok: IC('<path d="M4 12.5l5.5 5.5L20 7"/>'), back: IC('<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10"/>')
+  };
+  /* the shape of the screen: wider than high puts the board on the right, under 500 px high it is a low one. While a text field has the focus the shape does not change:
+     the virtual keyboard takes height away, and would turn an upright screen into a wide one */
+  function typing() {
+    const e = document.activeElement;
+    return !!e && (e.tagName === 'TEXTAREA' || e.isContentEditable || (e.tagName === 'INPUT' && !/^(button|checkbox|color|file|radio|range|reset|submit|hidden|image)$/.test(e.type)));
+  }
+  function shape() {
+    if (typing()) return;
+    ST.side = window.innerWidth > window.innerHeight;
+    ST.low = window.innerHeight < 500;
+  }
+  /* open or folded, remembered for each shape as long as flight mode lasts; at the start it is open, except upright under 720 px wide */
+  function isOpen() {
+    const k = ST.side ? 'side' : 'up';
+    if (ST.open2[k] == null) ST.open2[k] = ST.side || window.innerWidth >= 720;
+    return ST.open2[k];
+  }
+  /* the point the board shows: the one touched (on the board or on the map), otherwise the next point of my flight */
+  function shown() {
+    let f = ST.sel ? flightOf(ST.sel.key) : null, i = f ? ST.sel.i : 0;
+    if (!f || !f.points[i]) {
+      f = ST.mine ? flightOf(ST.mine) : null;
+      if (!f || f.noRoute) return null;
+      i = ST.next;
+    }
+    return { f: f, i: i };
+  }
+  function btn(act, cls, html, more) { return '<button type="button" data-mm="' + act + '"' + (cls ? ' class="' + cls + '"' : '') + (more || '') + '>' + html + '</button>'; }
+  function named(text) { return ' title="' + mmEsc(text) + '" aria-label="' + mmEsc(text) + '"'; }
+  /* a label that holds a name: the name is cut when it is too long, the words around it never are */
+  function withName(key, name) {
+    const t = tr(key).split('{name}');
+    return '<span class="lb">' + (t[0] ? '<span class="w">' + mmEsc(t[0]) + '</span>' : '') + '<span class="nm">' + mmEsc(name) + '</span>' + (t[1] ? '<span class="w">' + mmEsc(t[1]) + '</span>' : '') + '</span>';
+  }
+  function foldButton(open) {
+    const chevron = ST.side ? (open ? ICON.right : ICON.left) : (open ? ICON.down : ICON.up);
+    return btn('fo', 'fo', chevron + '<span>' + mmEsc(tr(open ? 'bd.fold' : 'bd.open')) + '</span>', ' aria-expanded="' + open + '"');
+  }
+  /* no flight chosen: the flights of the theatre shown that have a route, in the order of the legend; touching one does what its star does */
+  function pickHtml(open) {
+    let h = '<div class="bd-h"><div class="bd-t"><b>' + mmEsc(tr('bd.which')) + '</b></div>' + foldButton(open) + '</div>';
+    if (!open) return h;
+    const list = shownFlights().filter(function (g) { return !g.noRoute; });
+    h += '<div class="bd-b"><div class="bd-r">';
+    list.forEach(function (g) {
+      h += btn('star', 'rw fl', sampleHtml(g, isNight(), 'mk') + '<b>' + mmEsc(g.name) + '</b><span>' + mmEsc(g.type ? g.n + '× ' + g.type : g.n + '×') + '</span><em>' + mmEsc(g.points[0].name) + '</em>', ' data-key="' + mmEsc(g.key) + '"');
+    });
+    if (!list.length) h += '<p class="bd-no">' + mmEsc(tr('bd.none')) + '</p>';
+    return h + '</div></div>';
+  }
+  /* MGRS, DISS-15, latitude and longitude, variation; the settings replace them by their boxes and by the way back to the list of flights */
+  function linesHtml(f, i, p, dv) {
+    const line = function (k, label, value, big) { return ST.hide.has(k) ? '' : '<div class="ln' + (big ? ' big' : '') + '" data-f="' + k + '"><small>' + mmEsc(label) + '</small><b>' + mmEsc(value) + '</b></div>'; };
+    if (ST.cfg) {
+      return tr('f.lines').map(function (t, k) {
+        return '<label class="bd-c"><input type="checkbox" data-fl="' + FLINES[k] + '"' + (ST.hide.has(FLINES[k]) ? '' : ' checked') + '><span>' + mmEsc(t) + '</span></label>';
+      }).join('') + (ST.mine ? btn('chg', 'act', mmEsc(tr('bd.change'))) : '');
+    }
+    let h = line('mgrs', 'MGRS', RPMM.toMGRS(p.lat, p.lon), true);
+    const kind = RPMM.dissKind(f.type), th = f.pkg.theatre;
+    if (kind && RPMM.dissTheatreOk(th) && i > 0) {
+      const o = { lat: f.ll[0][0], lon: f.ll[0][1] }, c = RPMM.dissCells(th, o, p, RPMM.dissRot(kind, RPMM.rpDissD0(o)), RPMM.lang());
+      h += line('diss', tr('f.diss', { name: f.points[0].name }) + tr(kind === 'mag' ? 'f.north.m' : 'f.north.g'), c.fwd + ' · ' + c.right, true);
+    }
+    h += line('geo', tr('f.geo'), RPMM.toDMS(p.lat, p.lon));
+    if (dv != null) h += line('var', tr('f.var'), RPMM.fmtVar(dv) + '°');
+    return h;
+  }
+  function routeHtml(f, i) {
+    const mine = f.key === ST.mine;
+    return f.points.map(function (q, k) {
+      const passed = mine && k < ST.next, next = mine && k === ST.next;
+      return btn('pt', 'rw' + (passed ? ' ps' : '') + (next ? ' nx' : '') + (k === i ? ' se' : ''),
+        '<i>' + (passed ? ICON.ok + '<span class="vh">' + mmEsc(tr('bd.pass')) + '</span>' : k) + '</i><b>' + mmEsc(q.name) + '</b><span>' + mmEsc(altTxt(q)) + '</span><em>' + mmEsc(f.tp[k]) + '</em>',
+        ' data-i="' + k + '" data-key="' + mmEsc(f.key) + '"' + (k === i ? ' aria-current="true"' : ''));
+    }).join('');
+  }
+  /* "Previous" and "passed" for the next point; for another point, the way back to it (without a flight of my own: to the list of flights) */
+  function footHtml(isNext, open) {
+    const my = ST.mine ? flightOf(ST.mine) : null;
+    if (!isNext) {
+      return my ? btn('nx', 'go', ICON.back + withName('bd.to', my.points[ST.next].name), named(tr('bd.to', { name: my.points[ST.next].name })))
+        : btn('nx', 'go', mmEsc(tr('f.close')));
+    }
+    const name = my.points[ST.next].name, last = ST.next >= my.ll.length - 1, folded = ST.side && !open;
+    const go = last ? '<span class="lb"><span class="w">' + mmEsc(tr('bd.last')) + '</span></span>' : ICON.ok + (folded ? '<span class="lb"><span class="w">' + mmEsc(tr('bd.pass')) + '</span></span>' : withName('bd.passed', name));
+    return btn('prev', 'pv', ICON.left + '<span>' + mmEsc(tr('bd.prev')) + '</span>', named(tr('bd.prev')) + (ST.next <= 1 ? ' disabled' : '')) +
+      btn('pass', 'go', go, named(last ? tr('bd.last') : tr('bd.passed', { name: name })) + (last ? ' disabled' : ''));
+  }
+  function pointHtml(sh, open) {
+    const f = sh.f, i = sh.i, q = f.points[i], p = { lat: f.ll[i][0], lon: f.ll[i][1] };
+    const isNext = f.key === ST.mine && i === ST.next;
+    let ys = null;
+    try { ys = RPMM.navYear(); } catch (e) { ys = null; }
+    const dv = RPMM.declAt(p, ys), mag = dv != null;       /* magnetic heading and the variation only when the Route Planner really computes a variation */
+    const leg = i > 0 ? RPMM.legInfo({ lat: f.ll[i - 1][0], lon: f.ll[i - 1][1] }, p, ys) : null;
+    const fig = function (label, value) { return '<span><small>' + mmEsc(label) + '</small><b>' + mmEsc(value) + '</b></span>'; };
+    let h = '<div class="bd-h">' + sampleHtml(f, isNight(), 'mk') + '<div class="bd-t"><small><span>' + mmEsc(tr(isNext ? 'bd.next' : 'bd.point', { i: i, n: f.points.length - 1 })) + '</span>' +
+      (!ST.side && window.innerWidth >= 400 ? '<span class="fn">· ' + mmEsc(f.name) + '</span>' : '') +
+      (ST.side && (!open || ST.low) ? '' : '<span>· ' + mmEsc(altTxt(q)) + '</span>') + '</small><b>' + mmEsc(q.name) + '</b></div>' + foldButton(open) + '</div>';
+    h += '<div class="bd-b"><div class="bd-d"><div class="d3">' + fig(tr(mag ? 'f.hdg.m' : 'f.hdg.t'), leg ? leg.cap + '°' : '—') + fig(tr('f.dist'), leg ? RPMM.fmtDist(leg.km) : '—') +
+      fig(tr('f.t'), f.tp[i].replace('T+', '')) + '</div>';
+    ST.chartAt = null;
+    if (open) {
+      h += linesHtml(f, i, p, dv);
+      const af = ST.cfg ? null : airfieldAt(f.ll[i]);
+      if (af) { ST.chartAt = f.ll[i]; h += btn('charts', 'act', mmEsc(tr('charts', { name: af.name }))); }
+      h += btn('fg', 'act gear', ICON.lines + '<span>' + mmEsc(tr('f.cfg')) + '</span>', ' aria-pressed="' + ST.cfg + '"');
+    }
+    h += '</div>' + (open ? '<div class="bd-r">' + routeHtml(f, i) + '</div>' : '') + '</div>';
+    return h + '<div class="bd-f">' + footHtml(isNext, open) + '</div>';
+  }
+  /* the two buttons on the map: day or night, and back to the leg in progress (with a chosen flight) */
+  function mapButtons() {
+    const day = $('mm-dayb'), aim = $('mm-aim'), dn = tr(ST.day ? 'night' : 'day'), my = ST.mine ? flightOf(ST.mine) : null;
+    day.innerHTML = ST.day ? ICON.moon : ICON.sun; day.title = dn; day.setAttribute('aria-label', dn);
+    aim.title = tr('bd.aim'); aim.setAttribute('aria-label', aim.title);
+    aim.hidden = !my || my.noRoute;
+  }
+  /* the board is written anew at each change; where the inside was scrolled is kept as long as it shows the same thing */
   function band() {
-    const f = ST.mine ? flightOf(ST.mine) : null, b = $('mm-band');
-    const dn = tr(ST.day ? 'night' : 'day');
-    const dayBtn = '<button type="button" data-mm="day" title="' + mmEsc(dn) + '" aria-label="' + mmEsc(dn) + '">' + (ST.day ? '☾' : '☀') + '</button>';
-    b.classList.toggle('none', !f || f.noRoute);
-    if (!f || f.noRoute) { b.innerHTML = dayBtn + '<div class="c none"><span>' + mmEsc(tr('vol.none')) + '</span></div>'; return; }
-    const cell = function (cls, lbl, i, attr) {
-      const q = f.points[i];
-      return q ? '<div class="c ' + cls + '"' + (attr || '') + '><small>' + mmEsc(lbl) + '</small><b>' + mmEsc(q.name) + '</b><span>' + mmEsc(f.tp[i] + ' · ' + altTxt(q)) + '</span></div>'
-        : '<div class="c ' + cls + '"' + (attr || '') + '><small>' + mmEsc(lbl) + '</small><b>—</b></div>';
-    };
-    b.innerHTML = dayBtn +
-      '<button type="button" data-mm="prev" title="' + mmEsc(tr('band.back')) + '" aria-label="' + mmEsc(tr('band.back')) + '">◀</button>' + cell('prev', tr('band.prev'), ST.next - 1) +
-      cell('next', tr('band.next', { name: f.name }), ST.next, ' data-mm="fo"') + cell('after', tr('band.after'), ST.next + 1) +
-      '<button type="button" data-mm="pass" title="' + mmEsc(tr('band.pass')) + '" aria-label="' + mmEsc(tr('band.pass')) + '">▶</button>';
+    const b = $('mm-band'), c = document.body.classList;
+    const open = ST.vol && isOpen();
+    c.toggle('mm-side', ST.vol && ST.side); c.toggle('mm-low', ST.vol && ST.low); c.toggle('mm-bopen', open);
+    b.setAttribute('aria-label', tr('bd.name'));
+    mapButtons();
+    if (!ST.vol) { b.innerHTML = ''; ST.view = ''; return; }
+    const sh = shown(), view = [sh ? sh.f.key : '', ST.cfg, ST.side, open].join('|');
+    const inside = ['.bd-b', '.bd-d', '.bd-r'];
+    const at = view === ST.view ? inside.map(function (s) { const e = b.querySelector(s); return e ? e.scrollTop : 0; }) : null;
+    ST.view = view;
+    b.classList.toggle('pick', !sh);
+    if (!sh) ST.chartAt = null;
+    b.innerHTML = sh ? pointHtml(sh, open) : pickHtml(open);
+    if (at) inside.forEach(function (s, k) { const e = b.querySelector(s); if (e) e.scrollTop = at[k]; });
+  }
+  /* after a point is passed, the next one is in sight in the list */
+  function seeNext() {
+    const b = $('mm-band'), row = b.querySelector('.rw.nx');
+    if (!row || !ST.see) return;
+    ST.see = false;
+    [b.querySelector('.bd-r'), b.querySelector('.bd-b')].forEach(function (s) {
+      if (!s) return;
+      const box = s.getBoundingClientRect(), r = row.getBoundingClientRect(), d3 = s.querySelector('.d3');
+      const top = box.top + (d3 && getComputedStyle(d3).position === 'sticky' && getComputedStyle(s).overflowY === 'auto' ? d3.offsetHeight : 0);
+      if (r.bottom > box.bottom) s.scrollTop += Math.ceil(r.bottom - box.bottom);
+      else if (r.top < top) s.scrollTop -= Math.ceil(top - r.top);
+    });
+  }
+  /* after a gesture in the board the focus stays on the same button; when it is gone (or inactive), on the first button of the foot */
+  function refocus(from) {
+    if (!from || !ST.vol) return;
+    const b = $('mm-band'), d = from.dataset, usable = function (e) { return !e.disabled && e.getClientRects().length > 0; };
+    let el = d.fl ? b.querySelector('input[data-fl="' + d.fl + '"]')
+      : Array.from(b.querySelectorAll('[data-mm]')).find(function (e) { return e.dataset.mm === d.mm && e.dataset.i === d.i && e.dataset.key === d.key; });
+    if (!el || !usable(el)) el = Array.from(b.querySelectorAll('.bd-f button')).find(usable) || Array.from(b.querySelectorAll('.bd-r button')).find(usable) || Array.from(b.querySelectorAll('button')).find(usable);
+    if (el) el.focus({ preventScroll: !(d.fl || d.mm === 'fg') });
   }
   /* the airfield a point stands on: the nearest icon of the airfields pane within 3 km, measured by Leaflet alone (the position of the icon, then the distance); the Route Planner opens its charts when the icon is clicked */
   const AF_NEAR = 3000;
@@ -908,66 +1066,55 @@
     });
     return best;
   }
-  function selPoint() {
-    if (ST.sel) return ST.sel;
-    return ST.mine ? { key: ST.mine, i: ST.next } : null;
-  }
-  function fiche() {
-    const el = $('mm-fiche'), sp = selPoint(), f = sp ? flightOf(sp.key) : null;
-    if (!ST.vol || !ST.fiche || !f || !f.points[sp.i]) { el.hidden = true; return null; }
-    const i = sp.i, q = f.points[i], P = function (k) { return { lat: f.ll[k][0], lon: f.ll[k][1] }; }, p = P(i), fr = RPMM.lang() === 'fr', th = f.pkg.theatre;
-    let ys = null;
-    try { ys = RPMM.navYear(); } catch (e) { ys = null; }
-    const dv = RPMM.declAt(p, ys), mag = dv != null;       /* magnetic heading and the variation only when the Route Planner really computes a variation */
-    const rows = {};
-    let h = '<div class="mf-h">' + sampleHtml(f, isNight(), 'mk mf-sw') + '<b>' + mmEsc(f.name) + ' · ' + i + ' · ' + mmEsc(q.name) + '</b>' +
-      '<button type="button" data-mm="fg" title="' + mmEsc(tr('f.cfg')) + '" aria-label="' + mmEsc(tr('f.cfg')) + '" aria-pressed="' + ST.cfg + '">⚙</button>' +
-      '<button type="button" data-mm="fx" title="' + mmEsc(tr('f.close')) + '" aria-label="' + mmEsc(tr('f.close')) + '">✕</button></div>';
-    rows.mgrs = '<div class="mf-r big" data-f="mgrs"><small>MGRS</small><b>' + mmEsc(RPMM.toMGRS(p.lat, p.lon)) + '</b></div>';
-    rows.geo = '<div class="mf-r" data-f="geo"><small>' + mmEsc(tr('f.geo')) + '</small><span>' + mmEsc(RPMM.toDMS(p.lat, p.lon)) + '</span></div>';
-    if (i > 0) {
-      const lg = RPMM.legInfo(P(i - 1), p, ys);
-      rows.leg = '<div class="mf-r big" data-f="leg"><small>' + mmEsc(tr('f.leg', { a: i - 1, b: i }) + ' · ' + tr(mag ? 'f.hdg.m' : 'f.hdg.t')) + '</small><b>' + mmEsc(lg.cap + '° · ' + RPMM.fmtDist(lg.km)) + '</b></div>';
-    }
-    const kind = RPMM.dissKind(f.type);
-    if (kind && RPMM.dissTheatreOk(th) && i > 0) {
-      const o = P(0), d0 = RPMM.rpDissD0(o), c = RPMM.dissCells(th, o, p, RPMM.dissRot(kind, d0), RPMM.lang());
-      rows.diss = '<div class="mf-r big" data-f="diss"><small>' + mmEsc(tr('f.diss', { name: f.points[0].name }) + tr(kind === 'mag' ? 'f.north.m' : 'f.north.g')) + '</small><b>' + mmEsc(c.fwd + ' · ' + c.right) + '</b></div>';
-    }
-    rows.alt = '<div class="mf-r three" data-f="alt"><span><small>' + mmEsc(tr('f.alt')) + '</small>' + mmEsc(altTxt(q)) + '</span><span><small>' + mmEsc(tr('f.t')) + '</small>' + mmEsc(f.tp[i]) + '</span>' +
-      (dv != null ? '<span><small>' + mmEsc(tr('f.var')) + '</small>' + mmEsc(RPMM.fmtVar(dv)) + '°</span>' : '<span><small>' + mmEsc(tr('f.type')) + '</small>' + mmEsc(f.type) + '</span>') + '</div>';
-    const shown = FLINES.filter(function (k) { return !ST.hide.has(k); });
-    if (ST.cfg) tr('f.lines').forEach(function (t, k) {
-      h += '<label class="mf-c"><input type="checkbox" data-fl="' + FLINES[k] + '"' + (ST.hide.has(FLINES[k]) ? '' : ' checked') + (shown.length === 1 && shown[0] === FLINES[k] ? ' disabled' : '') + '>' + mmEsc(t) + '</label>';
+  /* the free part of the map, in its own pixels: under what stands at the top, left of the two buttons */
+  function freeArea() {
+    const box = RPMM.map().getContainer().getBoundingClientRect(), wake = $('mm-wake');
+    let top = box.top, right = box.right;
+    ['mm-envol', 'mm-shst', 'fallback', 'mm-wake', 'tapmode'].forEach(function (id) {
+      const e = $(id), r = e ? e.getBoundingClientRect() : null;
+      if (!r || !r.height || (e === wake && (!wake.textContent || wake.classList.contains('gone')))) return;
+      top = Math.max(top, r.bottom);
     });
-    else shown.forEach(function (k) { if (rows[k]) h += rows[k]; });
-    ST.chartAt = null;
-    const af = ST.cfg ? null : airfieldAt(f.ll[i]);
-    if (af) { ST.chartAt = f.ll[i]; h += '<button type="button" class="mf-charts" data-mm="charts">' + mmEsc(tr('charts', { name: af.name })) + '</button>'; }
-    el.innerHTML = h;
-    el.hidden = false;
-    return { f: f, i: i };
+    const b = $('mm-dayb').getBoundingClientRect();
+    if (b.width) right = Math.min(right, b.left);
+    return { left: 0, top: top - box.top, right: right - box.left, bottom: box.height };
   }
-  /* on a phone, the map goes to the point above the card */
-  function recenter(sp) {
-    if (!sp || !mqPhone() || !ST.vol) return;
-    RPMM.map().invalidateSize({ animate: false });
-    const mr = RPMM.map().getContainer().getBoundingClientRect(), fr = $('mm-fiche').getBoundingClientRect();
-    const visH = Math.max(40, Math.min(mr.height, fr.top - mr.top)), pt = RPMM.map().latLngToContainerPoint(sp.f.ll[sp.i]);
-    RPMM.map().panBy([pt.x - mr.width / 2, pt.y - visH / 2], { animate: false });
+  /* The map goes to the point shown, at its zoom: the leg (the point before and the point shown) stands in the middle of the free part when it holds there, otherwise the point does.
+     With onlyHidden (a point touched on the map), the map moves only if the point is not in the free part */
+  const EDGE = 16;       // what a point keeps clear of the edges of the free part: its ring
+  function recenter(onlyHidden) {
+    const sh = shown();
+    if (!sh || !ST.vol) return;
+    const map = RPMM.map(), a = freeArea(), pt = function (k) { return map.latLngToContainerPoint(sh.f.ll[k]); };
+    let c = pt(sh.i);
+    if (onlyHidden && c.x >= a.left + EDGE && c.x <= a.right - EDGE && c.y >= a.top + EDGE && c.y <= a.bottom - EDGE) return;
+    if (sh.i > 0) {
+      const p = pt(sh.i - 1);
+      if (Math.abs(p.x - c.x) <= a.right - a.left - 2 * EDGE && Math.abs(p.y - c.y) <= a.bottom - a.top - 2 * EDGE) c = L.point((p.x + c.x) / 2, (p.y + c.y) / 2);
+    }
+    map.panBy([c.x - (a.left + a.right) / 2, c.y - (a.top + a.bottom) / 2], { animate: false });
   }
-  /* the map ends where the strip begins: the strip is measured (its safe area included) into --mm-band, which mm.css reads */
-  function bandSize() {
-    const h = $('mm-band').getBoundingClientRect().height;
-    if (!h || h === ST.bandH) return;       // 0: the strip is not shown
-    ST.bandH = h;
-    document.documentElement.style.setProperty('--mm-band', h + 'px');
-    RPMM.map().invalidateSize({ animate: false });
+  /* the leg in progress framed in the free part, zoom included (a flight just chosen, "Recentre") */
+  function frameLeg() {
+    const sh = shown(), map = RPMM.map();
+    if (!sh || !ST.vol) return;
+    const a = freeArea(), s = map.getSize();
+    if (a.right - a.left < 4 * EDGE || a.bottom - a.top < 4 * EDGE) { recenter(false); return; }
+    map.fitBounds([sh.f.ll[Math.max(0, sh.i - 1)], sh.f.ll[sh.i]], { paddingTopLeft: [a.left + EDGE, a.top + EDGE], paddingBottomRight: [s.x - a.right + EDGE, s.y - a.bottom + EDGE], maxZoom: FIT_MAX, animate: false });
+  }
+  const FIT_MAX = 13;       // a very short leg is not framed closer than this
+  /* the map ends where the board begins, at the bottom or on the right: the board is measured (its safe areas included) into --mm-band and --mm-col, which mm.css reads.
+     The map keeps its centre when its size changes, or (keep === false) stays where it is on the screen */
+  function bandSize(keep) {
+    if (!ST.vol) return;
+    const r = $('mm-band').getBoundingClientRect(), root = document.documentElement.style;
+    if (!r.height) return;       // 0: the board is not shown
+    root.setProperty('--mm-band', (ST.side ? 0 : r.height) + 'px');
+    root.setProperty('--mm-col', (ST.side ? r.width : 0) + 'px');
+    RPMM.map().invalidateSize({ animate: false, pan: keep !== false });
   }
   /* the top of the screen in flight mode, where the bar was: the tag, the label of the sharing under it, the tag of an unreachable base map, then the state of the screen.
-     The state of the screen stays on the right and goes under the others when the screen is too narrow for both; the card of a point ends 8 px under whatever stands above it (--mm-head).
-     If the tag of the base map and the state of the screen would leave it less than CARD_MIN, they wait while it is open (body.mm-card-over), unseen but still read */
-  const CARD_MIN = 160;
+     The state of the screen stays on the right and goes under the others when the screen is too narrow for both */
   function headFit() {
     if (!ST.vol) return;
     const root = document.documentElement.style, rect = function (id) { const e = $(id); return e ? e.getBoundingClientRect() : null; };
@@ -976,30 +1123,29 @@
     tag.classList.remove('noplane', 'tight');
     ['noplane', 'tight'].forEach(function (c) { if (modes && modes.width && tag.getBoundingClientRect().right + 8 > modes.left) tag.classList.add(c); });
     const stack = ['mm-envol', 'mm-shst', 'fallback'].map(rect).filter(function (r) { return r && r.height; });
-    const bottom = function (a) { return Math.max.apply(null, a.map(function (r) { return r.bottom; })); };
     const w = $('mm-wake');
     root.removeProperty('--mm-wake-top');
-    let wr = w.getBoundingClientRect();
-    if (stack.some(function (r) { return r.right + 8 > wr.left && r.bottom + 8 > wr.top; })) {
-      root.setProperty('--mm-wake-top', (bottom(stack) + 8) + 'px');
-      wr = w.getBoundingClientRect();
-    }
-    const fe = $('mm-fiche'), card = fe.getBoundingClientRect(), label = $('mm-shst'), fb = $('fallback');
-    const over = function (r) { return r && r.height && (!card.width || (r.right + 8 > card.left && r.left < card.right + 8)); };
-    const base = bottom([stack[0], rect('tapmode')].concat([label.getBoundingClientRect()].filter(over))) + 8;
-    const passing = [fb && fb.getBoundingClientRect(), w.textContent && !w.classList.contains('gone') ? wr : null].filter(over);
-    let head = passing.length ? Math.max(base, bottom(passing) + 8) : base;
-    const wait = !!card.width && window.innerHeight - parseFloat(getComputedStyle(fe).bottom) - head < CARD_MIN;
-    document.body.classList.toggle('mm-card-over', wait);
-    if (wait) head = base;
-    root.setProperty('--mm-head', head + 'px');
+    const wr = w.getBoundingClientRect();
+    if (stack.some(function (r) { return r.right + 8 > wr.left && r.bottom + 8 > wr.top; })) root.setProperty('--mm-wake-top', (Math.max.apply(null, stack.map(function (r) { return r.bottom; })) + 8) + 'px');
   }
-  function renderVol(center) {
+  /* everything of flight mode again. move: nothing, 'leg' (to the point shown), 'seen' (only if it is hidden), 'fit' (the leg framed, zoom included) */
+  function renderVol(move) {
+    const b = $('mm-band'), from = ST.from || (b.contains(document.activeElement) ? document.activeElement : null);
+    ST.from = null;
     persistVol();
-    band(); bandSize(); draw();
-    const sp = fiche();
+    band(); bandSize(move !== 'seen'); draw();
     headFit();
-    if (center) recenter(sp);
+    refocus(from);
+    seeNext();
+    if (move === 'fit') frameLeg(); else if (move) recenter(move === 'seen');
+  }
+  /* the window changes its size or the screen turns: the board takes its shape at once, and the map its place; the map goes to the point shown when the shape changes */
+  function reshape() {
+    if (!ST.vol) return;
+    const was = ST.side;
+    shape();
+    if (ST.side !== was) ST.see = ST.next > 1;
+    renderVol(ST.side !== was ? 'leg' : null);
   }
 
   async function wakeRequest() {
@@ -1076,7 +1222,7 @@
     mapFullTo(false);
   }
 
-  /* the coordinates strip of the Route Planner (#co-bar, a control of the bottom right corner of the map): in flight mode it stands in the bottom left corner, away from the card of a point,
+  /* the coordinates strip of the Route Planner (#co-bar, a control of the bottom right corner of the map): in flight mode it stands in the bottom left corner, away from the two buttons,
      and it goes back to where it was, in its corner, when the mode closes. Moved in the DOM only: the control and its code stay the Route Planner's */
   function coBarPlace(on) {
     const bar = document.getElementById('co-bar'), left = RPMM.map().getContainer().querySelector('.leaflet-bottom.leaflet-left');
@@ -1091,9 +1237,9 @@
       h.parent.insertBefore(bar, h.next && h.next.parentNode === h.parent ? h.next : h.parent.firstChild);
     }
   }
-  /* the coordinates bubble of the Route Planner (popup of class co-popup) opened in flight mode where the card of a point stands: the map moves, without animation, just enough for the bubble
-     to stand above the card or to its left, 8 px clear of it, whichever asks the least; the bubble never leaves the top or the left of the map (the margins of the bubble's own autopan: 72 px, 64 px);
-     if there is no room, the map stays. Leaflet's own autopan (the bubble near an edge) runs first: the check is made when it is over */
+  /* the coordinates bubble of the Route Planner (popup of class co-popup) opened outside flight mode where the unfolded legend stands: the map moves, without animation, just enough for the bubble
+     to stand above the legend or to its left, 8 px clear of it, whichever asks the least; the bubble never leaves the top or the left of the map (the margins of the bubble's own autopan: 72 px, 64 px);
+     if there is no room, the map stays. Leaflet's own autopan (the bubble near an edge) runs first: the check is made when it is over. In flight mode nothing stands over the map */
   const CO_GAP = 8, CO_TOP = 72, CO_LEFT = 64;
   function coRect(pop) {
     const el = pop.getElement && pop.getElement();
@@ -1103,20 +1249,15 @@
     return { left: Math.min.apply(null, parts.map(function (r) { return r.left; })), top: Math.min.apply(null, parts.map(function (r) { return r.top; })),
       right: Math.max.apply(null, parts.map(function (r) { return r.right; })), bottom: Math.max.apply(null, parts.map(function (r) { return r.bottom; })) };
   }
-  /* what stands over the map that a bubble has to clear: in flight mode the card of a point (for the coordinates bubble only), otherwise the unfolded legend, to its left
-     when it is on the side, above it when it is a drawer */
-  function coObstacle(pop, map) {
-    if (ST.vol) {
-      const fe = $('mm-fiche');
-      return fe && !fe.hidden && String(pop.options.className).split(/\s+/).indexOf('co-popup') >= 0 ? { r: fe.getBoundingClientRect(), up: true, left: true } : null;
-    }
-    if (LG.folded) return null;
+  /* what stands over the map that a bubble has to clear: outside flight mode the unfolded legend, to its left when it is on the side, above it when it is a drawer */
+  function coObstacle(map) {
+    if (ST.vol || LG.folded) return null;
     const r = $('panel').getBoundingClientRect(), drawer = r.left <= map.left;
     return { r: r, up: drawer, left: !drawer };
   }
   function coClear(pop) {
     if (!pop.isOpen()) return;
-    const b = coRect(pop), m = RPMM.map().getContainer().getBoundingClientRect(), o = b && coObstacle(pop, m);
+    const b = coRect(pop), m = RPMM.map().getContainer().getBoundingClientRect(), o = b && coObstacle(m);
     if (!o) return;
     const f = o.r;
     if (!(f.width > 0 && f.height > 0) || b.right <= f.left || b.left >= f.right || b.bottom <= f.top || b.top >= f.bottom) return;       // the rectangles do not cut
@@ -1159,12 +1300,12 @@
     btn.setAttribute('aria-pressed', String(on));
     fsMark();
     coBarPlace(on);
-    if (on) { ST.sel = null; ST.fiche = window.innerWidth >= 720 && window.innerHeight >= 500; wakeRequest(); }       // on a small screen the card starts closed: the map keeps it
+    if (on) { ST.sel = null; ST.open2 = {}; ST.see = false; shape(); wakeRequest(); }
     else wakeRelease();
     RPMM.map().invalidateSize({ animate: false });
     /* after the map has taken its new size about its centre: a change of focus makes the Route Planner resize it from its corner, and the view would creep at each round trip */
     if (focused) (on ? tag : btn).focus({ preventScroll: true });
-    renderVol(on);
+    renderVol(null);
     setTimeout(function () { RPMM.map().invalidateSize({ animate: false }); }, 50);
   }
 
@@ -1184,7 +1325,7 @@
     ST.day = on;
     document.body.classList.toggle('mm-jour', on);
     try { if (on) localStorage.setItem(KEYS.day, '1'); else localStorage.removeItem(KEYS.day); } catch (e) { warnStore(); }
-    band(); draw(); fiche();       // the marks of the flights change with the night
+    band(); draw();       // the marks of the flights change with the night
   }
 
   /* ---------- the sharing through the Squadron Ready Room ----------
@@ -1820,7 +1961,7 @@
     tag.querySelector('.mm-envol-x span').textContent = tr('vol.leave');
     tag.title = tr('vol.leave.tip'); tag.setAttribute('aria-label', tr('vol.leave.tip'));
   }
-  function renderAll() { panel(); renderVol(false); }
+  function renderAll() { panel(); renderVol(null); }
   function onLang() {
     applyBrand(); wakeText(); renderAll(); pillRender(); threatTags();
   }
@@ -1869,7 +2010,8 @@
       ST.mine = ST.mine === key ? null : key;
       if (ST.mine) { ST.hidden.delete(key); ST.next = 1; }
       ST.sel = null;
-      persist(); panel(); renderVol(false); return;
+      ST.from = t.closest('#mm-band') ? t : null;
+      persist(); panel(); renderVol(ST.mine ? 'fit' : null); return;
     }
     if (act === 'eye') { if (ST.hidden.has(key)) ST.hidden.delete(key); else ST.hidden.add(key); persist(); panel(); draw(); return; }
     if (act === 'pts') { if (ST.open.has(key)) ST.open.delete(key); else ST.open.add(key); panel(); return; }
@@ -1882,12 +2024,17 @@
     if (act === 'th') { goTheatre(id); return; }
     if (act === 'day') { setDay(!ST.day); return; }
     if (act === 'charts') { const af = ST.chartAt ? airfieldAt(ST.chartAt) : null; if (af) af.el.click(); return; }
-    if (act === 'fg') { ST.cfg = !ST.cfg; renderVol(true); return; }
+    /* the flight board and the two buttons of the map */
+    ST.from = t.closest('#mm-band') ? t : null;
     const f = ST.mine ? flightOf(ST.mine) : null;
-    if (act === 'fx') { if (ST.cfg) ST.cfg = false; else { ST.fiche = false; ST.sel = null; } renderVol(true); return; }
-    if (act === 'fo') { const had = !!ST.sel; ST.sel = null; ST.fiche = !ST.fiche || had; renderVol(true); return; }
-    if (act === 'pass' && f) { ST.sel = null; if (ST.next < f.ll.length - 1) ST.next++; renderVol(true); return; }
-    if (act === 'prev' && f) { ST.sel = null; if (ST.next > 1) ST.next--; renderVol(true); return; }
+    if (act === 'fg') { ST.cfg = !ST.cfg; renderVol('seen'); return; }
+    if (act === 'chg') { ST.mine = null; ST.sel = null; ST.cfg = false; persist(); panel(); renderVol(null); return; }
+    if (act === 'fo') { ST.open2[ST.side ? 'side' : 'up'] = !isOpen(); renderVol('leg'); return; }
+    if (act === 'pt') { ST.sel = { key: key, i: Number(t.dataset.i) }; ST.cfg = false; renderVol('leg'); return; }
+    if (act === 'nx') { ST.sel = null; ST.cfg = false; ST.see = true; renderVol('leg'); return; }
+    if (act === 'aim' && f) { ST.sel = null; ST.see = true; renderVol('fit'); return; }
+    if (act === 'pass' && f) { ST.sel = null; if (ST.next < f.ll.length - 1) ST.next++; ST.see = true; renderVol('leg'); return; }
+    if (act === 'prev' && f) { ST.sel = null; if (ST.next > 1) ST.next--; ST.see = true; renderVol('leg'); return; }
   }
 
   function chrome() {
@@ -1935,7 +2082,12 @@
     const bd = add('div', 'mm-band', 'mm-band');
     /* a frame later: resizing the map from inside the callback would leave other observers of the Route Planner undelivered (a browser error) */
     if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(bandSize); }).observe(bd, { box: 'border-box' });
-    const fc = add('div', 'mm-fiche', 'mm-fiche'); fc.hidden = true;
+    bd.setAttribute('role', 'region');
+    [['mm-dayb', 'day'], ['mm-aim', 'aim']].forEach(function (b) { const e = add('button', b[0], 'mm-fab'); e.type = 'button'; e.dataset.mm = b[1]; });
+    $('mm-aim').innerHTML = ICON.aim;
+    window.addEventListener('resize', reshape);
+    /* a text field that loses the focus lets the shape be read again (a frame later: the focus may go to another field) */
+    document.addEventListener('focusout', function () { setTimeout(function () { if (ST.vol && !typing() && (ST.side !== window.innerWidth > window.innerHeight || ST.low !== window.innerHeight < 500)) reshape(); }, 0); });
     add('div', 'mm-wake', 'mm-wake').setAttribute('role', 'status');
     /* what stands at the top changes size on its own (a tag that shows or hides, the screen turned): the places are measured again, a frame later */
     if (window.ResizeObserver) {
@@ -1974,11 +2126,10 @@
     document.addEventListener('change', function (e) {
       const t = e.target, k = t && t.dataset ? t.dataset.fl : null;
       if (!k) return;
-      if (t.checked) ST.hide.delete(k); else if (FLINES.length - ST.hide.size > 1) ST.hide.add(k);
+      if (t.checked) ST.hide.delete(k); else ST.hide.add(k);
       lsSet(KEYS.fiche, FLINES.filter(function (x) { return ST.hide.has(x); }));
-      renderVol(true);
-      const again = document.querySelector('#mm-fiche [data-fl="' + k + '"]');
-      if (again) again.focus();
+      ST.from = t;
+      renderVol('seen');
     });
     document.addEventListener('fullscreenchange', onFs);
     document.addEventListener('webkitfullscreenchange', onFs);
@@ -2021,7 +2172,7 @@
     }
     if (isObj(m)) Object.keys(m).forEach(function (th) { const f = typeof m[th] === 'string' ? flightOf(m[th]) : null; if (f && !f.noRoute && f.pkg.theatre === th) ST.mines[th] = m[th]; });
     const hf = lsGet(KEYS.fiche);
-    if (Array.isArray(hf) && hf.filter(function (k) { return FLINES.indexOf(k) >= 0; }).length < FLINES.length) hf.forEach(function (k) { if (FLINES.indexOf(k) >= 0) ST.hide.add(k); });
+    if (Array.isArray(hf)) hf.forEach(function (k) { if (FLINES.indexOf(k) >= 0) ST.hide.add(k); });
     let dv = null;
     try { dv = localStorage.getItem(KEYS.day); } catch (e) { /* no storage */ }
     ST.day = dv === '1' || dv === '"1"';
