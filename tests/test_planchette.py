@@ -157,7 +157,7 @@ def test_which_flight_is_mine(pages, size):
     assert mine(pg) == 'CAESAR' and board(pg)['name'] == 'POLIS'
 
 
-def test_another_point_and_the_ends(pages, size):
+def test_another_point_and_the_ends(pages, size, tmp_path):
     """A point touched in the list is shown with its own list, and one button leads back to my next point; "Previous" is inactive on the first point, the big button on the last one;
     after each point passed the next one is in sight in the list, and the map follows at the same zoom."""
     w, h, touch = size
@@ -191,3 +191,21 @@ def test_another_point_and_the_ends(pages, size):
     set_open(pg, False)
     go = board(pg)['foot'][1]
     assert go['name'] == 'KARAVOSTASI passé' and go['text'] == ('Passé' if w > h else 'KARAVOSTASI passé'), go
+    # names of thirty characters: the name is cut, never "passé"; the board holds in its place; "Last point" stands whole in the folded board
+    names = [('Point de passage numéro %d xxxxxxxxxxxx' % i)[:30] for i in range(3)]
+    points = {str(i + 1): {'x': -35775.0 + 9000 * i, 'y': -268903.0 - 9000 * i, 'name': n, 'alt': 10, 'alt_type': 'BARO', 'speed': 50} for i, n in enumerate(names)}
+    path = tmp_path / 'long.json'
+    path.write_text(json.dumps({'format': 'dcs-flight-package-v2', 'theatre': 'Syria', 'missionDate': '2026-12-12',
+                                'flights': [{'groupName': 'LONG', 'coalition': 'red', 'route': {'points': points}, 'units': [{'type': 'Mi-24P', 'name': 'LONG 1-1'}]}]}), encoding='utf-8')
+    pg = flight(pages, w, h, touch, star='LONG', files=[path])
+    whole = """() => { const b = document.getElementById('mm-band'), go = b.querySelector('.bd-f button.go').getBoundingClientRect(), words = [...b.querySelectorAll('.bd-f button.go .w')].map(e => e.getBoundingClientRect());
+      return words.length > 0 && words.every(r => r.left >= go.left - .5 && r.right <= go.right + .5 && r.top >= go.top - .5 && r.bottom <= go.bottom + .5) && b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1; }"""
+    for open_ in (True, False):
+        set_open(pg, open_)
+        settle(pg)
+        assert pg.evaluate(whole), open_
+    press(pg, '#mm-band [data-mm=pass]')
+    for open_ in (True, False):                                         # the last point: the big button says so, whole
+        set_open(pg, open_)
+        settle(pg)
+        assert board(pg)['foot'][1]['off'] and pg.evaluate(whole), open_

@@ -3274,7 +3274,7 @@ body.mm-side .bd-h { padding-right: 16px; }
 .bd-c { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-top: 1px solid var(--b-ln); font: 400 14px var(--f-typewriter, monospace); color: var(--b-tx); cursor: pointer; }
 .bd-c input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--b-ac); }
 /* the list of the points, and that of the flights */
-.mm-band button.rw { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto minmax(48px, auto); column-gap: 8px; width: 100%; padding: 0 12px; border-top: 1px solid var(--b-ln); text-align: left; }
+.mm-band button.rw { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto minmax(48px, auto); column-gap: 8px; width: 100%; padding: 0 12px; border-top: 1px solid var(--b-ln); text-align: left; }
 .rw i { display: flex; font: 400 14px var(--f-typewriter, monospace); color: var(--b-lb); }
 .rw i svg { width: 16px; height: 16px; }
 .rw b { font: 700 14px var(--f-typewriter, monospace); color: var(--b-tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3305,9 +3305,9 @@ body.mm-side .bd-h { padding-right: 16px; }
 body.mm-jour .mm-band .bd-f button.go { border-color: var(--mm-amber-ink); background: var(--mm-amber); color: var(--mm-amber-ink); }
 .mm-band .bd-f button.go:focus-visible { outline-offset: -5px; }
 body.mm-vol .mm-band .bd-f button:disabled { border: 1px dashed var(--b-ln); background: transparent; color: var(--b-lb); cursor: default; }
-.lb { display: flex; min-width: 0; }
-.lb .w { flex: none; white-space: pre; }
-.lb .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.mm-lb { display: flex; min-width: 0; }
+.mm-lb .w { flex: none; white-space: pre; }
+.mm-lb .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 body.mm-side .mm-band .bd-f button { font-size: 14px; letter-spacing: .4px; padding: 0 8px 0 4px; }
 /* upright from 720 px: the list stands beside the data, each scrolls by itself */
 @media (min-width: 720px) {
@@ -3339,8 +3339,9 @@ body.mm-side:not(.mm-bopen) .d3 b { font-size: 18px; line-height: 22px; letter-s
 body.mm-side:not(.mm-bopen) .bd-f .pv { display: none; }
 body.mm-side:not(.mm-bopen) .bd-f { margin-top: auto; }
 body.mm-side:not(.mm-bopen) .mm-band .bd-f button.go { flex-direction: column; justify-content: center; gap: 0; min-width: 0; min-height: 68px; padding: 2px; }
-body.mm-side:not(.mm-bopen) .bd-f .lb { flex-direction: column; align-items: center; max-width: 100%; }
-body.mm-side:not(.mm-bopen) .bd-f .lb .nm { max-width: 100%; }
+body.mm-side:not(.mm-bopen) .bd-f .mm-lb { flex-direction: column; align-items: center; max-width: 100%; }
+body.mm-side:not(.mm-bopen) .bd-f .mm-lb .w { white-space: normal; text-align: center; }       /* "Last point" takes two lines */
+body.mm-side:not(.mm-bopen) .bd-f .mm-lb .nm { max-width: 100%; }
 body.mm-side.mm-low:not(.mm-bopen) .mm-band .bd-f button.go { min-height: 56px; }
 /* the two buttons on the map, above the "i" of the credits: day or night, and back to the leg */
 .mm-fab { display: none; }
@@ -25323,7 +25324,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
   /* a label that holds a name: the name is cut when it is too long, the words around it never are */
   function withName(key, name) {
     const t = tr(key).split('{name}');
-    return '<span class="lb">' + (t[0] ? '<span class="w">' + mmEsc(t[0]) + '</span>' : '') + '<span class="nm">' + mmEsc(name) + '</span>' + (t[1] ? '<span class="w">' + mmEsc(t[1]) + '</span>' : '') + '</span>';
+    return '<span class="mm-lb">' + (t[0] ? '<span class="w">' + mmEsc(t[0]) + '</span>' : '') + '<span class="nm">' + mmEsc(name) + '</span>' + (t[1] ? '<span class="w">' + mmEsc(t[1]) + '</span>' : '') + '</span>';
   }
   function foldButton(open) {
     const chevron = ST.side ? (open ? ICON.right : ICON.left) : (open ? ICON.down : ICON.up);
@@ -25376,7 +25377,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
         : btn('nx', 'go', mmEsc(tr('f.close')));
     }
     const name = my.points[ST.next].name, last = ST.next >= my.ll.length - 1, folded = ST.side && !open;
-    const go = last ? '<span class="lb"><span class="w">' + mmEsc(tr('bd.last')) + '</span></span>' : ICON.ok + (folded ? '<span class="lb"><span class="w">' + mmEsc(tr('bd.pass')) + '</span></span>' : withName('bd.passed', name));
+    const go = last ? '<span class="mm-lb"><span class="w">' + mmEsc(tr('bd.last')) + '</span></span>' : ICON.ok + (folded ? '<span class="mm-lb"><span class="w">' + mmEsc(tr('bd.pass')) + '</span></span>' : withName('bd.passed', name));
     return btn('prev', 'pv', ICON.left + '<span>' + mmEsc(tr('bd.prev')) + '</span>', named(tr('bd.prev')) + (ST.next <= 1 ? ' disabled' : '')) +
       btn('pass', 'go', go, named(last ? tr('bd.last') : tr('bd.passed', { name: name })) + (last ? ' disabled' : ''));
   }

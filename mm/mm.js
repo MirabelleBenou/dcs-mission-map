@@ -933,7 +933,7 @@
   /* a label that holds a name: the name is cut when it is too long, the words around it never are */
   function withName(key, name) {
     const t = tr(key).split('{name}');
-    return '<span class="lb">' + (t[0] ? '<span class="w">' + mmEsc(t[0]) + '</span>' : '') + '<span class="nm">' + mmEsc(name) + '</span>' + (t[1] ? '<span class="w">' + mmEsc(t[1]) + '</span>' : '') + '</span>';
+    return '<span class="mm-lb">' + (t[0] ? '<span class="w">' + mmEsc(t[0]) + '</span>' : '') + '<span class="nm">' + mmEsc(name) + '</span>' + (t[1] ? '<span class="w">' + mmEsc(t[1]) + '</span>' : '') + '</span>';
   }
   function foldButton(open) {
     const chevron = ST.side ? (open ? ICON.right : ICON.left) : (open ? ICON.down : ICON.up);
@@ -986,7 +986,7 @@
         : btn('nx', 'go', mmEsc(tr('f.close')));
     }
     const name = my.points[ST.next].name, last = ST.next >= my.ll.length - 1, folded = ST.side && !open;
-    const go = last ? '<span class="lb"><span class="w">' + mmEsc(tr('bd.last')) + '</span></span>' : ICON.ok + (folded ? '<span class="lb"><span class="w">' + mmEsc(tr('bd.pass')) + '</span></span>' : withName('bd.passed', name));
+    const go = last ? '<span class="mm-lb"><span class="w">' + mmEsc(tr('bd.last')) + '</span></span>' : ICON.ok + (folded ? '<span class="mm-lb"><span class="w">' + mmEsc(tr('bd.pass')) + '</span></span>' : withName('bd.passed', name));
     return btn('prev', 'pv', ICON.left + '<span>' + mmEsc(tr('bd.prev')) + '</span>', named(tr('bd.prev')) + (ST.next <= 1 ? ' disabled' : '')) +
       btn('pass', 'go', go, named(last ? tr('bd.last') : tr('bd.passed', { name: name })) + (last ? ' disabled' : ''));
   }
