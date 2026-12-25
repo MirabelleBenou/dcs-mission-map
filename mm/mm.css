@@ -59,7 +59,7 @@ body.mm-gerer #mm-sec-ly .mm-fl { flex-wrap: wrap; justify-content: flex-end; }
 .mm-box::before { content: '✓'; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid #e8b04a; border-radius: 2px; background: #e8b04a; color: #1d2416; font: 900 14px/16px var(--f-ui); }
 .mm-box.off::before { content: ''; border-color: #8a8068; background: transparent; }
 .mm-no { width: 44px; flex: none; }
-.mm-fl-b button:disabled { opacity: .35; cursor: default; }
+.mm-fl-b button:disabled, .mm-fl-b button[aria-disabled="true"] { opacity: .35; cursor: default; }
 .mm-fl-b .mm-ly-rm { width: auto; height: auto; min-height: 44px; min-width: 44px; padding: 0 10px; border: 1px solid rgba(200,150,60,.6); font: 700 10px var(--f-ui); letter-spacing: 1px; }
 .mm-pts { width: calc(100% - 49px); margin: 0 0 6px 49px; border-collapse: collapse; font: 400 12px var(--f-typewriter, monospace); color: #d8d0bc; }
 .mm-pts th { text-align: left; font: 700 10px var(--f-ui); letter-spacing: 1px; color: #b9ad92; padding: 4px 4px; border-bottom: 1px solid rgba(200,150,60,.35); }
@@ -466,3 +466,16 @@ body.mm-vol:not(.mm-jour) #rp-thr .thr-sw.zone { background: repeating-linear-gr
 
 /* under 620 px the field of the search has no room beside Read, Draw and Ruler: it opens under them (flight mode has its own places, above) */
 @media (max-width: 619.98px) { body:not(.mm-vol) .sr-panel { top: 54px !important; } }
+
+/* the cards of the layers at night: the photo, its large view and its buttons in red-orange, nothing white nor amber; the button of a card readable */
+body.mm-vol:not(.mm-jour) .cf-f-img img, body.mm-vol:not(.mm-jour) .cf-view-img { filter: grayscale(1) brightness(.3) sepia(1) hue-rotate(-38deg) saturate(5); }
+body.mm-vol:not(.mm-jour) .cf-f-img { background: var(--mm-n-bg); border-color: var(--mm-n-line); }
+body.mm-vol:not(.mm-jour) .cf-f-tasks { border-top-color: var(--mm-n-line); }
+body.mm-vol:not(.mm-jour) .cf-f-img:focus-visible { outline-color: var(--mm-n-label); }
+body.mm-vol:not(.mm-jour) .cf-f-img-n { background: var(--mm-n-bg); }
+body.mm-vol:not(.mm-jour) .cf-view .ui-backdrop { background: var(--mm-n-bg); }
+body.mm-vol:not(.mm-jour) .cf-view :is(.ui-close, .cf-view-nav, .cf-view-zb, .cf-view-fit, .cf-view-z) { background: var(--mm-n-bg); color: var(--mm-n-label); border-color: var(--mm-n-line); }
+body.mm-vol:not(.mm-jour) .cf-view button:focus-visible { outline-color: var(--mm-n-label); }
+body.mm-vol:not(.mm-jour) .cf-view :is(.cf-view-t, .cf-view-n, .cf-img-off) { color: var(--mm-n-text); }
+body.mm-vol:not(.mm-jour) .cf-view .cf-img-off { border-color: var(--mm-n-line); }
+body.mm-vol:not(.mm-jour) .leaflet-popup .leaflet-popup-content .cf-fiche .rt-btn.go { background: var(--mm-n-press) !important; color: var(--mm-n-text) !important; border-color: var(--mm-n-label) !important; }

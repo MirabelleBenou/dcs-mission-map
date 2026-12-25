@@ -33,6 +33,11 @@ Between two releases, the hosted version shows its build number at the bottom of
 - The circles are thicker, on a light outline by day and a dark one at night, and each carries a label with the name of the threat and its range.
 - At night, the threats, their panel and its slider are red-orange like the rest of the map.
 
+**The Battleground layer**
+- Opened from the Ready Room, the map shows the drawings made in DCS Battleground on the server, read-only, with their cards and photos. The layer loads by itself, then again every 5 minutes; the button of its line in the legend reloads it at once.
+- Its line tells when it was last updated, and its tick box hides it. It is never saved on the device nor shared as a file of the mission.
+- At night, the photos and the button of a card are red-orange like the rest of the map.
+
 **On the Route Planner of DCS Mission Plan 2.5.0**
 - *DCS map* is the default base map, and Cold War Germany has its own, sharper up to the airfields; *Paper* and *Dark paper* are offered on every theatre that has a paper map online.
 - *Intensity*, under *Base map* in *Display*, softens the base map and its relief from 20 to 100%.

@@ -257,7 +257,7 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
     """A page of the built file served by a fake Ready Room: the page itself by route.fulfill under host + path, /api/* by a state kept in Python (the routes and the codes of the server),
     the stream by an EventSource replaced before the page's scripts run. Every other request is aborted and counted (page.mm_blocked).
     setup(srv) runs before the page loads. page.mm_srv is the state and its tools: me, missions, depots[(event, occ)] (the most recent first), lecteur, force[key] = (status, detail), down = {keys} (network failure), hold = {keys} (the answers of those requests are made at once, and kept until release()), log (every /api/ request:
-    {m, path, q, body}), add(...), sse(msg) / sse_fail() / sse_open() (what the page's EventSource receives), invalidate(event, occ); keys: me, missions, occ (the detail of an occurrence, from srv.occ), list, get, post, put, delete."""
+    {m, path, q, body}; those of the Battleground layer are apart, in bg_log), bg (the Battleground layer served, a JSON-able object or bytes; None: 404; force, down and hold take the key 'bg'), bg_images ({sha256: PNG}), add(...), sse(msg) / sse_fail() / sse_open() (what the page's EventSource receives), invalidate(event, occ); keys: me, missions, occ (the detail of an occurrence, from srv.occ), list, get, post, put, delete."""
     import hashlib
     import types
     from urllib.parse import urlsplit, parse_qs
@@ -271,6 +271,9 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
     srv.__dict__.setdefault('force', {})
     srv.__dict__.setdefault('down', set())
     srv.__dict__.setdefault('log', [])
+    srv.__dict__.setdefault('bg', None)
+    srv.__dict__.setdefault('bg_images', {})
+    srv.__dict__.setdefault('bg_log', [])
     srv.__dict__.setdefault('seq', 0)
     srv.EV, srv.OC = EV, OC
     srv.path = path
@@ -323,6 +326,19 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
         u = urlsplit(req.url)
         q = {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}
         body = req.post_data_buffer or b''
+        if u.path.startswith('/api/calques/battleground/images/'):
+            img = srv.bg_images.get(u.path.rsplit('/', 1)[1])
+            return route.fulfill(status=200, body=img, content_type='image/png') if img else route.fulfill(status=404, body='')
+        if u.path == '/api/calques/battleground':
+            srv.bg_log.append({'m': req.method, 'path': u.path, 'q': q, 'body': body})
+            cur['key'] = 'bg'
+            if 'bg' in srv.down:
+                return route.abort('failed')
+            if 'bg' in srv.force:
+                return respond(route, srv.force['bg'][0], {'detail': srv.force['bg'][1]})
+            if srv.bg is None:
+                return respond(route, 404, {'detail': 'Introuvable'})
+            return respond(route, 200, raw=srv.bg) if isinstance(srv.bg, bytes) else respond(route, 200, srv.bg)
         srv.log.append({'m': req.method, 'path': u.path, 'q': q, 'body': body})
         parts = [x for x in u.path.split('/') if x]
         key = None

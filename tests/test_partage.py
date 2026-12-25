@@ -8,6 +8,7 @@ import pytest
 
 import _banc
 from _banc import SAMPLES, new_shared, new_page, tap
+from test_mission_map import pixels
 
 CAESAR = (SAMPLES / 'package_caesar.json').read_bytes()
 SOKOL = (SAMPLES / 'package_sokol_grach.json').read_bytes()
@@ -79,6 +80,7 @@ def test_a_local_pages_make_no_request_to_the_api(pages, shared):
         sp = shared(1280, 800, False, path=path, query=query)
         sp.wait_for_timeout(300)
         assert sp.mm_srv.log == [], (path, query, sp.mm_srv.log)
+        assert len(sp.mm_srv.bg_log) == (0 if path == '/autre/' else 1), (path, query, sp.mm_srv.bg_log)          # "my files" in the Ready Room asks for the Battleground layer, and nothing else
         assert sp.query_selector('.mm-local') is not None and sp.query_selector('#mm-share') is None and sp.query_selector('.mm-mission') is None
         assert sp.evaluate("window.__sse.log") == []
 
@@ -528,3 +530,249 @@ def test_k_present_outside_the_week_deposits_a_maybe_stays_a_reader(shared):
     inside = shared(1280, 800, False, query=QUERY)
     settle(inside)
     assert inside.query_selector('.mm-maybe') is None and reqs(inside.mm_srv, 'GET', r'/occurrences/[^/]+$') == []
+
+
+# ---------------------------------------------------------------- the Battleground layer of the server
+
+BG_ROW = '#mm-sec-ly .mm-pk:has(.mm-bg-re)'
+BG_AT = [35.41, 36.12]
+
+
+def bg_layer(updated='2020-01-12T19:30:00Z', images=()):
+    """A layer as the Ready Room serves it, reduced from the example layer of the Route Planner: a point, and a zone."""
+    point = {'id': 'bg-101', 'name': 'SA-6 suspecté', 'author': 'Alpha 1-1', 'note': 'Vu au nord du pont', 'time': '2026-12-12T19:05:00Z', 'type': 'point', 'lat': BG_AT[0], 'lon': BG_AT[1], 'kind': 'other', 'color': '#ff0000'}
+    if images:
+        point['images'] = [{'sha256': s, 'type': 'image/png', 'url': '/api/calques/battleground/images/' + s} for s in images]
+    zone = {'id': 'bg-102', 'name': 'Zone Alpha', 'type': 'zone', 'kind': 'lines', 'points': [[35.3, 35.95], [35.36, 36.2], [35.22, 36.28]], 'closed': True, 'filled': True, 'fillOpacity': 0.3, 'color': '#fbbf24'}
+    return {'format': 'dcs-layers-v1', 'layers': [{'id': 'battleground-exemple', 'name': 'Battleground · Serveur', 'visible': True,
+            'source': {'kind': 'battleground', 'server': 'Serveur', 'updated': updated}, 'items': [point, zone]}]}
+
+
+def serve_bg(srv):
+    srv.bg = bg_layer()
+
+
+def bg_until(page, ok):
+    """Until what the test waits for is true (the timers of the page may be under the test's hand: the wait is made here)."""
+    for _ in range(200):
+        if ok():
+            return
+        page.wait_for_timeout(25)
+    assert ok()
+
+
+def asked(page, n):
+    """n requests of the layer so far, the last one over, and no more."""
+    bg_until(page, lambda: len(page.mm_srv.bg_log) >= n)
+    bg_until(page, lambda: page.evaluate("!document.querySelector('.mm-bg-re[aria-disabled=true]')"))
+    page.wait_for_timeout(100)
+    assert len(page.mm_srv.bg_log) == n
+
+
+def bg_rows(page):
+    return page.evaluate("""sel => [...document.querySelectorAll(sel)].map(r => ({ name: r.querySelector('.mm-fl-n').textContent, line: r.querySelector('.mm-fl-t').textContent,
+      on: r.querySelector('.mm-box').getAttribute('aria-pressed') === 'true', buttons: [...r.querySelectorAll('button')].map(b => b.dataset.mm),
+      first: r === r.parentNode.querySelector('.mm-pk') }))""", BG_ROW)
+
+
+def reload_bg(page):
+    """The button of the line, its request over: the messages it gave."""
+    n, said = len(page.mm_srv.bg_log), page.evaluate('__t.length')
+    tap(page, '.mm-bg-re')
+    bg_until(page, lambda: page.evaluate('__t.length') > said)
+    assert len(page.mm_srv.bg_log) == n + 1
+    return page.evaluate('n => __t.slice(n)', said)
+
+
+def hide(page, hidden):
+    page.evaluate("""v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }""", 'hidden' if hidden else 'visible')
+
+
+FIVE_MIN = 300000
+OK_FR, ERR_FR = 'Battleground à jour ✓', 'Battleground indisponible\u00a0: le dernier calque reçu reste affiché'
+
+
+def test_bg_the_layer_of_the_server_is_loaded_kept_and_never_written(shared):
+    """Shared mission and "my files": asked at the start, 5 min after the request before and by its button, not while the tab is hidden; each outcome; its eye kept; never on the device
+    nor in my deposit; never asked where the page may not."""
+    def setup(srv):
+        seed_depots(srv)
+        srv.add('calque', 'zones.cf.json', {'format': 'dcs-layers-v1', 'layers': [{'id': 'autre', 'name': 'Autre', 'source': {'kind': 'combatflite', 'file': 'z.cf'}, 'items': [
+            {'id': 'a1', 'name': 'A', 'type': 'point', 'kind': 'other', 'lat': 35.0, 'lon': 36.0, 'color': '#123456'}]}]}, who='OREL', peut_retirer=True)
+        serve_bg(srv)
+    pg = shared(1280, 800, False, query=QUERY, setup=setup, clock=True)
+    srv = pg.mm_srv
+    settle(pg)
+    pg.evaluate(_banc.SPY_TOAST)
+    bg_until(pg, lambda: len(bg_rows(pg)) == 1)
+    asked(pg, 1)
+    line = 'Lecture seule · à jour à 12 janv. 20:30'
+    assert bg_rows(pg) == [{'name': 'Battleground', 'line': line, 'on': True, 'buttons': ['lyeye', 'bgre'], 'first': True}]
+    assert pg.get_attribute('.mm-bg-re', 'title') == pg.get_attribute('.mm-bg-re', 'aria-label') == 'Recharger'
+    assert '1 calque(s)' in pg.text_content('.mm-mission') and '2 calques' in pg.text_content('.mm-lg-h b')          # the band does not count it, the legend does
+    assert pg.evaluate("__t") == []
+
+    # the same objects: the time of the line only, an open card stays open; 5 min after the request before, not sooner
+    pg.evaluate('at => RPMM.map().setView(at, 10, { animate: false })', BG_AT)
+    pg.click('[data-cf-id="bg-101"]')
+    pg.wait_for_selector('.cf-fiche')
+    pg.evaluate("window.__fiche = document.querySelector('.cf-fiche')")
+    srv.bg = bg_layer('2020-01-12T19:35:00Z')
+    pg.clock.fast_forward(FIVE_MIN - 15000)
+    pg.wait_for_timeout(150)
+    assert len(srv.bg_log) == 1
+    pg.clock.fast_forward(16000)
+    asked(pg, 2)
+    assert bg_rows(pg)[0]['line'] == 'Lecture seule · à jour à 12 janv. 20:35'
+    assert pg.evaluate("window.__fiche.isConnected") is True
+
+    # a hidden tab asks nothing; back, one request if the last one is 5 min old
+    hide(pg, True)
+    pg.clock.fast_forward(2 * FIVE_MIN)
+    pg.wait_for_timeout(150)
+    assert len(srv.bg_log) == 2
+    hide(pg, False)
+    asked(pg, 3)
+    hide(pg, True)
+    hide(pg, False)
+    pg.wait_for_timeout(150)
+    assert len(srv.bg_log) == 3 and pg.evaluate("__t") == []
+
+    # the button: greyed while the request is out, keeping the focus; no second request; given up after 20 s
+    srv.hold.add('bg')
+    pg.focus('.mm-bg-re')
+    pg.keyboard.press('Enter')
+    bg_until(pg, lambda: len(srv.bg_log) == 4)
+    busy = "(b => [b.getAttribute('aria-disabled'), b === document.activeElement, getComputedStyle(b).opacity])(document.querySelector('.mm-bg-re'))"
+    bg_until(pg, lambda: pg.evaluate(busy) == ['true', True, '0.35'])
+    pg.keyboard.press('Enter')
+    pg.clock.fast_forward(19000)
+    pg.wait_for_timeout(150)
+    assert len(srv.bg_log) == 4 and pg.evaluate("__t") == []
+    pg.clock.fast_forward(1500)
+    bg_until(pg, lambda: pg.evaluate("__t") == [ERR_FR])
+    assert pg.evaluate(busy) == ['false', True, '1'] and len(bg_rows(pg)) == 1
+    srv.hold.clear()
+    srv.held.clear()
+
+    # every other failure keeps the last layer, and the requests go on; the sharing is never said to be interrupted
+    for fail in ('500', 'down', 'format', 'json', '401', '403'):
+        if fail == 'down':
+            srv.down.add('bg')
+        elif fail == 'format':
+            srv.bg = {'format': 'other', 'layers': []}
+        elif fail == 'json':
+            srv.bg = b'not json'
+        else:
+            srv.force['bg'] = (int(fail), 'x')
+        assert reload_bg(pg) == [ERR_FR], fail
+        assert len(bg_rows(pg)) == 1 and bg_rows(pg)[0]['line'].endswith('20:35'), fail
+        srv.down.clear()
+        srv.force.clear()
+        srv.bg = bg_layer('2020-01-12T19:35:00Z')
+    assert pg.evaluate("!document.getElementById('mm-share').classList.contains('off')")
+    n = len(srv.bg_log)
+    pg.clock.fast_forward(FIVE_MIN + 1000)
+    asked(pg, n + 1)
+
+    # the eye is kept: a new list, my drawing, a layer of another removed, another theatre, new objects
+    tap(pg, BG_ROW + ' .mm-box')
+    assert bg_rows(pg)[0]['on'] is False
+    srv.add('paquet', 'paquet_new.json', (SAMPLES / 'package_berkut_v1.json').read_bytes(), who='NEW')
+    refresh(pg)
+    draw_point(pg)
+    pg.clock.fast_forward(4000)
+    bg_until(pg, lambda: reqs(srv, 'POST'))
+    refresh(pg)
+    srv.depots[(srv.EV, srv.OC)] = [d for d in srv.depots[(srv.EV, srv.OC)] if d['nom'] != 'zones.cf.json']
+    refresh(pg)
+    draw_point(pg, 35.2, 33.4)
+    pg.clock.fast_forward(4000)
+    bg_until(pg, lambda: reqs(srv, 'PUT'))
+    pg.evaluate("RPMM.setTheatre('Caucasus')")
+    pg.wait_for_timeout(200)
+    more = bg_layer('2020-01-12T19:40:00Z')
+    more['layers'][0]['items'].pop()
+    srv.bg = more
+    assert reload_bg(pg) == [OK_FR]
+    rows = bg_rows(pg)
+    assert len(rows) == 1 and rows[0]['on'] is False and rows[0]['first'] and rows[0]['line'].endswith('20:40'), rows
+    assert pg.evaluate("RPMM.layers().filter(l => l.source.kind === 'battleground').map(l => [l.items.length, l.visible])") == [[1, False]]
+    assert not any(b'bg-10' in e['body'] or b'battleground' in e['body'] for e in srv.log)
+    assert pg.evaluate("Object.values(__realLS).join().includes('bg-10') || Object.values(__realLS).join().includes('attleground')") is False
+
+    # 404: the layer goes (it is told as a success by the button), the requests go on, it comes back
+    srv.bg = None
+    assert reload_bg(pg) == [OK_FR] and bg_rows(pg) == []
+    n = len(srv.bg_log)
+    srv.bg = bg_layer()
+    pg.clock.fast_forward(FIVE_MIN + 1000)
+    bg_until(pg, lambda: len(bg_rows(pg)) == 1)
+    assert len(srv.bg_log) == n + 1
+    # today: the time alone
+    srv.bg = bg_layer(pg.evaluate('new Date().toISOString()'))
+    assert reload_bg(pg) == [OK_FR] and re.fullmatch(r'Lecture seule · à jour à \d\d:\d\d', bg_rows(pg)[0]['line'])
+    srv.bg = bg_layer('?')
+    assert reload_bg(pg) == [OK_FR] and bg_rows(pg)[0]['line'] == 'Lecture seule'
+
+    # 401 or 403 and no layer received: no more request; "my files" asks as the shared mission does
+    for status in (401, 403):
+        sp = shared(1280, 800, False, query='?local=1', clock=True, setup=lambda s, st=status: s.force.update(bg=(st, 'x')))
+        bg_until(sp, lambda: len(sp.mm_srv.bg_log) == 1)
+        sp.wait_for_timeout(150)
+        sp.clock.fast_forward(2 * FIVE_MIN)
+        sp.wait_for_timeout(150)
+        assert len(sp.mm_srv.bg_log) == 1 and bg_rows(sp) == []
+    sp = shared(412, 915, True, query='?local=1', setup=serve_bg, lang='en-GB')
+    bg_until(sp, lambda: len(bg_rows(sp)) == 1)
+    assert bg_rows(sp)[0]['line'] == 'Read-only · updated 12 Jan 20:30' and sp.get_attribute('.mm-bg-re', 'aria-label') == 'Reload'
+    assert sp.evaluate("Object.values(__realLS).join().includes('attleground')") is False
+
+    # where the page may not ask: the choice of a mission, a refused mission, no session
+    def refused(s):
+        serve_bg(s)
+        s.lecteur = False
+
+    def no_session(s):
+        serve_bg(s)
+        s.me = None
+    for query, setup_ in (('', serve_bg), (QUERY, refused), (QUERY, no_session), (QUERY, lambda s: (serve_bg(s), s.force.update(list=(403, 'x'))))):
+        sp = shared(1280, 800, False, query=query, setup=setup_)
+        sp.wait_for_timeout(300)
+        assert sp.mm_srv.bg_log == [], query
+
+
+@pytest.mark.parametrize('size', [(412, 915, True), (1200, 725, False)], ids=['412x915', '1200x725'])
+def test_bg_the_card_of_a_layer_at_night(shared, size):
+    """A card with a white photo, then its large view: within the bounds of the night, and the button of the card readable."""
+    w, h, touch = size
+    white = _banc._png(400, [b'\xff' * 1600] * 300)
+    sha = hashlib.sha256(white).hexdigest()
+
+    def setup(srv):
+        srv.bg = bg_layer(images=[sha, sha])
+        srv.bg_images[sha] = white
+    pg = shared(w, h, touch, query=QUERY, setup=setup)
+    settle(pg)
+    bg_until(pg, lambda: len(bg_rows(pg)) == 1)
+    tap(pg, '#mm-vol')
+    pg.evaluate('at => RPMM.map().setView(at, 10, { animate: false })', BG_AT)
+    _banc.press(pg, '[data-cf-id="bg-101"]')
+    pg.wait_for_function("() => { const i = document.querySelector('.cf-f-img img'); return i && i.complete && i.naturalWidth > 0; }")
+    pg.wait_for_timeout(600)
+    card = pixels(pg)
+    assert card['over'] == 0 and card['off'] == 0, card
+    ink, ground = pg.evaluate("(s => [s.color, s.backgroundColor])(getComputedStyle(document.querySelector('.cf-fiche .rt-btn')))")
+
+    def lum(c):
+        r, g, b = [v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4 for v in (int(x) / 255 for x in re.findall(r'\d+', c)[:3])]
+        return .2126 * r + .7152 * g + .0722 * b
+    ratio = (lum(ink) + .05) / (lum(ground) + .05)
+    assert ratio >= 4.5, (ink, ground, ratio)
+    _banc.press(pg, '.cf-f-img')
+    pg.wait_for_function("() => { const i = document.querySelector('.cf-view-img'); return i && i.complete && i.naturalWidth > 0; }")
+    pg.wait_for_timeout(600)
+    view = pixels(pg)
+    assert view['over'] == 0 and view['off'] == 0 and view['lit'] > .01, view
+    _banc.record('night_card_%dx%d' % (w, h), {'card': card, 'view': view, 'button': ratio})
+
