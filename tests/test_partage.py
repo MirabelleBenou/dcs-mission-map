@@ -728,6 +728,34 @@ def test_bg_the_layer_of_the_server_is_loaded_kept_and_never_written(shared):
     assert bg_rows(sp)[0]['line'] == 'Read-only · updated 12 Jan 20:30' and sp.get_attribute('.mm-bg-re', 'aria-label') == 'Reload'
     assert sp.evaluate("Object.values(__realLS).join().includes('attleground')") is False
 
+    # nothing the layer does on its own writes on the device: put, replaced or removed, the layers kept there stay as another tab left them; a drawing of mine stays selected
+    lp = shared(1280, 800, False, query='?local=1', setup=serve_bg, clock=True)
+    bg_until(lp, lambda: len(bg_rows(lp)) == 1)
+    lp.evaluate(_banc.SPY_TOAST)
+    other = '{"format":"dcs-layers-v1","layers":[],"tab":"other"}'
+    kept = "__realLS.getItem('mm.route_layers_v1')"
+    lp.evaluate("v => localStorage.setItem('route_layers_v1', v)", other)
+    lp.mm_srv.bg = more
+    assert reload_bg(lp) == [OK_FR] and lp.evaluate(kept) == other
+    lp.mm_srv.bg = None
+    assert reload_bg(lp) == [OK_FR] and bg_rows(lp) == [] and lp.evaluate(kept) == other
+    lp.mm_srv.bg = bg_layer()
+    lp.clock.fast_forward(FIVE_MIN + 1000)
+    bg_until(lp, lambda: len(bg_rows(lp)) == 1)
+    assert lp.evaluate(kept) == other
+    tap(lp, '#tapmode [data-tap="draw"]')
+    draw_point(lp)
+    lp.evaluate("(l => drSelect(l.id, l.items[0].id))(drDrawn()[0])")
+    selected = "[DR.sel && DR.sel.id, !!drSel(), document.querySelectorAll('.leaflet-drawedit-pane .dr-h').length]"
+    before = lp.evaluate(selected)
+    assert before[1] and before[2] > 0, before
+    lp.evaluate("v => localStorage.setItem('route_layers_v1', v)", other)
+    lp.mm_srv.bg = more
+    n = len(lp.mm_srv.bg_log)
+    lp.clock.fast_forward(FIVE_MIN + 1000)
+    bg_until(lp, lambda: lp.evaluate("RPMM.layers().find(l => l.source.kind === 'battleground').items.length") == 1)
+    assert len(lp.mm_srv.bg_log) == n + 1 and lp.evaluate(selected) == before and lp.evaluate(kept) == other
+
     # where the page may not ask: the choice of a mission, a refused mission, no session
     def refused(s):
         serve_bg(s)

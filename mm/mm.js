@@ -1643,7 +1643,8 @@
     bgLoad(false);
   }
   function bgStop() { BG.on = false; clearTimeout(BG.timer); }
-  /* the layer received (null: the server has none) takes the place of the one before, at the head of the list; the same objects change the time of its line only, without drawing the map again */
+  /* the layer received (null: the server has none) takes the place of the one before, at the head of the list; the same objects change the time of its line only, without drawing the map again.
+     Nothing is written on the device (hence drawLayers, not layersChanged): it comes with no gesture, and another tab may have changed the layers kept there */
   function bgPut(l, sig) {
     const ls = RPMM.layers(), old = BG.layer;
     if (!l && !old) return;
@@ -1655,7 +1656,7 @@
     for (let k = ls.length - 1; k >= 0; k--) if (ls[k] === old || (l && ls[k].source && ls[k].source.kind === 'battleground')) ls.splice(k, 1);
     BG.layer = l; BG.sig = sig;
     if (l) ls.unshift(l);
-    RPMM.layersChanged(); panel();
+    window.drawLayers(); panel();
   }
   /* one request at a time; `said`: asked by its button, which tells the outcome */
   async function bgLoad(said) {
