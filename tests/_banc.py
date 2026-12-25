@@ -439,6 +439,15 @@ def settle(page):
     page.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 40))))')
 
 
+def top_settled(page):
+    """In flight mode, before the first measured gesture: what comes and goes at the top of the screen on a timer has taken its last state, so that the free part of the map is the same at the
+    gesture and at the measure. The state of the screen is gone (after 4 s) or is one that stays; the banner of the background that cannot be reached is there (after 5 s), or is out for good
+    (a tile came, or no background is asked)."""
+    page.wait_for_function("""() => { const w = document.getElementById('mm-wake'), f = document.getElementById('fallback');
+      return !!w.textContent && (!w.classList.contains('ok') || w.classList.contains('gone')) && (f.classList.contains('show') || tileOk > 0 || S.ui.layer === 'grid'); }""", timeout=20000)
+    settle(page)
+
+
 def board(page):
     """The flight board, read from the DOM, or None when it shows no point (the list of the flights, or out of flight mode):
     open, label (the parts of the small line of its head), name, figs [[label, value]], lines {data-f: text}, foot [{act, text, name, off, shown}], rows [{name, i, key, cls}] (those shown)."""

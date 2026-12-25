@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from _banc import (PACKAGES, SIZE_IDS, SIZES, assert_centred, board, check_places, free_area, on_screen, open_files, pick_list, press, reload, resized, set_open, settle, tap)
+from _banc import (PACKAGES, SIZE_IDS, SIZES, assert_centred, board, check_places, free_area, on_screen, open_files, pick_list, press, reload, resized, set_open, settle, tap, top_settled)
 
 
 @pytest.fixture(params=SIZES, ids=SIZE_IDS)
@@ -39,8 +39,7 @@ def test_the_board_follows_the_screen(pages, upright, wide):
     half a second later, never at once. A resize that changes nothing leaves the content of the board alone."""
     pg = flight(pages, *upright, True)
     pg.evaluate("map.setZoom(9, { animate: false })")
-    # what comes and goes at the top is settled (the passing message gone, the banner of the missing background there): the free part stays the same from one turn to the next
-    pg.wait_for_function("(() => { const e = document.getElementById('mm-wake'), f = document.getElementById('fallback'); return f.classList.contains('show') && (!e.textContent || e.classList.contains('gone')); })()", timeout=15000)
+    top_settled(pg)
 
     def look(side, open_):
         got = check_places(pg, side)
@@ -168,6 +167,7 @@ def test_which_flight_is_mine(pages, size):
     star off: the same flight comes back at the point where I was, another one at its first point."""
     w, h, touch = size
     pg = flight(pages, w, h, touch, star=None)
+    top_settled(pg)
     got = pick_list(pg)
     assert got['title'] == 'Quel est ton vol ?' and got['open'] and [r['name'] for r in got['rows']] == ['CAESAR', 'SOKOL', 'GRACH', 'BERKUT'], got
     assert got['rows'][1]['meta'].endswith('× MiG-21Bis') and got['rows'][0]['from'] == 'AKROTIRI'
@@ -216,6 +216,7 @@ def test_another_point_and_the_ends(pages, size, tmp_path):
     after each point passed the next one is in sight in the list, and the map follows at the same zoom."""
     w, h, touch = size
     pg = flight(pages, w, h, touch)
+    top_settled(pg)
     set_open(pg, True)
     settle(pg)
     seen = """() => { const r = document.querySelector('#mm-band .rw.nx'); let s = r.parentElement; while (!/auto|scroll/.test(getComputedStyle(s).overflowY)) s = s.parentElement;

@@ -8,7 +8,7 @@ import pytest
 
 import _banc
 from _banc import (PACKAGES, SIZE_IDS, SIZES, assert_centred, board, check_places, flights, free_area, on_screen, open_files, pick_list, real_keys, record, reload, set_open, settle, tap,
-                   toast, traces)
+                   toast, traces, top_settled)
 from test_mission_map import GOOD, WAKE, fl_json, pkg, row
 
 MOVED = 'Carte passée sur Caucase (Caucasus).'
@@ -397,6 +397,7 @@ def test_the_card_recentres_after_the_settings_open(pages):
     open_files(pg, ['package_caesar.json'])
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
+    top_settled(pg)
     set_open(pg, True)
     tap(pg, '#mm-band [data-mm=pass]')
     settle(pg)
@@ -482,8 +483,10 @@ def test_the_map_button_asks_for_the_full_screen(pages, size):
     assert pg.evaluate('document.fullscreenEnabled') in (True, False)
     full = lambda: pg.evaluate('document.body.classList.contains("rp-mapfull")')       # noqa: E731
     tap(pg, '.rp-full-btn')
+    settle(pg)
     assert full() and fs(pg) == [1, 0, True] and pg.evaluate('__fs.calls') == ['request:HTML']      # the button keeps its job, and asks for the whole page
     tap(pg, '.rp-full-btn')
+    settle(pg)
     assert not full() and fs(pg) == [1, 1, False]
     # flight mode: asked inside the touch, and left with the mode
     tap(pg, row('CAESAR') + ' [data-mm=star]')
@@ -493,6 +496,7 @@ def test_the_map_button_asks_for_the_full_screen(pages, size):
     assert fs(pg) == [2, 2, False] and not pg.evaluate('document.body.classList.contains("mm-vol")')
     # the system leaves the full screen (Android back, Esc): outside flight mode the full map goes with it, inside it the mode stays
     tap(pg, '.rp-full-btn')
+    settle(pg)
     assert full() and fs(pg) == [3, 2, True]
     pg.evaluate("() => { __fs.el = null; document.dispatchEvent(new Event('fullscreenchange')); }")
     assert not full() and fs(pg) == [3, 2, False]                                # no exit call: the system had left already
@@ -511,6 +515,7 @@ def test_a_refused_full_screen_changes_nothing_and_says_nothing(pages):
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     pg.evaluate('__fs.reject = true')
     tap(pg, '.rp-full-btn')
+    settle(pg)
     pg.wait_for_function('() => __fs.req === 1')
     assert pg.evaluate('document.body.classList.contains("rp-mapfull")')       # the Route Planner's own behaviour stays
     tap(pg, '#mm-vol')
@@ -518,6 +523,7 @@ def test_a_refused_full_screen_changes_nothing_and_says_nothing(pages):
     tap(pg, '#mm-vol')
     assert pg.evaluate('__fs.exit') == 0                                          # nothing was entered: nothing to leave
     tap(pg, '.rp-full-btn')
+    settle(pg)
     assert pg.evaluate('__fs.exit') == 0 and not pg.evaluate('document.body.classList.contains("rp-mapfull")')
 
 
@@ -527,6 +533,7 @@ def test_without_a_full_screen_api_nothing_more_happens(pages):
     open_files(pg, ['package_caesar.json'])
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '.rp-full-btn')
+    settle(pg)
     assert pg.evaluate('document.body.classList.contains("rp-mapfull")') and pg.evaluate('__fs.req') == 0
     tap(pg, '#mm-vol')
     assert pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('__fs.req') == 0
@@ -537,10 +544,12 @@ def test_the_full_screen_in_real_chromium(pages):
     pg = pages(412, 915, True, init="window.__calls = []; const r = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = function () { __calls.push('request'); return r.apply(this, arguments); };")
     open_files(pg, ['package_caesar.json'])
     tap(pg, '.rp-full-btn')
+    settle(pg)
     pg.wait_for_timeout(500)
     state = pg.evaluate("({ enabled: document.fullscreenEnabled, element: document.fullscreenElement && document.fullscreenElement.tagName, calls: __calls, mapfull: document.body.classList.contains('rp-mapfull') })")
     assert state['calls'] == ['request'] and state['mapfull'] is True
     tap(pg, '.rp-full-btn')
+    settle(pg)
     pg.wait_for_timeout(300)
     after = pg.evaluate("({ element: document.fullscreenElement && document.fullscreenElement.tagName, mapfull: document.body.classList.contains('rp-mapfull') })")
     assert after['mapfull'] is False and after['element'] is None
@@ -560,6 +569,7 @@ def test_the_full_screen_button_is_reachable_in_flight_mode(pages, size):
       return { shown: b.getClientRects().length > 0, size: [r.width, r.height], hit: e === b || b.contains(e) }; }""")
     assert top['shown'] and top['hit'] and top['size'][0] >= 30
     tap(pg, '.rp-full-btn')
+    settle(pg)
     assert fs(pg) == [2, 0, True] and not pg.is_visible('.rp-full-btn')
     record('fullscreen_button_in_flight_%dx%d' % (w, h), top)
 
@@ -654,6 +664,7 @@ def test_the_full_screen_icon_follows_the_full_screen_in_flight_mode(pages, size
     seen = {}
     if before_full:
         tap(pg, '.rp-full-btn')
+        settle(pg)
         assert fs(pg) == [1, 0, True] and icon_state(pg)['pressed'] == 'true'
     base = 1 if before_full else 0
     tap(pg, '#mm-vol')                                                           # in the touch: the full screen asked, the map full, the icon "leave"
@@ -667,6 +678,7 @@ def test_the_full_screen_icon_follows_the_full_screen_in_flight_mode(pages, size
         assert seen['system']['pressed'] == 'false' and seen['system']['icon'] == 'enter' and seen['system']['vol'] and seen['system']['across'] == w and fs(pg) == [base + n, 0, False]
         assert pg.is_visible('.rp-full-btn')
         tap(pg, '.rp-full-btn')
+        settle(pg)
         pg.wait_for_function("() => document.body.classList.contains('rp-mapfull')")
         seen['back'] = icon_state(pg)
         assert seen['back'] == {'pressed': 'true', 'icon': 'leave', 'full': True, 'vol': True, 'across': w} and fs(pg) == [base + n + 1, 0, True]
@@ -691,11 +703,13 @@ def test_the_icon_follows_the_map_alone_when_the_full_screen_is_refused(pages):
     pg.wait_for_function('() => __fs.req === 1')
     assert icon_state(pg)['icon'] == 'leave' and in_vol(pg) and pg.is_visible('.rp-full-btn')     # refused: the button stays, the icon follows the full map of the Route Planner
     tap(pg, '.rp-full-btn')                                                                        # refused again: still there, the map still full
+    settle(pg)
     pg.wait_for_function('() => __fs.req === 2')
     pg.wait_for_timeout(50)
     assert icon_state(pg)['icon'] == 'leave' and in_vol(pg) and pg.is_visible('.rp-full-btn') and pg.evaluate('__fs.exit') == 0
     pg.evaluate('__fs.reject = false')
     tap(pg, '.rp-full-btn')
+    settle(pg)
     assert fs(pg) == [3, 0, True] and not pg.is_visible('.rp-full-btn')
     pg.evaluate('() => new Promise(r => setTimeout(r, 0))')
     assert icon_state(pg)['icon'] == 'leave'

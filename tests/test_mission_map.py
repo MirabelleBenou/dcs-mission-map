@@ -13,7 +13,7 @@ import pytest
 
 import _banc
 from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, assert_centred, board, check_places, flights, free_area, on_screen, open_files, pick_list, real_keys, record, reload,
-                   resized, rp_tplus, sample_flights, serve_relief, set_open, settle, tap, toast, traces, wait_idle)
+                   resized, rp_tplus, sample_flights, serve_relief, set_open, settle, tap, toast, traces, wait_idle, top_settled)
 
 # the marks of the Route Planner (routeMark) by rank: [colour, dash pattern]; test_marks_of_ten_flights compares them with the page's own routeMark
 MARKS = [['#7f5000', '9 5'], ['#1f6b45', '12 4 2.5 4'], ['#7a2f5a', '2.5 4.5'], ['#4f5a10', '20 6']]
@@ -659,6 +659,7 @@ def test_flight_mode(pages, size):
         tap(pg, '#mm-band [data-mm=prev]')
     # the board follows any point touched on the map (any flight), ringed; its foot then leads back to my next point
     set_open(pg, False)
+    top_settled(pg)
     pg.locator('.mm-pt[data-mm-flight$="|SOKOL"][data-mm-i="2"]').dispatch_event('click')
     settle(pg)
     b = board(pg)
@@ -998,7 +999,7 @@ def test_recentring_on_a_wide_screen(pages):
     open_files(pg, ['package_caesar.json'])
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
-    pg.wait_for_timeout(300)
+    top_settled(pg)
     view = '[map.getCenter().lat, map.getCenter().lng, map.getZoom()]'
     pg.evaluate("map.setView(map.getCenter(), 9, { animate: false })")
     seen = [pg.evaluate(view)]
