@@ -25449,7 +25449,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     let el = d.fl ? b.querySelector('input[data-fl="' + d.fl + '"]')
       : Array.from(b.querySelectorAll('[data-mm]')).find(function (e) { return e.dataset.mm === d.mm && e.dataset.i === d.i && e.dataset.key === d.key; });
     if (!el || !usable(el)) el = Array.from(b.querySelectorAll('.bd-f button')).find(usable) || Array.from(b.querySelectorAll('.bd-r button')).find(usable) || Array.from(b.querySelectorAll('button')).find(usable);
-    if (el) el.focus({ preventScroll: !(d.fl || d.mm === 'fg') });
+    if (el) el.focus({ preventScroll: !d.fl });       /* the settings open at their top: their boxes are what is looked for, the gear stays under them */
   }
   /* the airfield a point stands on: the nearest icon of the airfields pane within 3 km, measured by Leaflet alone (the position of the icon, then the distance); the Route Planner opens its charts when the icon is clicked */
   const AF_NEAR = 3000;

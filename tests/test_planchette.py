@@ -88,6 +88,13 @@ def test_fold_and_open(pages, size):
       return { at: [Math.round(R(b).right - R(e).right), Math.round(R(e).top - R(b).top)], text: e.textContent, expanded: e.getAttribute('aria-expanded'), size: [R(e).width, R(e).height],
         above: R(e.querySelector('svg')).bottom <= R(e.querySelector('span')).top + .5 }; }"""
     seen = {}
+    # the settings open where their boxes are seen, also on a low screen
+    low = flight(pages, 640, 360, True)
+    press(low, '#mm-band [data-mm=fg]')
+    settle(low)
+    assert low.evaluate("""() => { const i = document.querySelector('#mm-band input[data-fl=mgrs]').parentElement, r = i.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return e === i || i.contains(e); }""")
+    assert focused(low) == 'fg'
     for open_ in (True, False, True):
         set_open(pg, open_)
         settle(pg)
