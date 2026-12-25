@@ -729,6 +729,7 @@
   const SQUARE = 20, SQUARE_BACK = 18, SQUARE_GAP = 5, LABEL_GAP = 3;
   function hitBox(list, b, gap) { return list.find(function (t) { return b.left < t.right + gap && b.right > t.left - gap && b.top < t.bottom + gap && b.bottom > t.top - gap; }); }
   function layoutDepartures() {
+    if (!ST.dep.leads) return;       // nothing is drawn yet (a change of view, a font that arrives): the first drawing lays the labels out
     const map = RPMM.map(), taken = [];
     const box = function (left, top, w, h) { return { left: left, top: top, right: left + w, bottom: top + h }; };
     ST.dep.squares.forEach(function (s) {
