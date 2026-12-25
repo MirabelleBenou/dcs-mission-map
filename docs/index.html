@@ -3255,8 +3255,8 @@ body.mm-vol.mm-side:not(.mm-bopen) .mm-band { width: calc(104px + env(safe-area-
 .mm-band button.fo { flex: none; flex-direction: column; gap: 0; width: 72px; height: 52px; padding: 0; border: 1px solid var(--b-ac); background: var(--b-pr); }
 .fo span { font: 600 13px/16px var(--f-ui); letter-spacing: .8px; text-transform: uppercase; }
 body.mm-side .bd-h { padding-right: 16px; }
-/* the inside scrolls, the head and the foot stay; the three figures stay at the top of what scrolls */
-.bd-b { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* the inside takes all the room between the head and the foot, and scrolls; the three figures stay at the top of what scrolls */
+.bd-b { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .bd-d { display: contents; }
 .d3 { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1.45fr) minmax(max-content, 1fr); background: var(--b-bg); border-top: 1px solid var(--b-ln); }
 .d3 > span { display: flex; flex-direction: column; padding: 6px 4px 6px 12px; }
@@ -3316,6 +3316,10 @@ body.mm-side .mm-band .bd-f button { font-size: 14px; letter-spacing: .4px; padd
   body.mm-vol:not(.mm-side) .bd-r { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
   body.mm-vol:not(.mm-side).mm-bopen .mm-band:not(.pick) .bd-r { border-left: 1px solid var(--b-ln); }
 }
+/* a column from 640 px high: the list scrolls by itself under the data, which stay (they scroll only if the screen cannot hold them and two rows) */
+body.mm-side.mm-tall.mm-bopen .mm-band:not(.pick) .bd-b { display: flex; flex-direction: column; overflow: hidden; }
+body.mm-side.mm-tall.mm-bopen .bd-d { display: block; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+body.mm-side.mm-tall.mm-bopen .bd-r { flex: 1 1 0; min-height: 88px; overflow-y: auto; overscroll-behavior: contain; }
 /* upright under 720 px, and in a low column: the points passed leave the list */
 @media (max-width: 719.98px) { body.mm-vol:not(.mm-side) .mm-band .rw.ps { display: none; } }
 body.mm-vol.mm-side.mm-low .mm-band .rw.ps { display: none; }
@@ -3351,7 +3355,7 @@ body.mm-vol #mm-dayb { bottom: calc(var(--mm-band, 0px) + var(--mm-tools, 56px) 
 body.mm-vol.mm-side .mm-fab { right: calc(var(--mm-col, 0px) + 10px); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--mm-tools, 56px)); }
 body.mm-vol.mm-side #mm-dayb { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--mm-tools, 56px) + 56px); }
 body.mm-vol .mm-fab[hidden] { display: none; }
-body.mm-vol:has(.leaflet-container.rp-attr-open) .mm-fab { visibility: hidden; }       /* the credits, opened by the "i", take their room */
+body.mm-vol:has(.leaflet-container.rp-attr-open, .dr-sheet:not([hidden]), .sr-panel:not([hidden])) .mm-fab { visibility: hidden; }       /* the credits, the sheet of a drawing, the search take their room */
 /* a message stands above the board, never on its buttons */
 body.mm-vol { --mp-toast-bottom: calc(var(--mm-band, 0px) + 12px); }
 body.mm-vol #toast { left: calc(50% - var(--mm-col, 0px) / 2); max-width: calc(100vw - var(--mm-col, 0px) - 24px); }
@@ -3363,7 +3367,9 @@ body.mm-vol .mm-wake.ok { color: var(--mm-n-label); }
 body.mm-vol .mm-wake.gone, body.mm-vol .mm-wake:empty { opacity: 0; pointer-events: none; }
 body:not(.mm-vol) .app { bottom: var(--mm-drawer) !important; }
 body:not(.mm-vol):is(.rp-mapfull, .rp-kbmap) .app { bottom: 0 !important; }       /* the Route Planner has hidden the panel: the map takes the drawer's header back */
-body.mm-vol .app { bottom: var(--mm-band, 0px) !important; right: var(--mm-col, 0px) !important; }       /* the map ends where the board begins: both measured by mm.js, safe areas included */
+/* the map ends where the board begins: both measured by mm.js, safe areas included. Bounded (the board never takes that much) because at a rotation the measure of the form before is still
+   there: a map left without height would make Route Planner put its earlier view back over the recentring */
+body.mm-vol .app { bottom: min(var(--mm-band, 0px), 68%) !important; right: min(var(--mm-col, 0px), 68%) !important; }
 body.mm-vol.mm-side #fallback { max-width: calc(100% - 76px) !important; }
 body.mm-vol .mm-wake { top: var(--mm-wake-top, calc(var(--mp-top, 0px) + 64px)); }
 
@@ -24556,12 +24562,13 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     th: null,              // the theatre of the map as last seen (the Route Planner's: RPMM.state().theatre)
     want: null,            // the theatre named by the last file accepted in the opening in progress
     vol: false, next: 1, sel: null, cfg: false, day: false, fs: false,
-    side: false, low: false,       // the shape of the screen, as the flight board reads it
+    side: false, low: false, tall: false, w: 0,       // the shape of the screen as the flight board reads it, and the width it was read at
+    sig: '', blurTimer: 0,  // what the content of the board was written for; the reading of the shape waiting after a field lost the focus
     open2: {},              // the flight board open or folded: { side, up }, from the start of flight mode
     open3: {},              // the same for the list of the flights, which always starts open
     picking: false,         // the list of the flights asked for by "Change flight", the star kept
-    view: '',               // what the flight board last showed (to keep its scroll)
-    see: false,             // a point was passed: the next one is brought into sight in the list
+    view: '', point: '',    // what the flight board last showed (to keep its scroll)
+    see: false,             // the next point is to be brought into sight where the list scrolls by itself
     from: null,             // the control of the flight board a gesture was made on
     gridNight: false,      // the night the grid was last drawn for
     pre: false,            // the full map of the Route Planner as it was when flight mode opened
@@ -25287,17 +25294,22 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     left: IC('<path d="M15 5l-7 7 7 7"/>'), right: IC('<path d="M9 5l7 7-7 7"/>'), up: IC('<path d="M5 15l7-7 7 7"/>'), down: IC('<path d="M5 9l7 7 7-7"/>'),
     ok: IC('<path d="M4 12.5l5.5 5.5L20 7"/>'), back: IC('<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10"/>')
   };
-  /* the shape of the screen: wider than high puts the board on the right, under 500 px high it is a low one. While a text field has the focus the shape does not change:
-     the virtual keyboard takes height away, and would turn an upright screen into a wide one */
-  function typing() {
-    const e = document.activeElement;
+  /* the shape of the screen: wider than high puts the board on the right; under 500 px high it is a low one; from 640 px high a column is a tall one. While a text field has the focus and
+     the width stays the same, the shape does not change: the virtual keyboard takes height away, and would turn an upright screen into a wide one. A width that changes is a turned screen */
+  function typing(el) {
+    const e = el || document.activeElement;
     return !!e && (e.tagName === 'TEXTAREA' || e.isContentEditable || (e.tagName === 'INPUT' && !/^(button|checkbox|color|file|radio|range|reset|submit|hidden|image)$/.test(e.type)));
   }
   function shape() {
-    if (typing()) return;
-    ST.side = window.innerWidth > window.innerHeight;
-    ST.low = window.innerHeight < 500;
+    const w = window.innerWidth, h = window.innerHeight;
+    if (typing() && w === ST.w) return;
+    ST.w = w;
+    ST.side = w > h;
+    ST.low = h < 500;
+    ST.tall = h >= 640;
   }
+  /* what the content of the board depends on: while it stays the same, a resize does not write the board anew */
+  function formSig() { return [ST.side, ST.low, ST.tall, window.innerWidth >= 400, window.innerWidth >= 720].join(); }
   /* open or folded, remembered for each shape as long as flight mode lasts; at the start it is open, except upright under 720 px wide.
      The list of the flights starts open at every size; folding it says nothing of the board of a flight */
   function states(pick) { return pick ? ST.open3 : ST.open2; }
@@ -25416,31 +25428,32 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     const b = $('mm-band'), c = document.body.classList;
     const pick = ST.vol && isPick(), open = ST.vol && isOpen(pick);
     if (!pick) ST.open3 = {};       // the next list starts open again
-    c.toggle('mm-side', ST.vol && ST.side); c.toggle('mm-low', ST.vol && ST.low); c.toggle('mm-bopen', open);
+    c.toggle('mm-side', ST.vol && ST.side); c.toggle('mm-low', ST.vol && ST.low); c.toggle('mm-tall', ST.vol && ST.tall); c.toggle('mm-bopen', open);
+    ST.sig = formSig();
     b.setAttribute('aria-label', tr('bd.name'));
     mapButtons();
     if (!ST.vol) { b.innerHTML = ''; ST.view = ''; return; }
-    const sh = pick ? null : shown(), view = [sh ? sh.f.key : '', ST.cfg, ST.side, open].join('|');
-    const inside = ['.bd-b', '.bd-d', '.bd-r'];
-    const at = view === ST.view ? inside.map(function (s) { const e = b.querySelector(s); return e ? e.scrollTop : 0; }) : null;
-    ST.view = view;
+    const sh = pick ? null : shown(), view = [sh ? sh.f.key : '', ST.cfg, ST.side, open].join('|'), point = sh ? sh.i : '';
+    const scroll = function (s) { const e = b.querySelector(s); return e ? e.scrollTop : 0; };
+    /* the list keeps its place; what holds the data comes back to its top when the point shown changes */
+    const kept = view !== ST.view ? [] : point === ST.point ? ['.bd-b', '.bd-d', '.bd-r'] : ['.bd-r'];
+    const at = kept.map(scroll);
+    ST.view = view; ST.point = point;
     b.classList.toggle('pick', !sh);
     if (!sh) ST.chartAt = null;
     b.innerHTML = sh ? pointHtml(sh, open) : pickHtml(open);
-    if (at) inside.forEach(function (s, k) { const e = b.querySelector(s); if (e) e.scrollTop = at[k]; });
+    kept.forEach(function (s, k) { const e = b.querySelector(s); if (e) e.scrollTop = at[k]; });
   }
-  /* after a point is passed, the next one is in sight in the list */
+  /* where the list scrolls by itself (a tall column, upright from 720 px), the next point is brought into sight when asked (ST.see): entering flight mode, a point passed, a flight
+     chosen, the settings closed, the board opened or turned. Elsewhere all scrolls together and stays at its top, where the data of the point are */
   function seeNext() {
-    const b = $('mm-band'), row = b.querySelector('.rw.nx');
-    if (!row || !ST.see) return;
+    const b = $('mm-band'), row = b.querySelector('.rw.nx'), s = b.querySelector('.bd-r');
+    if (!row || !s || !ST.see) return;
     ST.see = false;
-    [b.querySelector('.bd-r'), b.querySelector('.bd-b')].forEach(function (s) {
-      if (!s) return;
-      const box = s.getBoundingClientRect(), r = row.getBoundingClientRect(), d3 = s.querySelector('.d3');
-      const top = box.top + (d3 && getComputedStyle(d3).position === 'sticky' && getComputedStyle(s).overflowY === 'auto' ? d3.offsetHeight : 0);
-      if (r.bottom > box.bottom) s.scrollTop += Math.ceil(r.bottom - box.bottom);
-      else if (r.top < top) s.scrollTop -= Math.ceil(top - r.top);
-    });
+    if (!/auto|scroll/.test(getComputedStyle(s).overflowY)) return;
+    const box = s.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (r.bottom > box.bottom) s.scrollTop += Math.ceil(r.bottom - box.bottom);
+    else if (r.top < box.top) s.scrollTop -= Math.ceil(box.top - r.top);
   }
   /* after a gesture in the board the focus stays on the same button; when it is gone (or inactive), on the first button of the foot */
   function refocus(from) {
@@ -25478,27 +25491,44 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     if (b.width) right = Math.min(right, b.left);
     return { left: 0, top: top - box.top, right: right - box.left, bottom: box.height };
   }
-  /* The map goes to the point shown, at its zoom: the leg (the point before and the point shown) stands in the middle of the free part when it holds there, otherwise the point does.
-     With onlyHidden (a point touched on the map), the map moves only if the point is not in the free part */
+  /* The map goes to the point shown: the leg (the point before and the point shown) stands in the middle of the free part when it holds there, otherwise the point does.
+     how: 'leg' keeps the zoom (the board folded, opened or turned); 'step' (passed, previous, a point of the list) zooms out, by the smallest step, until the leg holds, and never zooms in;
+     'seen' (a point touched on the map) moves the map only if the point is not in the free part */
   const EDGE = 16;       // what a point keeps clear of the edges of the free part: its ring
-  function recenter(onlyHidden) {
+  function recenter(how) {
     const sh = shown();
     if (!sh || !ST.vol) return;
     const map = RPMM.map(), a = freeArea(), pt = function (k) { return map.latLngToContainerPoint(sh.f.ll[k]); };
+    const w = a.right - a.left - 2 * EDGE, h = a.bottom - a.top - 2 * EDGE, mid = L.point((a.left + a.right) / 2, (a.top + a.bottom) / 2);
     let c = pt(sh.i);
-    if (onlyHidden && c.x >= a.left + EDGE && c.x <= a.right - EDGE && c.y >= a.top + EDGE && c.y <= a.bottom - EDGE) return;
+    if (how === 'seen' && c.x >= a.left + EDGE && c.x <= a.right - EDGE && c.y >= a.top + EDGE && c.y <= a.bottom - EDGE) return;
     if (sh.i > 0) {
-      const p = pt(sh.i - 1);
-      if (Math.abs(p.x - c.x) <= a.right - a.left - 2 * EDGE && Math.abs(p.y - c.y) <= a.bottom - a.top - 2 * EDGE) c = L.point((p.x + c.x) / 2, (p.y + c.y) / 2);
+      const p = pt(sh.i - 1), ends = [sh.f.ll[sh.i - 1], sh.f.ll[sh.i]];
+      if (Math.abs(p.x - c.x) <= w && Math.abs(p.y - c.y) <= h) c = L.point((p.x + c.x) / 2, (p.y + c.y) / 2);
+      else if (how === 'step' && w > 0 && h > 0) {
+        const s = map.getSize(), z = map.getBoundsZoom(L.latLngBounds(ends), false, L.point(s.x - w, s.y - h));
+        const q = ends.map(function (ll) { return map.project(ll, z); });
+        if (z < map.getZoom() && Math.abs(q[0].x - q[1].x) <= w + 1 && Math.abs(q[0].y - q[1].y) <= h + 1) {
+          map.setView(map.unproject(q[0].add(q[1]).divideBy(2).subtract(mid.subtract(s.divideBy(2))), z), z, { animate: false });
+          return;
+        }
+      }
     }
-    map.panBy([c.x - (a.left + a.right) / 2, c.y - (a.top + a.bottom) / 2], { animate: false });
+    map.panBy(c.subtract(mid), { animate: false });
+  }
+  /* the point shown stands in the free part of the map */
+  function inFree() {
+    const sh = shown();
+    if (!sh || !ST.vol) return false;
+    const c = RPMM.map().latLngToContainerPoint(sh.f.ll[sh.i]), a = freeArea();
+    return c.x >= a.left && c.x <= a.right && c.y >= a.top && c.y <= a.bottom;
   }
   /* the leg in progress framed in the free part, zoom included (a flight just chosen, "Recentre") */
   function frameLeg() {
     const sh = shown(), map = RPMM.map();
     if (!sh || !ST.vol) return;
     const a = freeArea(), s = map.getSize();
-    if (a.right - a.left < 4 * EDGE || a.bottom - a.top < 4 * EDGE) { recenter(false); return; }
+    if (a.right - a.left < 4 * EDGE || a.bottom - a.top < 4 * EDGE) { recenter('leg'); return; }
     map.fitBounds([sh.f.ll[Math.max(0, sh.i - 1)], sh.f.ll[sh.i]], { paddingTopLeft: [a.left + EDGE, a.top + EDGE], paddingBottomRight: [s.x - a.right + EDGE, s.y - a.bottom + EDGE], maxZoom: FIT_MAX, animate: false });
   }
   const FIT_MAX = 13;       // a very short leg is not framed closer than this
@@ -25528,23 +25558,28 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     const wr = w.getBoundingClientRect();
     if (stack.some(function (r) { return r.right + 8 > wr.left && r.bottom + 8 > wr.top; })) root.setProperty('--mm-wake-top', (Math.max.apply(null, stack.map(function (r) { return r.bottom; })) + 8) + 'px');
   }
-  /* everything of flight mode again. move: nothing, 'leg' (to the point shown), 'seen' (only if it is hidden), 'fit' (the leg framed, zoom included) */
+  /* everything of flight mode again. move: nothing, 'leg', 'step' or 'seen' (recenter), 'fit' (the leg framed, zoom included), 'cfg' (the settings: the map moves only if the point was
+     in the free part and is not any more) */
   function renderVol(move) {
     const b = $('mm-band'), from = ST.from || (b.contains(document.activeElement) ? document.activeElement : null);
+    const was = move === 'cfg' && inFree(), still = move === 'seen' || move === 'cfg';
     ST.from = null;
     persistVol();
-    band(); bandSize(move !== 'seen'); draw();
+    band(); bandSize(!still); draw();
     headFit();
     refocus(from);
     seeNext();
-    if (move === 'fit') frameLeg(); else if (move) recenter(move === 'seen');
+    if (move === 'fit') frameLeg(); else if (move === 'cfg') { if (was && !inFree()) recenter('leg'); } else if (move) recenter(move);
   }
-  /* the window changes its size or the screen turns: the board takes its shape at once, and the map its place; the map goes to the point shown when the shape changes */
+  /* the window changes its size or the screen turns: the board takes its shape at once, and the map its place; the map goes to the point shown when the shape changes.
+     A resize that changes nothing in the board only measures the map and the top of the screen again: a touch under way is not lost */
   function reshape() {
+    clearTimeout(ST.blurTimer);
     if (!ST.vol) return;
     const was = ST.side;
     shape();
-    if (ST.side !== was) ST.see = ST.next > 1;
+    if (formSig() === ST.sig) { bandSize(); headFit(); return; }
+    ST.see = true;
     renderVol(ST.side !== was ? 'leg' : null);
   }
 
@@ -25700,7 +25735,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     btn.setAttribute('aria-pressed', String(on));
     fsMark();
     coBarPlace(on);
-    if (on) { ST.sel = null; ST.open2 = {}; ST.open3 = {}; ST.picking = false; ST.see = false; shape(); wakeRequest(); }
+    if (on) { ST.sel = null; ST.open2 = {}; ST.open3 = {}; ST.picking = false; ST.see = true; ST.w = 0; shape(); wakeRequest(); }
     else wakeRelease();
     RPMM.map().invalidateSize({ animate: false });
     /* after the map has taken its new size about its centre: a change of focus makes the Route Planner resize it from its corner, and the view would creep at each round trip */
@@ -26426,19 +26461,20 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     /* the flight board and the two buttons of the map */
     ST.from = t.closest('#mm-band') ? t : null;
     const f = ST.mine ? flightOf(ST.mine) : null;
-    if (act === 'fg') { ST.cfg = !ST.cfg; renderVol('seen'); return; }
+    if (act === 'fg') { ST.cfg = !ST.cfg; if (!ST.cfg) ST.see = true; renderVol('cfg'); return; }
     if (act === 'chg') { ST.picking = true; ST.sel = null; ST.cfg = false; ST.open3 = {}; renderVol(null); return; }
     if (act === 'pick') {
       if (ST.mine !== key) { ST.mine = key; ST.hidden.delete(key); ST.next = 1; }
       ST.picking = false; ST.sel = null;
+      ST.cfg = false; ST.see = true;
       persist(); panel(); renderVol('fit'); return;
     }
-    if (act === 'fo') { const pick = isPick(); states(pick)[formKey()] = !isOpen(pick); renderVol('leg'); return; }
-    if (act === 'pt') { ST.sel = { key: key, i: Number(t.dataset.i) }; ST.cfg = false; renderVol('leg'); return; }
-    if (act === 'nx') { ST.sel = null; ST.cfg = false; ST.see = true; renderVol('leg'); return; }
+    if (act === 'fo') { const pick = isPick(); states(pick)[formKey()] = !isOpen(pick); ST.see = true; renderVol('leg'); return; }
+    if (act === 'pt') { ST.sel = { key: key, i: Number(t.dataset.i) }; ST.cfg = false; renderVol('step'); return; }
+    if (act === 'nx') { ST.sel = null; ST.cfg = false; ST.see = true; renderVol('step'); return; }
     if (act === 'aim' && f) { ST.sel = null; ST.picking = false; ST.see = true; renderVol('fit'); return; }
-    if (act === 'pass' && f) { ST.sel = null; if (ST.next < f.ll.length - 1) ST.next++; ST.see = true; renderVol('leg'); return; }
-    if (act === 'prev' && f) { ST.sel = null; if (ST.next > 1) ST.next--; ST.see = true; renderVol('leg'); return; }
+    if (act === 'pass' && f) { ST.sel = null; if (ST.next < f.ll.length - 1) ST.next++; ST.see = true; renderVol('step'); return; }
+    if (act === 'prev' && f) { ST.sel = null; if (ST.next > 1) ST.next--; ST.see = true; renderVol('step'); return; }
   }
 
   function chrome() {
@@ -26490,8 +26526,8 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     [['mm-dayb', 'day'], ['mm-aim', 'aim']].forEach(function (b) { const e = add('button', b[0], 'mm-fab'); e.type = 'button'; e.dataset.mm = b[1]; });
     $('mm-aim').innerHTML = ICON.aim;
     window.addEventListener('resize', reshape);
-    /* a text field that loses the focus lets the shape be read again (a frame later: the focus may go to another field) */
-    document.addEventListener('focusout', function () { setTimeout(function () { if (ST.vol && !typing() && (ST.side !== window.innerWidth > window.innerHeight || ST.low !== window.innerHeight < 500)) reshape(); }, 0); });
+    /* a text field that loses the focus lets the shape be read again: at the resize that follows (the keyboard closing), or half a second later; never at once */
+    document.addEventListener('focusout', function (e) { if (typing(e.target)) { clearTimeout(ST.blurTimer); ST.blurTimer = setTimeout(reshape, 500); } });
     add('div', 'mm-wake', 'mm-wake').setAttribute('role', 'status');
     /* what stands at the top changes size on its own (a tag that shows or hides, the screen turned): the places are measured again, a frame later */
     if (window.ResizeObserver) {
@@ -26533,7 +26569,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       if (t.checked) ST.hide.delete(k); else ST.hide.add(k);
       lsSet(KEYS.fiche, FLINES.filter(function (x) { return ST.hide.has(x); }));
       ST.from = t;
-      renderVol('seen');
+      renderVol('cfg');
     });
     document.addEventListener('fullscreenchange', onFs);
     document.addEventListener('webkitfullscreenchange', onFs);

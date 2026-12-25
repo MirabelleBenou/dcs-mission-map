@@ -145,6 +145,10 @@ def test_fold_and_open(pages, size):
     assert pg.evaluate(fabs) == ['hidden', 'hidden']
     pg.keyboard.press('Escape')
     assert pg.evaluate(fabs) == ['visible', 'visible']
+    pg.evaluate("document.getElementById('dr-sheet').hidden = false")          # and the sheet of a drawing, when Route Planner shows it
+    assert pg.evaluate(fabs) == ['hidden', 'hidden']
+    pg.evaluate("document.getElementById('dr-sheet').hidden = true")
+    assert pg.evaluate(fabs) == ['visible', 'visible']
     press(pg, '#mm-band [data-mm=fo]')
     assert focused(pg) == 'fo'
     # folded, a point touched on the map opens the board
