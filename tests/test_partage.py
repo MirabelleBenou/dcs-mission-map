@@ -299,7 +299,7 @@ def test_f2_the_state_of_the_sharing_in_flight_mode(shared, w, h, touch):
     clear = 'rgba(0, 0, 0, 0)'
     for day in (False, True):
         if day:
-            _banc.press(pg, '#mm-band [data-mm=day]')
+            _banc.press(pg, '#mm-dayb')
         on = pg.evaluate(seen)
         assert (on['text'], on['role'], on['touch']) == ('Partagé', 'status', 'none') and on['under'] >= 4 and on['dot'] != clear, on
         srv.sse_fail()

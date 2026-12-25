@@ -7,8 +7,9 @@ import json
 import pytest
 
 import _banc
-from _banc import PACKAGES, SIZE_IDS, SIZES, flights, open_files, real_keys, record, reload, tap, toast, traces
-from test_mission_map import GOOD, WAKE, band_cells, fiche_text, fl_json, pkg, row
+from _banc import (PACKAGES, SIZE_IDS, SIZES, assert_centred, board, check_places, flights, free_area, on_screen, open_files, pick_list, real_keys, record, reload, set_open, settle, tap,
+                   toast, traces)
+from test_mission_map import GOOD, WAKE, fl_json, pkg, row
 
 MOVED = 'Carte passée sur Caucase (Caucasus).'
 CAUCASUS_ONLY = ['GROM']
@@ -191,12 +192,17 @@ def test_one_star_per_theatre(pages, size):
     assert names(pg) == CAUCASUS_ONLY and [f['name'] for f in flights(pg) if f['mine']] == ['GROM']
     # a star on a flight chooses it for its theatre only; ✈ Flight takes the star of the theatre shown
     tap(pg, '#mm-vol')
-    assert pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('document.querySelector("#mm-band .c.next small").textContent') == 'Prochain · GROM'
+    assert pg.evaluate('document.body.classList.contains("mm-vol")')
+    set_open(pg, True)
+    b = board(pg)
+    assert b['label'][0].startswith('Prochain 1/') and {r['key'].split('|')[-1] for r in b['rows']} == {'GROM'}
     tap(pg, '#mm-vol')
     tap(pg, '.mm-oth button')
     tap(pg, row('CAESAR') + ' [data-mm=star]')                              # off: no star left in Syria
     tap(pg, '#mm-vol')
-    assert pg.evaluate('document.body.classList.contains("mm-vol")') and pg.evaluate('document.querySelector("#mm-band .c.none span").textContent') == 'Aucun vol choisi — ★ dans la liste'
+    assert pg.evaluate('document.body.classList.contains("mm-vol")')
+    got = pick_list(pg)
+    assert got['title'] == 'Quel est ton vol ?' and [r['name'] for r in got['rows']] == SYRIA_FLIGHTS, got
     tap(pg, '#mm-vol')
     assert sorted(json.loads(pg.evaluate("localStorage.getItem('mm_mine_v2')"))) == ['Caucasus']
     record('stars_%dx%d' % size[:2], {'stored': stored})
@@ -280,27 +286,29 @@ def test_day_mode(pages, size):
     tb_plain = pg.evaluate("(() => { const s = getComputedStyle(document.querySelector('.toolbar')); return [s.backgroundColor, s.backgroundImage]; })()")
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
-    assert pg.evaluate('document.querySelector("#mm-band button").dataset.mm') == 'day'          # left of ◀
-    night = pg.evaluate("""() => { const q = s => getComputedStyle(document.querySelector(s)), b = document.querySelector('#mm-band [data-mm=day]'), r = b.getBoundingClientRect();
-      return { tag: q('#mm-envol').backgroundColor, band: q('#mm-band').backgroundColor, tiles: q('#map .leaflet-tile-pane').filter, text: b.textContent, title: b.title, aria: b.getAttribute('aria-label'),
-        size: [r.width, r.height], next: document.querySelector('#mm-band [data-mm=prev]').getBoundingClientRect().left >= r.right, jour: document.body.classList.contains('mm-jour') }; }""")
+    assert pg.query_selector('#mm-band [data-mm=day]') is None                  # the day button stands on the map, not on the board
+    night = pg.evaluate("""() => { const q = s => getComputedStyle(document.querySelector(s)), b = document.getElementById('mm-dayb'), r = b.getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect();
+      return { tag: q('#mm-envol').backgroundColor, band: q('#mm-band').backgroundColor, tiles: q('#map .leaflet-tile-pane').filter, icon: b.innerHTML, title: b.title, aria: b.getAttribute('aria-label'),
+        size: [r.width, r.height], on_map: r.left >= m.left && r.right <= m.right && r.top >= m.top && r.bottom <= m.bottom, jour: document.body.classList.contains('mm-jour') }; }""")
     assert night['tag'] == 'rgb(36, 16, 11)' and night['band'] != var_color(pg, '--paper-light') and night['tiles'] != 'none' and night['jour'] is False
-    assert (night['text'], night['title'], night['aria']) == ('☀', 'Mode jour', 'Mode jour') and night['size'][0] >= 44 and night['size'][1] >= 44 and night['next']
-    tap(pg, '#mm-band [data-mm=day]')
-    day = pg.evaluate("""() => { const q = s => getComputedStyle(document.querySelector(s)), b = document.querySelector('#mm-band [data-mm=day]');
-      return { bar: q('.toolbar').display, tag: q('#mm-envol').backgroundColor, band: q('#mm-band').backgroundColor, ink: q('#mm-band .c.next b').color, tiles: q('#map .leaflet-tile-pane').filter, mapbg: q('#map').backgroundColor,
-        text: b.textContent, title: b.title, aria: b.getAttribute('aria-label'), vol: document.body.classList.contains('mm-vol'), jour: document.body.classList.contains('mm-jour'),
-        fiche: q('#mm-fiche').backgroundColor, panel: document.getElementById('panel').offsetParent, mapw: map.getSize().x }; }""")
+    assert night['icon'].startswith('<svg') and (night['title'], night['aria']) == ('Mode jour', 'Mode jour') and night['size'][0] >= 44 and night['size'][1] >= 44 and night['on_map']
+    tap(pg, '#mm-dayb')
+    day = pg.evaluate("""() => { const q = s => getComputedStyle(document.querySelector(s)), b = document.getElementById('mm-dayb');
+      return { bar: q('.toolbar').display, tag: q('#mm-envol').backgroundColor, band: q('#mm-band').backgroundColor, ink: q('#mm-band .bd-t > b').color, tiles: q('#map .leaflet-tile-pane').filter, mapbg: q('#map').backgroundColor,
+        icon: b.innerHTML, title: b.title, aria: b.getAttribute('aria-label'), vol: document.body.classList.contains('mm-vol'), jour: document.body.classList.contains('mm-jour'),
+        panel: document.getElementById('panel').offsetParent }; }""")
     assert day['jour'] and day['vol'] and day['bar'] == 'none' and day['tag'] == 'rgb(232, 176, 74)'      # no bar; the tag is amber by day
-    assert day['band'] == var_color(pg, '--paper-light') and day['fiche'] == var_color(pg, '--paper-light') and day['ink'] == var_color(pg, '--ink')
-    assert day['tiles'] == 'none' and day['mapbg'] != 'rgb(13, 8, 6)' and day['panel'] is None and day['mapw'] == w         # same layout, no darkening
-    assert (day['text'], day['title'], day['aria']) == ('☾', 'Mode nuit', 'Mode nuit')
+    assert day['band'] == var_color(pg, '--paper-light') and day['ink'] == var_color(pg, '--ink')
+    assert day['tiles'] == 'none' and day['mapbg'] != 'rgb(13, 8, 6)' and day['panel'] is None          # same layout, no darkening
+    settle(pg)
+    check_places(pg, w > h)
+    assert day['icon'].startswith('<svg') and day['icon'] != night['icon'] and (day['title'], day['aria']) == ('Mode nuit', 'Mode nuit')
     assert pg.evaluate("localStorage.getItem('mm_day_v1')") == '1'
-    assert pg.evaluate('document.querySelectorAll(".mm-leg").length') == 1 and band_cells(pg)[1]['name'] == 'WP1'     # the leg and the next point are still there
+    assert pg.evaluate('document.querySelectorAll(".mm-leg").length') == 1 and board(pg)['name'] == 'WP1'     # the leg and the next point are still there
     pg = reload(pg)
-    pg.wait_for_selector('#mm-band .c.next')
+    pg.wait_for_selector('#mm-band .d3')
     assert pg.evaluate('document.body.classList.contains("mm-jour") && document.body.classList.contains("mm-vol")') and pg.evaluate("localStorage.getItem('mm_day_v1')") == '1'
-    tap(pg, '#mm-band [data-mm=day]')                                           # back to the night
+    tap(pg, '#mm-dayb')                                                         # back to the night
     back = pg.evaluate("[getComputedStyle(document.querySelector('#mm-envol')).backgroundColor, getComputedStyle(document.querySelector('#map .leaflet-tile-pane')).filter, localStorage.getItem('mm_day_v1')]")
     assert back[0] == 'rgb(36, 16, 11)' and back[1] != 'none' and back[2] is None and not pg.evaluate('document.body.classList.contains("mm-jour")')
     tap(pg, '#mm-vol')                                                          # out of flight mode, the bar is the one of the page without it, for the same theme
@@ -308,10 +316,18 @@ def test_day_mode(pages, size):
     record('day_%dx%d' % (w, h), {'night': night, 'day': day, 'back': back})
 
 
-# ---------------------------------------------------------------- 3 · the lines of the card
+# ---------------------------------------------------------------- 3 · the lines of the board
 
 def card_lines(pg):
-    return pg.evaluate("[...document.querySelectorAll('#mm-fiche [data-f]')].map(e => e.dataset.f)")
+    return pg.evaluate("[...document.querySelectorAll('#mm-band [data-f]')].map(e => e.dataset.f)")
+
+
+def boxes(pg):
+    return pg.evaluate("[...document.querySelectorAll('#mm-band input[type=checkbox]')].map(i => [i.dataset.fl, i.checked, i.disabled, i.parentElement.textContent.trim(), i.parentElement.getBoundingClientRect().height])")
+
+
+def stored_lines(pg):
+    return json.loads(pg.evaluate("localStorage.getItem('mm_fiche_v1')"))
 
 
 def test_the_gear_of_the_card(pages, size):
@@ -320,54 +336,58 @@ def test_the_gear_of_the_card(pages, size):
     open_files(pg, ['package_caesar.json'])
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
-    if w < 720:
-        tap(pg, '#mm-band [data-mm=fo]')
-    tap(pg, '[data-mm=pass]')                                                   # the second leg: every line is there (the leg, DISS-15)
-    assert card_lines(pg) == ['mgrs', 'geo', 'leg', 'diss', 'alt']
-    g = pg.evaluate("""() => { const g = document.querySelector('#mm-fiche [data-mm=fg]'), x = document.querySelector('#mm-fiche [data-mm=fx]'), a = g.getBoundingClientRect(), b = x.getBoundingClientRect();
-      return { title: g.title, aria: g.getAttribute('aria-label'), size: [a.width, a.height], before: a.right <= b.left, same: [a.width === b.width, a.height === b.height], text: g.textContent }; }""")
-    assert g['title'] == g['aria'] == 'Lignes de la fiche' and g['text'] == '⚙' and g['before'] and g['size'][0] >= 44 and g['size'][1] >= 44 and g['same'] == [True, True]
-    tap(pg, '#mm-fiche [data-mm=fg]')
-    boxes = pg.evaluate("[...document.querySelectorAll('#mm-fiche input[type=checkbox]')].map(i => [i.dataset.fl, i.checked, i.disabled, i.parentElement.textContent.trim(), i.parentElement.getBoundingClientRect().height])")
-    assert [b[0] for b in boxes] == ['mgrs', 'geo', 'leg', 'diss', 'alt'] and all(b[1] and not b[2] and b[4] >= 44 for b in boxes)
-    assert [b[3] for b in boxes] == ['MGRS', 'Géographiques', 'Branche', 'DISS-15', 'Alt., T+ et décl.'] and card_lines(pg) == []
-    tap(pg, '#mm-fiche [data-fl=geo]')
-    tap(pg, '#mm-fiche [data-fl=diss]')
-    assert json.loads(pg.evaluate("localStorage.getItem('mm_fiche_v1')")) == ['geo', 'diss']
-    tap(pg, '#mm-fiche [data-mm=fg]')                                           # the gear again: the lines, without the two
-    assert card_lines(pg) == ['mgrs', 'leg', 'alt']
-    tap(pg, '#mm-fiche [data-mm=fg]')
-    tap(pg, '#mm-fiche [data-mm=fx]')                                           # ✕ in the settings: back to the lines, the card stays
-    assert card_lines(pg) == ['mgrs', 'leg', 'alt'] and not pg.evaluate("document.getElementById('mm-fiche').hidden")
-    # at least one line: the last box ticked is disabled while it is alone
-    tap(pg, '#mm-fiche [data-mm=fg]')
-    tap(pg, '#mm-fiche [data-fl=mgrs]')
-    tap(pg, '#mm-fiche [data-fl=leg]')
-    state = pg.evaluate("[...document.querySelectorAll('#mm-fiche input')].map(i => [i.dataset.fl, i.checked, i.disabled])")
-    assert state == [['mgrs', False, False], ['geo', False, False], ['leg', False, False], ['diss', False, False], ['alt', True, True]]
-    assert json.loads(pg.evaluate("localStorage.getItem('mm_fiche_v1')")) == ['mgrs', 'geo', 'leg', 'diss']
+    set_open(pg, True)
+    tap(pg, '#mm-band [data-mm=pass]')                                          # the second leg: the lines that the default settings offer (no variation: true heading)
+    assert card_lines(pg) == ['mgrs', 'diss', 'geo']
+    g = pg.evaluate("""() => { const g = document.querySelector('#mm-band [data-mm=fg]'), r = g.getBoundingClientRect();
+      return { text: g.textContent, pressed: g.getAttribute('aria-pressed'), size: [r.width, r.height] }; }""")
+    assert g['text'] == 'Lignes de la planchette' and g['pressed'] == 'false' and g['size'][0] >= 44 and g['size'][1] >= 44
+    tap(pg, '#mm-band [data-mm=fg]')
+    got = boxes(pg)
+    assert [b[0] for b in got] == ['mgrs', 'diss', 'geo', 'var'] and all(b[1] and not b[2] and b[4] >= 44 for b in got)
+    assert [b[3] for b in got] == ['MGRS', 'DISS-15', 'Géographiques', 'Déclinaison'] and card_lines(pg) == []
+    assert pg.get_attribute('#mm-band [data-mm=fg]', 'aria-pressed') == 'true' and pg.text_content('#mm-band [data-mm=chg]') == 'Changer de vol'
+    tap(pg, '#mm-band [data-fl=geo]')
+    tap(pg, '#mm-band [data-fl=diss]')
+    assert sorted(stored_lines(pg)) == ['diss', 'geo']
+    tap(pg, '#mm-band [data-mm=fg]')                                            # the gear again: the lines, without the two
+    assert card_lines(pg) == ['mgrs']
+    # every box can be empty
+    tap(pg, '#mm-band [data-mm=fg]')
+    tap(pg, '#mm-band [data-fl=mgrs]')
+    tap(pg, '#mm-band [data-fl=var]')
+    assert [b[1:3] for b in boxes(pg)] == [[False, False]] * 4
+    assert sorted(stored_lines(pg)) == ['diss', 'geo', 'mgrs', 'var']
     pg = reload(pg)
-    if w < 720:
-        tap(pg, '#mm-band [data-mm=fo]')
-    pg.wait_for_selector('#mm-fiche [data-f]')
-    assert card_lines(pg) == ['alt']
-    # a line the type or the theatre does not offer stays absent, ticked or not: the first leg has no DISS-15 line
-    tap(pg, '#mm-band [data-mm=prev]')
-    tap(pg, '#mm-fiche [data-mm=fg]')
-    tap(pg, '#mm-fiche [data-fl=diss]')
-    tap(pg, '#mm-fiche [data-fl=leg]')
-    tap(pg, '#mm-fiche [data-mm=fg]')
-    assert card_lines(pg) == ['leg', 'diss', 'alt']
+    pg.wait_for_selector('#mm-band .d3')
+    set_open(pg, True)
+    assert card_lines(pg) == [] and board(pg)['figs'][0][0] == 'cap vrai'       # no line: the three figures and the list stay
+    # a line that the type, the theatre or the point does not offer stays absent, ticked or not: the departure has no DISS-15 line, a true heading no variation
+    tap(pg, '#mm-band [data-mm=fg]')
+    tap(pg, '#mm-band [data-fl=diss]')
+    tap(pg, '#mm-band [data-fl=var]')
+    tap(pg, '#mm-band [data-mm=fg]')
+    assert card_lines(pg) == ['diss']
+    point(pg, 'CAESAR', 0)
+    assert card_lines(pg) == []
+    pg.evaluate("Object.assign(RPMM.state().navDisplay, { ref: 'mag', mode: 'manual', decl: '5' })")
+    tap(pg, '#mm-band [data-mm=nx]')
+    assert card_lines(pg) == ['diss', 'var']
     record('gear_%dx%d' % (w, h), {'lines': card_lines(pg), 'stored': pg.evaluate("localStorage.getItem('mm_fiche_v1')")})
 
 
-def test_a_stored_list_that_hides_everything_shows_everything(pages):
-    pg = pages(1280, 800, False, seed={'mm.mm_fiche_v1': json.dumps(['mgrs', 'geo', 'leg', 'diss', 'alt'])})
-    open_files(pg, ['package_caesar.json'])
-    tap(pg, row('CAESAR') + ' [data-mm=star]')
-    tap(pg, '#mm-vol')
-    tap(pg, '[data-mm=pass]')
-    assert card_lines(pg) == ['mgrs', 'geo', 'leg', 'diss', 'alt']
+def test_a_stored_list_with_the_values_of_an_earlier_version_is_read(pages):
+    """The list stored by the card of an earlier version may name the lines that are gone (the leg, the altitude): they are ignored without error, the others are kept, and the list
+    may hide every line."""
+    for stored, lines, ticked in ((['mgrs', 'geo', 'leg', 'diss', 'alt'], [], [False, False, False, True]), (['leg', 'alt'], ['mgrs', 'diss', 'geo'], [True, True, True, True])):
+        pg = pages(1280, 800, False, seed={'mm.mm_fiche_v1': json.dumps(stored)})
+        open_files(pg, ['package_caesar.json'])
+        tap(pg, row('CAESAR') + ' [data-mm=star]')
+        tap(pg, '#mm-vol')
+        tap(pg, '#mm-band [data-mm=pass]')
+        assert card_lines(pg) == lines, stored
+        tap(pg, '#mm-band [data-mm=fg]')
+        assert [b[1] for b in boxes(pg)] == ticked, stored
 
 
 def test_the_card_recentres_after_the_settings_open(pages):
@@ -375,18 +395,24 @@ def test_the_card_recentres_after_the_settings_open(pages):
     open_files(pg, ['package_caesar.json'])
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
-    tap(pg, '#mm-band [data-mm=fo]')
-    tap(pg, '[data-mm=pass]')
+    set_open(pg, True)
+    tap(pg, '#mm-band [data-mm=pass]')
 
-    def gap():
-        return pg.evaluate("""() => { const sp = [...document.querySelectorAll('.mm-next-ring')][0].getBoundingClientRect(), f = document.getElementById('mm-fiche').getBoundingClientRect();
-          return [Math.round(sp.top + sp.height / 2), Math.round(f.top), Math.round(f.height)]; }""")
-    before = gap()
-    assert before[0] < before[1]                                                # the point is above the card
-    tap(pg, '#mm-fiche [data-mm=fg]')
-    after = gap()
-    assert after[0] < after[1] and after[2] != before[2]                        # the card changed its height, the point is still above it
-    record('recentre_card', {'before': before, 'after': after})
+    def seen():
+        """The next point stands in the free part of the map, above the board, which ends the map."""
+        settle(pg)
+        got = check_places(pg, False)
+        area, c = free_area(pg), on_screen(pg, 'CAESAR', 2)
+        assert area['left'] <= c[0] <= area['right'] and area['top'] <= c[1] <= area['bottom'] <= got['band']['top'] + 1, (c, area, got['band'])
+        return [round(c[1]), round(got['band']['top']), round(got['band']['height'])]
+    before = seen()
+    tap(pg, '#mm-band [data-mm=fg]')
+    after = seen()
+    set_open(pg, False)
+    folded = seen()
+    assert folded[2] < before[2]                                                # the board gave the map its height back
+    assert_centred(pg, 'CAESAR', 2)
+    record('recentre_card', {'before': before, 'settings': after, 'folded': folded})
 
 
 def test_the_new_texts_follow_the_language(pages):
@@ -395,11 +421,12 @@ def test_the_new_texts_follow_the_language(pages):
     tap(pg, '.mm-oth button')
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
-    assert pg.evaluate("[document.querySelector('#mm-band [data-mm=day]').title, document.querySelector('#mm-fiche [data-mm=fg]').title]") == ['Day mode', 'Card lines']
-    tap(pg, '#mm-fiche [data-mm=fg]')
-    assert pg.evaluate("[...document.querySelectorAll('#mm-fiche label')].map(l => l.textContent.trim())") == ['MGRS', 'Latitude/longitude', 'Leg', 'DISS-15', 'Alt., T+ and var.']
-    tap(pg, '#mm-band [data-mm=day]')
-    assert pg.evaluate("document.querySelector('#mm-band [data-mm=day]').getAttribute('aria-label')") == 'Night mode'
+    assert pg.evaluate("[document.getElementById('mm-dayb').title, document.querySelector('#mm-band [data-mm=fg]').textContent, document.getElementById('mm-aim').title]") == ['Day mode', 'Board lines', 'Recentre']
+    tap(pg, '#mm-band [data-mm=fg]')
+    assert pg.evaluate("[...document.querySelectorAll('#mm-band label')].map(l => l.textContent.trim())") == ['MGRS', 'DISS-15', 'Latitude/longitude', 'Variation']
+    assert pg.text_content('#mm-band [data-mm=chg]') == 'Change flight'
+    tap(pg, '#mm-dayb')
+    assert pg.get_attribute('#mm-dayb', 'aria-label') == 'Night mode'
     tap(pg, '#mm-vol')
     assert other_line(pg) == 'Other theatres: Caucasus (1)'
     pg.evaluate("setLang('fr')")
@@ -526,15 +553,14 @@ def in_vol(pg):
     return pg.evaluate('document.body.classList.contains("mm-vol")')
 
 
-def band_none(pg):
-    """The strip of flight mode without a chosen flight: what it holds, read from the DOM."""
-    return pg.evaluate("""() => { const b = document.getElementById('mm-band'), vis = e => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
-      const day = b.querySelector('[data-mm=day]'), cells = [...b.querySelectorAll('.c')];
-      return { day: vis(day), dayAria: day && day.getAttribute('aria-label'), cells: cells.map(c => c.textContent.trim()), prev: !!b.querySelector('[data-mm=prev]'), pass: !!b.querySelector('[data-mm=pass]'),
-        next: !!b.querySelector('.c.next'), cellVisible: cells.every(vis), cellFits: cells.every(c => c.scrollWidth <= c.clientWidth && c.scrollHeight <= c.clientHeight), height: Math.round(b.getBoundingClientRect().height), bottom: Math.round(b.getBoundingClientRect().bottom), vh: innerHeight }; }""")
-
-
-NONE_TEXT = 'Aucun vol choisi — ★ dans la liste'
+def no_flight(pg):
+    """Flight mode without a chosen flight: the list of the flights on the board, and what stands on the map."""
+    got = pick_list(pg)
+    assert got is not None, 'the board does not show the list of the flights'
+    got.update(pg.evaluate("""() => { const vis = e => !!e && e.getClientRects().length > 0, day = document.getElementById('mm-dayb');
+      return { day: vis(day), dayAria: day.getAttribute('aria-label'), aim: vis(document.getElementById('mm-aim')), prev: !!document.querySelector('#mm-band [data-mm=prev]'),
+        pass: !!document.querySelector('#mm-band [data-mm=pass]'), fits: [...document.querySelectorAll('#mm-band .bd-t > b, #mm-band .bd-no, #mm-band .rw.fl')].every(c => c.scrollWidth <= c.clientWidth + 1) }; }"""))
+    return got
 
 
 def point(pg, name, i):
@@ -548,46 +574,50 @@ def test_flight_mode_opens_without_a_star(pages, size):
     pg = pages(w, h, touch, init=SPY + WAKE)
     tap(pg, '#mm-vol')                                                          # an empty page: no package, no star
     pg.wait_for_function('() => __wake.requests === 1')
-    empty = band_none(pg)
+    empty = no_flight(pg)
     assert in_vol(pg) and not toast(pg) and fs(pg) == [1, 0, True]              # red night, the full screen asked in the touch, the screen kept on
-    assert empty['day'] and empty['dayAria'] == 'Mode jour' and empty['cells'] == [NONE_TEXT] and empty['cellVisible'] and empty['cellFits']
-    assert not (empty['prev'] or empty['pass'] or empty['next'])
-    assert pg.evaluate("getComputedStyle(document.getElementById('mm-envol')).backgroundColor") == 'rgb(36, 16, 11)' and pg.evaluate('map.getSize().x') == w
+    assert empty['day'] and empty['dayAria'] == 'Mode jour' and empty['title'] == 'Quel est ton vol ?' and empty['none'] == 'Aucun vol sur ce théâtre' and empty['rows'] == []
+    assert empty['open'] and empty['fits'] and not (empty['prev'] or empty['pass'] or empty['aim'])          # open at every size, so that the question has its answer
+    assert pg.evaluate("getComputedStyle(document.getElementById('mm-envol')).backgroundColor") == 'rgb(36, 16, 11)'
+    settle(pg)
+    check_places(pg, w > h)
     assert pg.evaluate('document.querySelectorAll(".mm-leg, .mm-next-ring").length') == 0
-    tap(pg, '#mm-band [data-mm=day]')                                           # the button is where it was: day mode, then night again
-    assert pg.evaluate('document.body.classList.contains("mm-jour")') and band_none(pg)['dayAria'] == 'Mode nuit'
-    tap(pg, '#mm-band [data-mm=day]')
+    tap(pg, '#mm-dayb')                                                         # the day button: day mode, then night again
+    assert pg.evaluate('document.body.classList.contains("mm-jour")') and no_flight(pg)['dayAria'] == 'Mode nuit'
+    tap(pg, '#mm-dayb')
     pg = reload(pg)                                                             # reloaded in flight mode with no star: it opens again, still without one
-    assert in_vol(pg) and band_none(pg)['cells'] == [NONE_TEXT]
-    # packages opened, no star: the same strip; touching a point opens its card
+    assert in_vol(pg) and no_flight(pg)['rows'] == []
+    # packages opened, no star: the list of the flights; touching a point opens it on the board
     tap(pg, '#mm-vol')
     assert not in_vol(pg)
     open_files(pg, ['package_caesar.json', 'package_sokol_grach.json'])
     tap(pg, '#mm-vol')
-    got = band_none(pg)
-    assert in_vol(pg) and got['cells'] == [NONE_TEXT] and got['day'] and not (got['prev'] or got['pass'] or got['next'])
-    assert pg.evaluate('document.getElementById("mm-fiche").hidden') is True and len(traces(pg)) == 3
+    got = no_flight(pg)
+    assert in_vol(pg) and [r['name'] for r in got['rows']] == ['CAESAR', 'SOKOL', 'GRACH'] and got['none'] == '' and got['day'] and got['fits'] and not (got['prev'] or got['pass'])
+    assert board(pg) is None and len(traces(pg)) == 3
     point(pg, 'CAESAR', 2)
-    assert fiche_text(pg)['head'] == 'CAESAR · 2 · POLIS'
+    b = board(pg)
+    assert b['name'] == 'POLIS' and b['label'][0] == 'Point 2/5' and [(x['act'], x['text']) for x in b['foot']] == [('nx', 'Fermer')]
     pg = reload(pg)
-    assert in_vol(pg) and band_none(pg)['cells'] == [NONE_TEXT] and len(traces(pg)) == 3
-    # out of flight mode, a star: the whole strip
+    assert in_vol(pg) and no_flight(pg)['title'] == 'Quel est ton vol ?' and len(traces(pg)) == 3
+    # out of flight mode, a star: the board of my next point
     tap(pg, '#mm-vol')
     assert not in_vol(pg)
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
-    full = band_none(pg)
-    assert in_vol(pg) and full['next'] and full['prev'] and full['pass'] and len(full['cells']) == 3 and NONE_TEXT not in full['cells']
-    assert pg.evaluate('document.querySelector("#mm-band .c.next small").textContent') == 'Prochain · CAESAR'
+    full = board(pg)
+    assert in_vol(pg) and full['name'] == 'WP1' and full['label'][0] == 'Prochain 1/5' and [x['act'] for x in full['foot']] == ['prev', 'pass']
     record('vol_without_star_%dx%d' % (w, h), {'empty': empty, 'packages_no_star': got, 'with_star': full, 'fullscreen_calls': pg.evaluate('__fs.calls')})
 
 
 def test_flight_mode_without_a_star_in_english(pages):
     pg = pages(412, 915, True, lang='en-US')
     tap(pg, '#mm-vol')
-    assert band_none(pg)['cells'] == ['No flight chosen — ★ in the list'] and band_none(pg)['dayAria'] == 'Day mode'
+    got = no_flight(pg)
+    assert (got['title'], got['none'], got['dayAria']) == ('Which flight is yours?', 'No flight on this theatre', 'Day mode')
     pg.evaluate("setLang('fr')")
-    assert band_none(pg)['cells'] == [NONE_TEXT]
+    got = no_flight(pg)
+    assert (got['title'], got['none']) == ('Quel est ton vol ?', 'Aucun vol sur ce théâtre')
 
 
 # ---------------------------------------------------------------- 2 · the full-screen button in flight mode
@@ -595,7 +625,7 @@ def test_flight_mode_without_a_star_in_english(pages):
 def icon_state(pg):
     return pg.evaluate("""() => { const b = document.querySelector('.rp-full-btn'), pathOf = h => { const t = document.createElement('template'); t.innerHTML = h; const p = t.content.querySelector('path'); return p ? p.getAttribute('d') : null; };
       return { pressed: b.getAttribute('aria-pressed'), icon: pathOf(b.innerHTML) === pathOf(RP_FULL_ICON.off) ? 'leave' : (pathOf(b.innerHTML) === pathOf(RP_FULL_ICON.on) ? 'enter' : 'other'), full: document.body.classList.contains('rp-mapfull'), vol: document.body.classList.contains('mm-vol'),
-        mapw: map.getSize().x }; }""")
+        across: Math.round(map.getSize().x + (document.body.classList.contains('mm-side') ? document.getElementById('mm-band').getBoundingClientRect().width : 0)) }; }""")
 
 
 @pytest.mark.parametrize('before_full', [False, True], ids=['map_not_full_before', 'map_full_before'])
@@ -611,18 +641,18 @@ def test_the_full_screen_icon_follows_the_full_screen_in_flight_mode(pages, size
     base = 1 if before_full else 0
     tap(pg, '#mm-vol')                                                           # in the touch: the full screen asked, the map full, the icon "leave"
     seen['entered'] = icon_state(pg)
-    assert seen['entered'] == {'pressed': 'true', 'icon': 'leave', 'full': True, 'vol': True, 'mapw': w} and fs(pg) == [base + 1, 0, True]
+    assert seen['entered'] == {'pressed': 'true', 'icon': 'leave', 'full': True, 'vol': True, 'across': w} and fs(pg) == [base + 1, 0, True]
     assert not pg.is_visible('.rp-full-btn')
     # the system leaves the full screen (Android back, Esc) in flight mode: the button shows, its icon says so, the mode stays; a touch asks again, in the touch
     for n in (1, 2):
         pg.evaluate("() => { __fs.el = null; document.dispatchEvent(new Event('fullscreenchange')); }")
         seen['system'] = icon_state(pg)
-        assert seen['system']['pressed'] == 'false' and seen['system']['icon'] == 'enter' and seen['system']['vol'] and seen['system']['mapw'] == w and fs(pg) == [base + n, 0, False]
+        assert seen['system']['pressed'] == 'false' and seen['system']['icon'] == 'enter' and seen['system']['vol'] and seen['system']['across'] == w and fs(pg) == [base + n, 0, False]
         assert pg.is_visible('.rp-full-btn')
         tap(pg, '.rp-full-btn')
         pg.wait_for_function("() => document.body.classList.contains('rp-mapfull')")
         seen['back'] = icon_state(pg)
-        assert seen['back'] == {'pressed': 'true', 'icon': 'leave', 'full': True, 'vol': True, 'mapw': w} and fs(pg) == [base + n + 1, 0, True]
+        assert seen['back'] == {'pressed': 'true', 'icon': 'leave', 'full': True, 'vol': True, 'across': w} and fs(pg) == [base + n + 1, 0, True]
         assert not pg.is_visible('.rp-full-btn')
     # out of flight mode: what it was before comes back (the map full or not)
     tap(pg, '#mm-vol')
@@ -678,8 +708,12 @@ def nearest_icon_name(pg, name, i):
 
 
 def charts_button(pg):
-    return pg.evaluate("""() => { const b = document.querySelector('#mm-fiche .mf-charts'); if (!b) return null; const r = b.getBoundingClientRect(), f = document.getElementById('mm-fiche').getBoundingClientRect(), cs = getComputedStyle(b);
-      return { text: b.textContent, h: r.height, w: Math.round(r.width), fw: Math.round(f.width), inLines: !!b.closest('[data-f]'), color: cs.color, bg: cs.backgroundColor, last: b === document.getElementById('mm-fiche').lastElementChild }; }""")
+    return pg.evaluate("""() => { const b = document.querySelector('#mm-band [data-mm=charts]'); if (!b) return null; const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+      let d = b.parentElement; while (getComputedStyle(d).display === 'contents') d = d.parentElement;            // on the right of the map, the data and the list scroll as one
+      const ds = getComputedStyle(d);
+      return { text: b.textContent, h: r.height, w: Math.round(r.width), dw: Math.round(d.clientWidth - parseFloat(ds.paddingLeft) - parseFloat(ds.paddingRight)), inLines: !!b.closest('[data-f]'),
+        color: cs.color, bg: cs.backgroundColor, lines_above: [...d.querySelectorAll('[data-f]')].every(l => l.getBoundingClientRect().bottom <= r.top + .5),
+        gear_below: d.querySelector('[data-mm=fg]').getBoundingClientRect().top >= r.bottom - .5 }; }""")
 
 
 def test_the_charts_of_an_airfield_from_the_card_of_a_point(pages, size):
@@ -693,28 +727,28 @@ def test_the_charts_of_an_airfield_from_the_card_of_a_point(pages, size):
     expect = nearest_icon_name(pg, 'CAESAR', 0)
     b = charts_button(pg)
     assert b and b['text'] == 'Charts — ' + expect and expect == 'Akrotiri'
-    assert b['h'] >= 44 and b['w'] == b['fw'] - 4 and not b['inLines'] and b['last']       # full width of the card (inside its 2 px border), under its lines
+    assert b['h'] >= 44 and abs(b['w'] - b['dw']) <= 1 and not b['inLines'] and b['lines_above'] and b['gear_below']       # full width of the data of the board, under its lines
     night = (b['color'], b['bg'])
-    tap(pg, '#mm-band [data-mm=day]')                                              # the colours of the card, by day
+    tap(pg, '#mm-dayb')                                                            # the colours of the board, by day
     day = charts_button(pg)
     assert (day['color'], day['bg']) != night
-    tap(pg, '#mm-band [data-mm=day]')
+    tap(pg, '#mm-dayb')
     # the touch is a click on the icon of the airfield: the Route Planner opens its window
     assert pg.evaluate("getComputedStyle(document.getElementById('fiche')).display") == 'none'
-    tap(pg, '#mm-fiche .mf-charts')
+    tap(pg, '#mm-band [data-mm=charts]')
     pg.wait_for_function("() => getComputedStyle(document.getElementById('fiche')).display !== 'none'")
     assert pg.evaluate("document.getElementById('fiche-titre').textContent") == expect and in_vol(pg)
-    # the card stays what it was: the gear does not list the button, and a hidden line does not take it away
+    # the board stays what it was: the settings do not list the button, and a hidden line does not take it away
     pg.evaluate("document.getElementById('fiche-fermer') && document.getElementById('fiche-fermer').click()")
     pg.wait_for_function("() => getComputedStyle(document.getElementById('fiche')).display === 'none'")
-    tap(pg, '#mm-fiche [data-mm=fg]')
-    assert pg.evaluate("document.querySelector('#mm-fiche .mf-charts')") is None and pg.evaluate('document.querySelectorAll("#mm-fiche .mf-c").length') == 5
-    tap(pg, '#mm-fiche [data-fl=mgrs]')
-    tap(pg, '#mm-fiche [data-mm=fg]')
-    assert charts_button(pg)['text'] == 'Charts — ' + expect and pg.evaluate('document.querySelector("#mm-fiche [data-f=mgrs]")') is None
+    tap(pg, '#mm-band [data-mm=fg]')
+    assert charts_button(pg) is None and pg.evaluate('document.querySelectorAll("#mm-band .bd-c").length') == 4
+    tap(pg, '#mm-band [data-fl=mgrs]')
+    tap(pg, '#mm-band [data-mm=fg]')
+    assert charts_button(pg)['text'] == 'Charts — ' + expect and pg.evaluate('document.querySelector("#mm-band [data-f=mgrs]")') is None
     # a point far from any airfield: no button
     point(pg, 'CAESAR', 3)
-    assert charts_button(pg) is None and fiche_text(pg)['head'] == 'CAESAR · 3 · IP'
+    assert charts_button(pg) is None and board(pg)['name'] == 'IP'
     record('charts_%dx%d' % (w, h), {'expected': expect, 'button': b, 'day': day, 'fiche_title': expect})
 
 
@@ -729,14 +763,15 @@ def test_no_charts_button_with_the_airfields_hidden(pages, size):
     assert pg.evaluate('document.querySelectorAll(".af-icon").length') == 0
     tap(pg, '#mm-vol')
     point(pg, 'CAESAR', 0)
-    assert fiche_text(pg)['head'] == 'CAESAR · 0 · AKROTIRI' and charts_button(pg) is None
+    assert board(pg)['open'] and board(pg)['name'] == 'AKROTIRI' and board(pg)['label'][0] == 'Point 0/5' and charts_button(pg) is None
     record('charts_hidden_%dx%d' % (w, h), {'icons': 0, 'button': None})
 
 
 def test_the_charts_button_is_not_there_outside_flight_mode(pages):
     pg = pages(1280, 800, False)
     open_files(pg, ['package_caesar.json'])
-    assert pg.evaluate('document.querySelector(".mf-charts")') is None and pg.evaluate('document.getElementById("mm-fiche").hidden') is True
+    assert pg.evaluate('document.querySelector("[data-mm=charts]")') is None and pg.evaluate("document.getElementById('mm-band').children.length") == 0
+    assert not pg.is_visible('#mm-band')
 
 
 # ---------------------------------------------------------------- 4 · what mm-retours-1 left

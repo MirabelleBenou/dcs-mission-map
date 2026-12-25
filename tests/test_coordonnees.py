@@ -42,11 +42,11 @@ def style(pg, sel, *props):
 
 
 def flight_mode(pg):
-    """Caesar's package opened, its flight starred, flight mode open (night): the card of the next point is shown."""
+    """Caesar's package opened, its flight starred, flight mode open (night): the flight board shows the next point."""
     open_files(pg, PACKAGES)
     tap(pg, '[data-mm-fl$="|CAESAR"] [data-mm=star]')
     tap(pg, '#mm-vol')
-    pg.wait_for_selector('#mm-fiche:not([hidden])')
+    pg.wait_for_selector('#mm-band .d3')
 
 
 def test_bubble_colours(pages, size):
@@ -65,7 +65,7 @@ def test_bubble_colours(pages, size):
     tap(pg, '#mm-vol')
     if w < 720:
         tap(pg, '#mm-band [data-mm=fo]')
-    pg.wait_for_selector('#mm-fiche:not([hidden])')
+    pg.wait_for_selector('#mm-band .bd-d')
     ask(pg, *in_map(pg, .3, .4))
     got = {
         'wrapper': style(pg, WRAP, 'backgroundColor', 'borderTopColor', 'borderTopWidth', 'color'),
@@ -91,7 +91,7 @@ def test_bubble_colours(pages, size):
     got['copied'] = style(pg, '.co-cp.ok', 'backgroundColor', 'borderTopColor', 'color')
     assert got['copied'] == [PRESSED, TEXT, PRESSED_TEXT]
     # by day: the bubble goes back to the paper of the theme (the bubble stays open)
-    tap(pg, '#mm-band [data-mm=day]')
+    tap(pg, '#mm-dayb')
     assert pg.evaluate('document.body.classList.contains("mm-jour")')
     paper = pg.evaluate("""() => { const e = document.createElement('i'); e.style.background = 'var(--paper-light)'; document.body.appendChild(e);
       const c = getComputedStyle(e).backgroundColor; e.remove(); return c; }""")
@@ -102,8 +102,8 @@ def test_bubble_colours(pages, size):
 
 
 def test_strip_and_bubble_clear_of_the_card(pages):
-    """R2 and R3 at 1280 x 800: the strip stands in the bottom left corner in flight mode, in the red at night, and goes back to the bottom right (before the attribution) when the mode
-    closes; a bubble asked just left of the card of a point does not cut it."""
+    """R2 and R3 at 1280 x 800: the strip stands in the bottom left corner of the map in flight mode, in the red at night, and goes back to the bottom right (before the attribution) when
+    the mode closes; a bubble asked just left of the flight board stays inside the map, whole, and never goes over the board."""
     pg = pages(1280, 800, False)
     open_files(pg, PACKAGES)
     tap(pg, '[data-mm-fl$="|CAESAR"] [data-mm=star]')
@@ -118,7 +118,7 @@ def test_strip_and_bubble_clear_of_the_card(pages):
     assert style(pg, '#co-bar', 'backgroundColor', 'color') == ['rgba(26, 28, 20, 0.88)', 'rgb(232, 220, 184)']
     # flight mode at night
     tap(pg, '#mm-vol')
-    pg.wait_for_selector('#mm-fiche:not([hidden])')
+    pg.wait_for_selector('#mm-band .d3')
     assert pg.evaluate(corner)['parent'] == 'leaflet-bottom leaflet-left'
     pg.mouse.move(*in_map(pg, .4, .4))
     pg.wait_for_function("() => !document.getElementById('co-bar').hidden")
@@ -128,16 +128,15 @@ def test_strip_and_bubble_clear_of_the_card(pages):
     assert re.fullmatch(r'color\(srgb 0\.0509\d* 0\.0313\d* 0\.0235\d* / 0\.88\)', ground) and [edge, text] == [EDGE, VALUE]       # the ground of the night, 88 %
     bar = pg.eval_on_selector('#co-bar', RECT)
     mapr = pg.evaluate("map.getContainer().getBoundingClientRect().toJSON()")
-    fiche = pg.eval_on_selector('#mm-fiche', RECT)
-    assert bar['left'] < mapr['left'] + 40 and bar['bottom'] > mapr['bottom'] - 40 and bar['right'] < fiche['left']
+    plank = pg.eval_on_selector('#mm-band', RECT)
+    assert bar['left'] < mapr['left'] + 40 and bar['bottom'] > mapr['bottom'] - 40 and bar['right'] < mapr['right'] <= plank['left'] + .5
     # by day the strip is still on the left, in the colours of the Route Planner
-    tap(pg, '#mm-band [data-mm=day]')
+    tap(pg, '#mm-dayb')
     assert pg.evaluate(corner)['parent'] == 'leaflet-bottom leaflet-left'
     assert style(pg, '#co-bar', 'backgroundColor', 'color') == ['rgba(26, 28, 20, 0.88)', 'rgb(232, 220, 184)']
-    tap(pg, '#mm-band [data-mm=day]')
-    # a bubble asked just left of the card, at its height: the map moves, and the bubble clears the card by 8 px and stays inside the map
-    f = pg.eval_on_selector('#mm-fiche', RECT)
-    x, y = f['left'] - 20, (f['top'] + f['bottom']) / 2
+    tap(pg, '#mm-dayb')
+    # a bubble asked just left of the board: the map moves, and the bubble stays whole inside the map, outside the board
+    x, y = plank['left'] - 20, (mapr['top'] + mapr['bottom']) / 2
     c0 = pg.evaluate("[map.project(map.getCenter()).x, map.project(map.getCenter()).y]")
     ask(pg, x, y)
     pg.wait_for_timeout(500)                                                # the bubble's own pan, if any, is over
@@ -152,11 +151,11 @@ def test_strip_and_bubble_clear_of_the_card(pages):
     after = rect()
     dx, dy = c1[0] - c0[0], c1[1] - c0[1]
     prior = {'left': after['left'] + dx, 'right': after['right'] + dx, 'top': after['top'] + dy, 'bottom': after['bottom'] + dy}      # where the bubble opened, before the map moved
-    assert cut(prior, f), (prior, f)                                       # it did cover the card
-    assert (dx or dy) and not cut(after, f)
-    assert after['right'] <= f['left'] - 8 or after['bottom'] <= f['top'] - 8, (after, f)
+    assert cut(prior, plank), (prior, plank)                               # it opened over the board
+    assert (dx or dy) and not cut(after, plank)
+    assert after['right'] <= mapr['right'] and after['bottom'] <= mapr['bottom'], (after, mapr)
     assert after['top'] >= mapr['top'] + 72 and after['left'] >= mapr['left'] + 64
-    record('coordonnees_bulle_fiche_1280x800', {'fiche': f, 'bubble_before': prior, 'bubble_after': after, 'map_moved_px': [dx, dy]})
+    record('coordonnees_bulle_planchette_1280x800', {'board': plank, 'bubble_before': prior, 'bubble_after': after, 'map_moved_px': [dx, dy]})
     pg.keyboard.press('Escape')
     # leaving flight mode: the strip goes back to its corner, in its place, in the colours of the Route Planner
     tap(pg, '#mm-vol')

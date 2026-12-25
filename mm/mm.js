@@ -92,7 +92,7 @@
       'f.close': 'Close', 'f.geo': 'Lat / long', 'f.hdg.t': 'true hdg', 'f.hdg.m': 'mag. hdg', 'f.dist': 'Distance',
       'f.diss': 'DISS-15 · from {name}', 'f.north.m': ' · mag. north', 'f.north.g': ' · grid north', 'f.t': 'T+', 'f.var': 'Variation',
       'th.moved': 'Map moved to {theatre}.', 'th.other': 'Other theatres:',
-      'day': 'Day mode', 'night': 'Night mode', 'f.cfg': 'Board lines', 'f.lines': ['MGRS', 'DISS-15', 'Lat / long', 'Variation'],
+      'day': 'Day mode', 'night': 'Night mode', 'f.cfg': 'Board lines', 'f.lines': ['MGRS', 'DISS-15', 'Latitude/longitude', 'Variation'],
       'err.read': 'Unreadable file: {file}.',
       'err.format': '{file}: not a flight package.',
       'err.theatre': '{file}: unknown theatre, or no DCS projection ({theatre}).',

@@ -430,3 +430,91 @@ def new_shared(browser, w, h, touch, *, lang='fr-FR', host='http://rr.test', pat
     if wait:
         page.wait_for_function("() => document.querySelector('#mm-body').children.length > 0 && !document.documentElement.hasAttribute('data-mm-sync')")
     return page
+
+
+# ---------------------------------------------------------------- the flight board (flight mode)
+
+def settle(page):
+    """Two frames, then what waits for them (the board measured, the places of the top of the screen)."""
+    page.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 40))))')
+
+
+def board(page):
+    """The flight board, read from the DOM, or None when it shows no point (the list of the flights, or out of flight mode):
+    open, label (the parts of the small line of its head), name, figs [[label, value]], lines {data-f: text}, foot [{act, text, name, off, shown}], rows [{name, i, key, cls}] (those shown)."""
+    return page.evaluate("""() => { const b = document.getElementById('mm-band'), t = b.querySelector('.bd-t'), q = s => [...b.querySelectorAll(s)];
+      if (!document.body.classList.contains('mm-vol') || !t || b.classList.contains('pick')) return null;
+      const lines = {}; q('[data-f]').forEach(e => { lines[e.dataset.f] = e.textContent; });
+      return { open: document.body.classList.contains('mm-bopen'), label: [...t.querySelectorAll('small > span')].map(s => s.textContent), name: t.querySelector(':scope > b').textContent,
+        figs: q('.d3 > span').map(s => [s.querySelector('small').textContent, s.querySelector('b').textContent]), lines,
+        foot: q('.bd-f button').map(e => ({ act: e.dataset.mm, text: e.textContent, name: e.getAttribute('aria-label'), off: e.disabled, shown: e.getClientRects().length > 0 })),
+        rows: q('button.rw').filter(e => e.getClientRects().length).map(e => ({ name: e.querySelector('b').textContent, i: Number(e.dataset.i), key: e.dataset.key, cls: e.className })) }; }""")
+
+
+def pick_list(page):
+    """The list of the flights on the board, or None: title, open, rows [{key, name, meta, from}], none (the text when there is no flight)."""
+    return page.evaluate("""() => { const b = document.getElementById('mm-band');
+      if (!document.body.classList.contains('mm-vol') || !b.classList.contains('pick')) return null;
+      return { title: b.querySelector('.bd-t > b').textContent, open: document.body.classList.contains('mm-bopen'), none: (b.querySelector('.bd-no') || {}).textContent || '',
+        rows: [...b.querySelectorAll('button.rw.fl')].map(e => ({ key: e.dataset.key, name: e.querySelector('b').textContent, meta: e.querySelector(':scope > span:not(.mk)').textContent, from: e.querySelector('em').textContent })) }; }""")
+
+
+def set_open(page, on):
+    """The board open or folded, by its button."""
+    if page.evaluate("document.body.classList.contains('mm-bopen')") != on:
+        press(page, '#mm-band [data-mm=fo]')
+
+
+def places(page):
+    """The map and the board as they are on the screen, and the variables mm.css reads."""
+    return page.evaluate("""() => { const R = id => { const r = document.getElementById(id).getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+      const v = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)), s = map.getSize();
+      return { w: innerWidth, h: innerHeight, side: document.body.classList.contains('mm-side'), open: document.body.classList.contains('mm-bopen'), map: R('map'), band: R('mm-band'), size: [s.x, s.y], col: v('--mm-col'), low: v('--mm-band') }; }""")
+
+
+def check_places(page, side):
+    """The map ends where the board begins, on the right (side) or at the bottom; together they fill the screen; Leaflet knows the size of its map."""
+    got = places(page)
+    m, b, w, h = got['map'], got['band'], got['w'], got['h']
+    near = lambda x, y: abs(x - y) <= 1        # noqa: E731
+    assert got['side'] is side, got
+    if side:
+        assert near(m['right'], b['left']) and near(b['right'], w) and near(b['top'], 0) and near(b['bottom'], h) and near(m['bottom'], h), got
+        assert near(got['col'], b['width']) and got['low'] == 0, got
+    else:
+        assert near(m['bottom'], b['top']) and near(b['bottom'], h) and near(b['left'], 0) and near(b['right'], w) and near(m['right'], w) and b['height'] <= .64 * h + 1, got
+        assert near(got['low'], b['height']) and got['col'] == 0, got
+    assert near(m['left'], 0) and near(m['top'], 0) and near(got['size'][0], m['width']) and near(got['size'][1], m['height']), got
+    return got
+
+
+def free_area(page):
+    """The free part of the map, on the screen: under what stands at the top, left of the two buttons."""
+    return page.evaluate("""() => { const m = map.getContainer().getBoundingClientRect();
+      let top = m.top;
+      for (const id of ['mm-envol', 'mm-shst', 'fallback', 'mm-wake', 'tapmode']) { const e = document.getElementById(id), r = e && e.getBoundingClientRect();
+        if (r && r.height && !(id === 'mm-wake' && (!e.textContent || e.classList.contains('gone')))) top = Math.max(top, r.bottom); }
+      return { left: m.left, top, right: Math.min(m.right, document.getElementById('mm-dayb').getBoundingClientRect().left), bottom: m.bottom }; }""")
+
+
+def on_screen(page, flight, i):
+    """Where the point i of the flight of that name stands on the screen."""
+    return page.evaluate("""([name, i]) => { const e = document.querySelector('.mm-pt[data-mm-flight$="|' + name + '"][data-mm-i="' + i + '"]').getBoundingClientRect(); return [e.left + e.width / 2, e.top + e.height / 2]; }""", [flight, i])
+
+
+def assert_centred(page, flight, i):
+    """R7: the leg (the point before and the point shown) stands in the middle of the free part when it holds there, otherwise the point does; in both cases the point is in the free part."""
+    a, c = free_area(page), on_screen(page, flight, i)
+    assert a['left'] <= c[0] <= a['right'] and a['top'] <= c[1] <= a['bottom'], (c, a)
+    if i > 0:
+        p = on_screen(page, flight, i - 1)
+        if abs(p[0] - c[0]) <= a['right'] - a['left'] - 32 and abs(p[1] - c[1]) <= a['bottom'] - a['top'] - 32:
+            c = [(p[0] + c[0]) / 2, (p[1] + c[1]) / 2]
+    assert abs(c[0] - (a['left'] + a['right']) / 2) <= 3 and abs(c[1] - (a['top'] + a['bottom']) / 2) <= 3, (c, a)
+
+
+def resized(page, w, h):
+    """The window at another size (the screen turned), and the page settled."""
+    page.set_viewport_size({'width': w, 'height': h})
+    page.wait_for_function('([w, h]) => innerWidth === w && innerHeight === h', arg=[w, h])
+    settle(page)
