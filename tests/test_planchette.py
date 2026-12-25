@@ -34,48 +34,85 @@ def focused(pg):
 
 @pytest.mark.parametrize('upright,wide', [((820, 1180), (1180, 820)), ((412, 915), (915, 412))], ids=['820x1180', '412x915'])
 def test_the_board_follows_the_screen(pages, upright, wide):
-    """Turned one way then the other: the form changes at once, open or folded, with or without a flight; the map takes its new place. While a text field has the focus, the height that
-    the virtual keyboard takes does not turn the board; it turns when the field is left."""
+    """Turned one way then the other: the form changes at once, open or folded, settings open, with or without a flight; the map takes its new place and goes to the leg, at its zoom.
+    While a text field has the focus, the height that the virtual keyboard takes does not turn the board, a width that changes does; the field left, the shape is read at the next resize or
+    half a second later, never at once. A resize that changes nothing leaves the content of the board alone."""
     pg = flight(pages, *upright, True)
+    pg.evaluate("map.setZoom(9, { animate: false })")
+    # what comes and goes at the top is settled (the passing message gone, the banner of the missing background there): the free part stays the same from one turn to the next
+    pg.wait_for_function("(() => { const e = document.getElementById('mm-wake'), f = document.getElementById('fallback'); return f.classList.contains('show') && (!e.textContent || e.classList.contains('gone')); })()", timeout=15000)
 
     def look(side, open_):
         got = check_places(pg, side)
         assert got['open'] is open_, got
         return got
 
-    def turn(open_):
+    def turn(open_, leg=True):
         for _ in range(2):
-            resized(pg, *wide)
-            look(True, open_)
-            resized(pg, *upright)
-            look(False, open_)
+            for shape, side in ((wide, True), (upright, False)):
+                pg.evaluate("map.panBy([260, 190], { animate: false })")          # the map moved by hand: turning brings the leg back
+                resized(pg, *shape)
+                look(side, open_)
+                if leg:
+                    assert_centred(pg, 'CAESAR', 1)
+                    assert pg.evaluate('map.getZoom()') == 9
     for open_ in (True, False):              # open, then folded: told to each form, which keeps it
         for shape, side in ((wide, True), (upright, False)):
             resized(pg, *shape)
             set_open(pg, open_)
             look(side, open_)
         turn(open_)
+    for shape in (wide, upright):
+        resized(pg, *shape)
+        set_open(pg, True)
+    press(pg, '#mm-band [data-mm=fg]')       # the settings open, turned too
+    turn(True)
+    assert pg.evaluate("document.querySelectorAll('#mm-band input[type=checkbox]').length") == 4
+    press(pg, '#mm-band [data-mm=fg]')
+    # a resize that changes nothing in the board: the same elements, the map measured again
+    pg.evaluate("window.__head = document.querySelector('#mm-band .bd-h')")
+    resized(pg, upright[0], upright[1] - 20)
+    assert pg.evaluate("window.__head === document.querySelector('#mm-band .bd-h')")
+    look(False, True)
+    resized(pg, *upright)
     # without a flight: the list of the flights, turned too
     tap(pg, '#mm-vol')
     tap(pg, '[data-mm-fl$="|CAESAR"] [data-mm=star]')
     tap(pg, '#mm-vol')
     settle(pg)
     assert pick_list(pg)
-    turn(True)
+    turn(True, leg=False)
     assert pick_list(pg)
-    # the search field has the focus and the keyboard takes height away: wider than high, and still at the bottom
+    side_now = 'document.body.classList.contains("mm-side")'
+    # the search field has the focus: a width that changes is a turned screen, the board follows at once; the keyboard then takes height away and nothing turns
     press(pg, '.rp-search-btn')
     pg.focus('#sr-in')
+    resized(pg, *wide)
+    assert focused(pg) == 'sr-in' and pg.evaluate(side_now)
+    check_places(pg, True)
+    resized(pg, *upright)
+    assert focused(pg) == 'sr-in' and not pg.evaluate(side_now)
     short = (upright[0], upright[0] - 60)
     resized(pg, *short)
     assert focused(pg) == 'sr-in' and pg.evaluate('innerWidth > innerHeight && !document.body.classList.contains("mm-side") && !document.body.classList.contains("mm-low")')
     check_places(pg, False)
-    pg.evaluate('document.activeElement.blur()')
-    pg.wait_for_function('document.body.classList.contains("mm-side")')
+    # the field left, the keyboard still there: not at once; at the resize that closes it, and the map is not taken back to the leg
+    pg.evaluate("map.panBy([200, 0], { animate: false })")
+    center = "[map.getCenter().lat, map.getCenter().lng]"
+    before = pg.evaluate(center)
+    assert pg.evaluate("document.activeElement.blur(), " + side_now) is False
+    resized(pg, *upright)
+    pg.wait_for_timeout(600)
+    assert not pg.evaluate(side_now) and all(abs(a - b) < .002 for a, b in zip(pg.evaluate(center), before)), (pg.evaluate(center), before)
+    # the field left and no resize follows: half a second later
+    pg.focus('#sr-in')
+    resized(pg, *short)
+    assert pg.evaluate("document.activeElement.blur(), " + side_now) is False
+    pg.wait_for_timeout(200)
+    assert not pg.evaluate(side_now)
+    pg.wait_for_function(side_now, timeout=3000)
     settle(pg)
     check_places(pg, True)
-    resized(pg, *upright)
-    check_places(pg, False)
 
 
 def test_fold_and_open(pages, size):
@@ -101,7 +138,13 @@ def test_fold_and_open(pages, size):
         got, places = pg.evaluate(button), check_places(pg, side)
         assert got['text'] == ('Replier' if open_ else 'Ouvrir') and got['expanded'] == str(open_).lower() and got['above'] and min(got['size']) >= 44, got
         seen[open_] = (got['at'], places['map']['width'] * places['map']['height'])
+        assert pg.evaluate("document.getElementById('mm-band').getBoundingClientRect().bottom - document.querySelector('#mm-band .bd-f').getBoundingClientRect().bottom") <= 1, open_
     assert seen[True][0] == seen[False][0] and seen[False][1] > seen[True][1], seen
+    fabs = "['mm-dayb', 'mm-aim'].map(i => getComputedStyle(document.getElementById(i)).visibility)"
+    press(pg, '.rp-search-btn')                               # the results of the search take the room of the two buttons
+    assert pg.evaluate(fabs) == ['hidden', 'hidden']
+    pg.keyboard.press('Escape')
+    assert pg.evaluate(fabs) == ['visible', 'visible']
     press(pg, '#mm-band [data-mm=fo]')
     assert focused(pg) == 'fo'
     # folded, a point touched on the map opens the board
@@ -198,6 +241,42 @@ def test_another_point_and_the_ends(pages, size, tmp_path):
     set_open(pg, False)
     go = board(pg)['foot'][1]
     assert go['name'] == 'KARAVOSTASI passé' and go['text'] == ('Passé' if w > h else 'KARAVOSTASI passé'), go
+    # a long flight: where the list scrolls by itself the next point is brought into sight, also on entering, on a reload, on a flight chosen and on the settings closed, and the data
+    # stay; elsewhere all scrolls together and comes back to its top when the point shown changes
+    long_ = {str(i + 1): {'x': -35775.0 + 2500 * i, 'y': -268903.0 - 2500 * i, 'name': 'P%d' % i, 'alt': 10, 'alt_type': 'BARO', 'speed': 50} for i in range(24)}
+    path = tmp_path / 'many.json'
+    path.write_text(json.dumps({'format': 'dcs-flight-package-v2', 'theatre': 'Syria', 'missionDate': '2026-12-12',
+                                'flights': [{'groupName': 'MANY', 'coalition': 'red', 'route': {'points': long_}, 'units': [{'type': 'Mi-24P', 'name': 'MANY 1-1'}]}]}), encoding='utf-8')
+    pg = flight(pages, w, h, touch, star='MANY', files=[path])
+    set_open(pg, True)
+    for _ in range(14):
+        press(pg, '#mm-band [data-mm=pass]')
+    settle(pg)
+    data = """() => { const b = document.getElementById('mm-band'), m = b.querySelector('[data-f=mgrs]').getBoundingClientRect(), t = b.querySelector('.d3').getBoundingClientRect(),
+      e = document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2); return m.top >= t.bottom - 1 && !!e && !!e.closest('[data-f=mgrs]'); }"""
+    assert pg.evaluate(data)                                                      # after "passed", MGRS is in sight, at every size
+    if w >= 720:
+        assert pg.evaluate(seen) and pg.evaluate("document.querySelector('#mm-band .bd-r').scrollTop") > 0
+        for act in ('reload', 'enter', 'settings', 'flight'):
+            if act == 'reload':
+                pg = reload(pg)
+                pg.wait_for_selector('#mm-band .d3')
+            elif act == 'enter':
+                tap(pg, '#mm-vol')
+                tap(pg, '#mm-vol')
+            elif act == 'settings':
+                press(pg, '#mm-band [data-mm=fg]')
+                press(pg, '#mm-band [data-mm=fg]')
+            else:
+                press(pg, '#mm-band [data-mm=fg]')
+                press(pg, '#mm-band [data-mm=chg]')
+                press(pg, '#mm-band .rw.fl')
+            settle(pg)
+            assert pg.evaluate(seen) and pg.evaluate(data), act
+    else:
+        pg.evaluate("document.querySelector('#mm-band .bd-b').scrollTop = 500")
+        press(pg, '#mm-band [data-mm=prev]')
+        assert pg.evaluate("document.querySelector('#mm-band .bd-b').scrollTop") == 0 and pg.evaluate(data)
     # names of thirty characters: the name is cut, never "passé"; the board holds in its place; "Last point" stands whole in the folded board
     names = [('Point de passage numéro %d xxxxxxxxxxxx' % i)[:30] for i in range(3)]
     points = {str(i + 1): {'x': -35775.0 + 9000 * i, 'y': -268903.0 - 9000 * i, 'name': n, 'alt': 10, 'alt_type': 'BARO', 'speed': 50} for i, n in enumerate(names)}

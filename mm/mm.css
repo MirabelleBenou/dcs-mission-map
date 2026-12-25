@@ -222,8 +222,8 @@ body.mm-vol.mm-side:not(.mm-bopen) .mm-band { width: calc(104px + env(safe-area-
 .mm-band button.fo { flex: none; flex-direction: column; gap: 0; width: 72px; height: 52px; padding: 0; border: 1px solid var(--b-ac); background: var(--b-pr); }
 .fo span { font: 600 13px/16px var(--f-ui); letter-spacing: .8px; text-transform: uppercase; }
 body.mm-side .bd-h { padding-right: 16px; }
-/* the inside scrolls, the head and the foot stay; the three figures stay at the top of what scrolls */
-.bd-b { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* the inside takes all the room between the head and the foot, and scrolls; the three figures stay at the top of what scrolls */
+.bd-b { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .bd-d { display: contents; }
 .d3 { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1.45fr) minmax(max-content, 1fr); background: var(--b-bg); border-top: 1px solid var(--b-ln); }
 .d3 > span { display: flex; flex-direction: column; padding: 6px 4px 6px 12px; }
@@ -283,6 +283,10 @@ body.mm-side .mm-band .bd-f button { font-size: 14px; letter-spacing: .4px; padd
   body.mm-vol:not(.mm-side) .bd-r { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
   body.mm-vol:not(.mm-side).mm-bopen .mm-band:not(.pick) .bd-r { border-left: 1px solid var(--b-ln); }
 }
+/* a column from 640 px high: the list scrolls by itself under the data, which stay (they scroll only if the screen cannot hold them and two rows) */
+body.mm-side.mm-tall.mm-bopen .mm-band:not(.pick) .bd-b { display: flex; flex-direction: column; overflow: hidden; }
+body.mm-side.mm-tall.mm-bopen .bd-d { display: block; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+body.mm-side.mm-tall.mm-bopen .bd-r { flex: 1 1 0; min-height: 88px; overflow-y: auto; overscroll-behavior: contain; }
 /* upright under 720 px, and in a low column: the points passed leave the list */
 @media (max-width: 719.98px) { body.mm-vol:not(.mm-side) .mm-band .rw.ps { display: none; } }
 body.mm-vol.mm-side.mm-low .mm-band .rw.ps { display: none; }
@@ -318,7 +322,7 @@ body.mm-vol #mm-dayb { bottom: calc(var(--mm-band, 0px) + var(--mm-tools, 56px) 
 body.mm-vol.mm-side .mm-fab { right: calc(var(--mm-col, 0px) + 10px); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--mm-tools, 56px)); }
 body.mm-vol.mm-side #mm-dayb { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--mm-tools, 56px) + 56px); }
 body.mm-vol .mm-fab[hidden] { display: none; }
-body.mm-vol:has(.leaflet-container.rp-attr-open) .mm-fab { visibility: hidden; }       /* the credits, opened by the "i", take their room */
+body.mm-vol:has(.leaflet-container.rp-attr-open, .dr-sheet:not([hidden]), .sr-panel:not([hidden])) .mm-fab { visibility: hidden; }       /* the credits, the sheet of a drawing, the search take their room */
 /* a message stands above the board, never on its buttons */
 body.mm-vol { --mp-toast-bottom: calc(var(--mm-band, 0px) + 12px); }
 body.mm-vol #toast { left: calc(50% - var(--mm-col, 0px) / 2); max-width: calc(100vw - var(--mm-col, 0px) - 24px); }
@@ -330,7 +334,9 @@ body.mm-vol .mm-wake.ok { color: var(--mm-n-label); }
 body.mm-vol .mm-wake.gone, body.mm-vol .mm-wake:empty { opacity: 0; pointer-events: none; }
 body:not(.mm-vol) .app { bottom: var(--mm-drawer) !important; }
 body:not(.mm-vol):is(.rp-mapfull, .rp-kbmap) .app { bottom: 0 !important; }       /* the Route Planner has hidden the panel: the map takes the drawer's header back */
-body.mm-vol .app { bottom: var(--mm-band, 0px) !important; right: var(--mm-col, 0px) !important; }       /* the map ends where the board begins: both measured by mm.js, safe areas included */
+/* the map ends where the board begins: both measured by mm.js, safe areas included. Bounded (the board never takes that much) because at a rotation the measure of the form before is still
+   there: a map left without height would make Route Planner put its earlier view back over the recentring */
+body.mm-vol .app { bottom: min(var(--mm-band, 0px), 68%) !important; right: min(var(--mm-col, 0px), 68%) !important; }
 body.mm-vol.mm-side #fallback { max-width: calc(100% - 76px) !important; }
 body.mm-vol .mm-wake { top: var(--mm-wake-top, calc(var(--mp-top, 0px) + 64px)); }
 

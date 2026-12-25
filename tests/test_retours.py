@@ -391,28 +391,45 @@ def test_a_stored_list_with_the_values_of_an_earlier_version_is_read(pages):
 
 
 def test_the_card_recentres_after_the_settings_open(pages):
-    pg = pages(412, 915, True)
+    """The settings take height on an upright screen: the map moves only if the point was in its free part before the gesture and is not any more. With no line ticked the board is low, so
+    that the settings make it grow."""
+    pg = pages(412, 915, True, seed={'mm.mm_fiche_v1': json.dumps(['mgrs', 'diss', 'geo', 'var'])})
     open_files(pg, ['package_caesar.json'])
     tap(pg, row('CAESAR') + ' [data-mm=star]')
     tap(pg, '#mm-vol')
     set_open(pg, True)
     tap(pg, '#mm-band [data-mm=pass]')
+    settle(pg)
+    at = lambda: on_screen(pg, 'CAESAR', 2)          # noqa: E731
+    center = "[map.getCenter().lat, map.getCenter().lng, map.getZoom()]"
+    free = lambda c, a: a['left'] <= c[0] <= a['right'] and a['top'] <= c[1] <= a['bottom']          # noqa: E731
 
-    def seen():
-        """The next point stands in the free part of the map, above the board, which ends the map."""
+    def place(y):
+        """The map moved by hand: the next point at that height of the screen."""
+        x0, y0 = at()
+        pg.evaluate('d => map.panBy(d, { animate: false })', [x0 - 150, y0 - y])
         settle(pg)
-        got = check_places(pg, False)
-        area, c = free_area(pg), on_screen(pg, 'CAESAR', 2)
-        assert area['left'] <= c[0] <= area['right'] and area['top'] <= c[1] <= area['bottom'] <= got['band']['top'] + 1, (c, area, got['band'])
-        return [round(c[1]), round(got['band']['top']), round(got['band']['height'])]
-    before = seen()
+    place(free_area(pg)['bottom'] - 20)                     # near the foot of the free part: the settings will cover it
+    low, before, height = at(), pg.evaluate(center), check_places(pg, False)['band']['height']
+    assert free(low, free_area(pg))
     tap(pg, '#mm-band [data-mm=fg]')
-    after = seen()
-    set_open(pg, False)
-    folded = seen()
-    assert folded[2] < before[2]                                                # the board gave the map its height back
-    assert_centred(pg, 'CAESAR', 2)
-    record('recentre_card', {'before': before, 'settings': after, 'folded': folded})
+    settle(pg)
+    got = check_places(pg, False)
+    assert got['band']['height'] > height + 40 and low[1] > got['band']['top'], (got['band'], low)          # where the point stood is now under the board
+    assert pg.evaluate(center) != before and free(at(), free_area(pg)), (at(), free_area(pg))
+    assert pg.evaluate(center)[2] == before[2]
+    tap(pg, '#mm-band [data-mm=fg]')                        # closed: the point was in the free part and stays in it, nothing moves
+    settle(pg)
+    assert free(at(), free_area(pg))
+    # a second case: the map moved by hand, the point out of the free part: neither the settings nor a box bring it back
+    place(free_area(pg)['top'] - 60)
+    away = at()
+    assert not free(away, free_area(pg))
+    for act in ('[data-mm=fg]', '[data-fl=mgrs]', '[data-mm=fg]'):
+        tap(pg, '#mm-band ' + act)
+        settle(pg)
+        assert all(abs(a - b) <= 1 for a, b in zip(at(), away)), (act, at(), away)          # the point has not moved on the screen
+    record('recentre_card', {'low': low, 'after': at(), 'away': away})
 
 
 def test_the_new_texts_follow_the_language(pages):

@@ -44,7 +44,7 @@ Between two releases, the hosted version shows its build number at the bottom of
 - One flight board takes the place of the strip and of the point card. It stands at the bottom of an upright screen and on the right of a wide one, follows the screen when you turn it, and never covers the map.
 - The board gives the next point, its heading, distance and T+, then MGRS, DISS-15, latitude and longitude, the magnetic variation, and all the points of the flight: touch one to read it, on the board or on the map.
 - *Fold* and *Open* are always at the same place. Folded, the board keeps the next point and its button; on an upright phone, it opens folded.
-- The ▶ button now says what it does: *POLIS passed*. At each point passed, the map moves to the current leg, at your zoom, on every screen; the new target button frames the leg.
+- The ▶ button now says what it does: *POLIS passed*. At each point passed, the map moves to the current leg, on every screen; it zooms out only when the leg does not fit, and never zooms in by itself. The new target button frames the leg.
 - Without a flight of your own, the board asks *Which flight is yours?* and lists them; *Change flight* is behind the settings of the board.
 - Day and night have their button on the map.
 - The bar goes away: the map takes the whole screen. An amber tag, *In flight*, shows that the mode is on; touch it to leave. *Open*, *Display*, the theatre, the theme and the language come back with the bar.

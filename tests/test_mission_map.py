@@ -992,7 +992,8 @@ def test_replace_refused_and_its_state_after_a_reload(pages, tmp_path):
 
 
 def test_recentring_on_a_wide_screen(pages):
-    """A large screen recentres too: after each point passed the leg stands in the middle of the free part of the map, at the zoom it had."""
+    """A large screen recentres too: after each point passed the leg stands in the middle of the free part of the map, at the zoom it had when the leg holds there; otherwise the map zooms
+    out by the smallest step that makes it hold. It never zooms in by itself."""
     pg = pages(1280, 800, False, init=WAKE)
     open_files(pg, ['package_caesar.json'])
     tap(pg, row('CAESAR') + ' [data-mm=star]')
@@ -1008,7 +1009,30 @@ def test_recentring_on_a_wide_screen(pages):
         assert_centred(pg, 'CAESAR', i)
     assert [v[2] for v in seen] == [9, 9, 9], seen
     assert seen[1][:2] != seen[0][:2] and seen[2][:2] != seen[1][:2], seen
-    record('recentre_1280x800', {'views': seen})
+    # closer than the leg holds: "Previous", a point of the list, "Next: …" and "passed" zoom out to it, by the smallest step; a shorter leg is then left at that zoom
+    ends = lambda i: [on_screen(pg, 'CAESAR', i - 1), on_screen(pg, 'CAESAR', i)]          # noqa: E731
+
+    def held(i):
+        a, (p, c) = free_area(pg), ends(i)
+        for x, y in (p, c):
+            assert a['left'] <= x <= a['right'] and a['top'] <= y <= a['bottom'], (i, p, c, a)
+        return abs(p[0] - c[0]) * 2 > a['right'] - a['left'] - 32 or abs(p[1] - c[1]) * 2 > a['bottom'] - a['top'] - 32       # one step closer it would not hold
+    out = []
+    for act, i in (('[data-mm=prev]', 2), ('button.rw[data-i="1"]', 1), ('[data-mm=nx]', 2), ('[data-mm=pass]', 3)):
+        pg.evaluate("map.setView(map.getCenter(), 13, { animate: false })")
+        tap(pg, '#mm-band ' + act)
+        settle(pg)
+        z = pg.evaluate('map.getZoom()')
+        assert z < 13 and held(i), (act, z)
+        assert_centred(pg, 'CAESAR', i)
+        out.append(z)
+    pg.evaluate("map.setView(map.getCenter(), 8, { animate: false })")
+    for act, i in (('[data-mm=prev]', 2), ('[data-mm=pass]', 3)):          # every leg holds from far: the zoom stays
+        tap(pg, '#mm-band ' + act)
+        settle(pg)
+        assert pg.evaluate('map.getZoom()') == 8, act
+        assert_centred(pg, 'CAESAR', i)
+    record('recentre_1280x800', {'views': seen, 'zoomed_out_to': out})
 
 
 def test_a_theatre_without_projection_is_refused(pages, tmp_path):
