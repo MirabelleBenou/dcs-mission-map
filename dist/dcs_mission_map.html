@@ -3497,6 +3497,9 @@ body.mm-vol:not(.mm-jour) .leaflet-container:has(.mm-thr-seen) #rp-thr .thr-sw.f
 body.mm-vol:not(.mm-jour) #rp-thr .thr-sw.det { border-color: var(--mm-n-draw); }
 body.mm-vol:not(.mm-jour) #rp-thr .thr-sw.zone { background: repeating-linear-gradient(135deg, var(--mm-n-draw) 0 1.5px, transparent 1.5px 4.5px); }
 
+/* under 620 px the field of the search has no room beside Read, Draw and Ruler: it opens under them (flight mode has its own places, above) */
+@media (max-width: 619.98px) { body:not(.mm-vol) .sr-panel { top: 54px !important; } }
+
 </style>
 </head>
 <body data-theme="cw-nato" data-profile="mission-map">
@@ -24397,7 +24400,7 @@ e)}finally{URL.revokeObjectURL(e)}}else globalThis.eval(n)}var dC=class{construc
 </script>
 
 <script data-profile-add="js">
-window.MM_BUILD = Object.freeze({ version: "MM-V1.2.1+10", dev: 10 });
+window.MM_BUILD = Object.freeze({ version: "MM-V1.2.1+11", dev: 11 });
 window.MM_BUILD_MARK = function (el) { el.setAttribute("data-dev-build", ""); };
 
 window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMzYwIiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjM2MCI+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTc4IiBmaWxsPSIjQzlBNjRBIi8+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTUyIiBmaWxsPSIjMjYzODVGIi8+CjxnIGZpbGw9IiNDOUE2NEEiPjxwYXRoIGQ9Ik0xMzQuMCwxNjkuMCBRODYuNywxNDMuNiAzOS41LDE3MS4zIFE4Ni43LDE4OS4yIDEzNC4wLDE5OS40IFoiLz48cGF0aCBkPSJNMTM0LjAsMTk1LjAgUTEwMS4xLDE4My44IDY4LjIsMjE0LjYgUTEwMS4xLDIxOS44IDEzNC4wLDIxOS4wIFoiLz48cGF0aCBkPSJNMjI2LjAsMTY5LjAgUTI3My4zLDE0My42IDMyMC41LDE3MS4zIFEyNzMuMywxODkuMiAyMjYuMCwxOTkuNCBaIi8+PHBhdGggZD0iTTIyNi4wLDE5NS4wIFEyNTguOSwxODMuOCAyOTEuOCwyMTQuNiBRMjU4LjksMjE5LjggMjI2LjAsMjE5LjAgWiIvPjwvZz4KPHBhdGggZD0iTTE4MC4wMCw5Ni4wMCBMMTk4LjgxLDE1MC4xMSBMMjU2LjA4LDE1MS4yOCBMMjEwLjQzLDE4NS44OSBMMjI3LjAyLDI0MC43MiBMMTgwLjAwLDIwOC4wMCBMMTMyLjk4LDI0MC43MiBMMTQ5LjU3LDE4NS44OSBMMTAzLjkyLDE1MS4yOCBMMTYxLjE5LDE1MC4xMSBaIiBmaWxsPSIjQzlBNjRBIiBzdHJva2U9IiMyNjM4NUYiIHN0cm9rZS13aWR0aD0iMTAiIHBhaW50LW9yZGVyPSJzdHJva2UiLz4KPC9zdmc+Cg==" });
@@ -24414,7 +24417,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     ['#5a4632', '8 3 8 9'], ['#2f5f5f', '10 4 2.5 4 2.5 4'], ['#9a3d00', '5 4'], ['#6b2f8f', '16 4 2.5 4 2.5 4']];
   /* my flight and the outline (casing, rim of the points, letter), by day and at night; the other flights at night. Red and blue by day are left to the coalitions */
   /* leg: the dashes and the ring of the current leg. At night every ink is a token of the night, the same as the --mm-n-* variables of mm.css (edge is --mm-n-bg) */
-  const DAY = { mine: '#1a1a1a', edge: '#f4ecd8', leg: '#ffe08a' };
+  const DAY = { mine: '#1a1a1a', edge: '#f4ecd8', leg: '#ffe08a', lead: '#1f1c16' };
   const NIGHT = { mine: '#ff3a1a', other: '#b8462a', edge: '#0d0806', label: '#d84a2c', grid: '#2a130d', coast: '#a23e25' };
   const MAX_ITEMS = 30;                 // packages and opened layers together
   const ARM_MS = 3000;                  // the second touch of Remove must come within this
@@ -24583,7 +24586,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     hide: new Set(),       // the lines of the flight board that are hidden (FLINES)
     arm: null,             // { id, until }: a Remove waiting for its second touch
     lyr: [],               // the Leaflet groups drawn for the flights
-    dep: { squares: [], labels: [] },      // what stands at the departures, to be laid out: the letter squares and the departure labels
+    dep: { squares: [], labels: [], dots: [], tracks: [] },      // what is laid out in screen pixels: the letter squares and the labels of the points; the points and the tracks they keep clear of
     leg: null,             // the highlighted leg and the ring on the next point
     wake: null, wakeOn: false, wakeBusy: false, wakeMsg: null, wakeTimer: 0,
     ready: false,          // what the page keeps may be written: the device settings have been read (in the shared mode, once the first list is in)
@@ -25055,7 +25058,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
   function clearDraw() {
     ST.lyr.forEach(function (g) { RPMM.map().removeLayer(g); });
     ST.lyr = [];
-    ST.dep = { squares: [], labels: [] };
+    ST.dep = { squares: [], labels: [], dots: [], tracks: [] };
     if (ST.leg) { RPMM.map().removeLayer(ST.leg); ST.leg = null; }
   }
   function tag(layer, key, i) {
@@ -25073,6 +25076,10 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     const night = isNight(), my = ST.vol && ST.mine ? flightOf(ST.mine) : null;
     const leg = my && !my.noRoute && my.ll[ST.next - 1] && my.ll[ST.next] ? [my.ll[ST.next - 1], my.ll[ST.next]] : null;
     let own = null;
+    /* the thin lines that tie a label standing away to its point: their own pane, under the tracks and the points */
+    if (!ST.leadSvg) { RPMM.map().createPane('mm-leads').style.zIndex = 399; ST.leadSvg = L.svg({ pane: 'mm-leads' }); }
+    ST.dep.leads = L.layerGroup().addTo(RPMM.map());
+    ST.lyr.push(ST.dep.leads);
     shownFlights().forEach(function (f) {
       if (f.noRoute || isHidden(f)) return;
       const g = L.layerGroup(), mine = f.key === ST.mine, m = markOf(f, night), tagged = [];
@@ -25095,10 +25102,12 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
         cm.on('click', function (ev) { if (!ST.vol) return; L.DomEvent.stop(ev); ST.sel = { key: f.key, i: i }; ST.cfg = false; ST.picking = false; ST.bopen = true; renderVol('seen'); });
         cm.addTo(g);
         tagged.push([cm, i]);
+        ST.dep.dots.push({ ll: f.ll[i], r: isSel ? 12 : (mine ? 7 : 5) });       // radius and half the rim, rounded up
         if (!first || !(!ST.vol || mine)) return;
         const tip = L.tooltip({ permanent: true, direction: 'right', offset: [8, 0], className: 'mm-lbl' + (i === 0 ? ' mk-dep' : '') }).setLatLng(f.ll[i])
-          .setContent((i === 0 ? letterHtml(m, 'mk-in') + mmEsc(f.name) + ' · ' : '') + mmEsc(q.name) + (ST.vol || mine ? '<em>' + seen[k].join(' · ') + '</em>' : '')).addTo(g);
-        if (i === 0) ST.dep.labels.push({ tip: tip, ll: f.ll[0] });
+          .setContent((i === 0 ? letterHtml(m, 'mk-in') + mmEsc(short(f.name)) + ' · ' : '') + mmEsc(short(q.name)) + (ST.vol || mine ? '<em>' + seen[k].join(' · ') + '</em>' : '')).addTo(g);
+        const next = !!leg && mine && f.ll[i][0] === leg[1][0] && f.ll[i][1] === leg[1][1];
+        ST.dep.labels.push({ tip: tip, ll: f.ll[i], mine: mine, dep: i === 0, next: next });
       });
       /* a flight without its departure label (not mine, in flight mode) has its letter square at the departure */
       if (ST.vol && !mine) {
@@ -25106,6 +25115,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
         tagged.push([square, null]);
         ST.dep.squares.push({ marker: square, ll: f.ll });
       }
+      ST.dep.tracks.push({ ll: f.ll, half: m.casing / 2 });
       g.addTo(RPMM.map());
       tagged.forEach(function (t) { tag(t[0], f.key, t[1]); });
       ST.lyr.push(g);
@@ -25114,17 +25124,19 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     /* my flight above all the others, whatever the order the files were opened in: moved up once drawn, so that the departures keep their layout */
     if (own) own.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
     if (leg) {
+      ST.dep.tracks.push({ ll: leg, half: 5.5 });
+      ST.dep.dots.push({ ll: leg[1], r: 15 });       // the ring of the next point
       ST.leg = L.layerGroup(night ? [] : [L.polyline(leg, { color: DAY.leg, weight: 3, opacity: 1, dashArray: '2 8', interactive: false, className: 'mm-leg' })]).addTo(RPMM.map());
       L.circleMarker(leg[1], { radius: 13, color: night ? NIGHT.mine : DAY.leg, weight: 3, fill: false, interactive: false, className: 'mm-next-ring' }).addTo(ST.leg);
     }
     layoutDepartures();
   }
-  /* the departures, laid out in screen pixels (again at each zoom): flights that leave from the same airfield never cover each other.
-     A letter square stands behind the first point, in the axis of the first leg, as far back as needed; then the departure labels go one under the other, clear of the squares */
-  const SQUARE = 20, SQUARE_BACK = 18, SQUARE_GAP = 5, LABEL_GAP = 3, LABEL_LEFT = 14;       // LABEL_LEFT: the offset of the tooltip and its margin
+  /* laid out in screen pixels (again at each change of view): flights that leave from the same airfield never cover each other.
+     A letter square stands behind the first point, in the axis of the first leg, as far back as needed; then the labels of the points, clear of the squares */
+  const SQUARE = 20, SQUARE_BACK = 18, SQUARE_GAP = 5, LABEL_GAP = 3;
+  function hitBox(list, b, gap) { return list.find(function (t) { return b.left < t.right + gap && b.right > t.left - gap && b.top < t.bottom + gap && b.bottom > t.top - gap; }); }
   function layoutDepartures() {
     const map = RPMM.map(), taken = [];
-    const hit = function (b, gap) { return taken.find(function (t) { return b.left < t.right + gap && b.right > t.left - gap && b.top < t.bottom + gap && b.bottom > t.top - gap; }); };
     const box = function (left, top, w, h) { return { left: left, top: top, right: left + w, bottom: top + h }; };
     ST.dep.squares.forEach(function (s) {
       const P = s.ll.map(function (x) { return map.latLngToContainerPoint(x); });
@@ -25137,7 +25149,7 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       for (;;) {
         anchor = [Math.round(SQUARE / 2 - ux * d), Math.round(SQUARE / 2 - uy * d)];
         b = box(P[0].x - anchor[0], P[0].y - anchor[1], SQUARE, SQUARE);
-        if (!hit(b, SQUARE_GAP)) break;
+        if (!hitBox(taken, b, SQUARE_GAP)) break;
         d++;
       }
       taken.push(b);
@@ -25145,15 +25157,105 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
       icon.options.iconAnchor = anchor;
       s.marker.setIcon(icon);
     });
+    placeLabels(taken);
+    ST.view = viewKey();
+  }
+  /* what the layout depends on: the zoom, the size of the map and where it stands */
+  function viewKey() { const map = RPMM.map(), s = map.getSize(), o = map.latLngToContainerPoint([0, 0]); return [map.getZoom(), s.x, s.y, o.x, o.y].join(); }
+  function onView() { if (viewKey() !== ST.view) layoutDepartures(); }       // once for each change of view, whichever events say it
+  function short(t) { const c = Array.from(String(t == null ? '' : t)); return c.length > 16 ? c.slice(0, 15).join('').trimEnd() + '…' : c.join(''); }
+  /* the length of the segment a-b that lies inside the rectangle */
+  function lengthInside(a, b, r) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    let t0 = 0, t1 = 1;
+    for (const [p, q] of [[-dx, a.x - r.left], [dx, r.right - a.x], [-dy, a.y - r.top], [dy, r.bottom - a.y]]) {
+      if (!p) { if (q < 0) return 0; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p);
+    }
+    return t1 > t0 ? (t1 - t0) * Math.hypot(dx, dy) : 0;
+  }
+  /* each label at the first free place around its point: the next point, then my other points, the departures, the points of the others. Free: CLEAR px from the labels already
+     placed, the letter squares, the points and the tracks, and whole inside the map. With no free place, a departure goes down under the labels already placed, a label of mine takes
+     the least covered place, any other one waits for a closer zoom. taken: the letter squares, then each label as it is placed */
+  const CLEAR = 2;
+  function placeLabels(taken) {
+    const map = RPMM.map(), size = map.getSize(), at = function (ll) { return map.latLngToContainerPoint(ll); };
+    const dots = ST.dep.dots.map(function (d) { const q = at(d.ll); return { x: q.x, y: q.y, left: q.x - d.r, top: q.y - d.r, right: q.x + d.r, bottom: q.y + d.r }; });
+    const segs = [];
+    ST.dep.tracks.forEach(function (t) {
+      const P = t.ll.map(at), m = t.half;
+      for (let k = 1; k < P.length; k++) {
+        const a = P[k - 1], b = P[k];
+        segs.push({ a: a, b: b, half: m, around: { left: Math.min(a.x, b.x) - m, top: Math.min(a.y, b.y) - m, right: Math.max(a.x, b.x) + m, bottom: Math.max(a.y, b.y) + m } });
+      }
+    });
+    /* every size is read before the first label moves */
+    const items = [];
     ST.dep.labels.forEach(function (l) {
       const el = l.tip.getElement();
       if (!el) return;
-      const p = map.latLngToContainerPoint(l.ll), w = el.offsetWidth, h = el.offsetHeight, top = p.y - h / 2;
-      let dy = 0, b, t;
-      while ((t = hit((b = box(p.x + LABEL_LEFT, top + dy, w, h)), LABEL_GAP - 1))) dy = Math.ceil(t.bottom + LABEL_GAP - top);
-      taken.push(b);
-      l.tip.options.offset = L.point(8, dy);
-      l.tip.update();
+      const p = at(l.ll), h = el.offsetHeight;
+      items.push({ l: l, el: el, p: p, w: Math.ceil(el.getBoundingClientRect().width), h: h, half: Math.round(h / 2),
+        out: p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y, rank: l.next ? 0 : l.mine ? 1 : l.dep ? 2 : 3 });
+    });
+    const boxAt = function (it, dx, dy) { return { left: it.p.x + dx, top: it.p.y + dy, right: it.p.x + dx + it.w, bottom: it.p.y + dy + it.h }; };
+    const area = function (g, o) { const w = Math.min(g.right, o.right) - Math.max(g.left, o.left), h = Math.min(g.bottom, o.bottom) - Math.max(g.top, o.top); return w > 0 && h > 0 ? w * h : 0; };
+    /* how much of the box is covered; the count stops as soon as it reaches "enough" */
+    const cost = function (c, near, enough) {
+      const g = { left: c.left - CLEAR, top: c.top - CLEAR, right: c.right + CLEAR, bottom: c.bottom + CLEAR };
+      let a = ((c.right - c.left) * (c.bottom - c.top) - area(c, { left: 0, top: 0, right: size.x, bottom: size.y })) * 4;
+      for (let i = 0; i < near.taken.length && a < enough; i++) a += area(g, near.taken[i]) * 3;
+      for (let i = 0; i < near.dots.length && a < enough; i++) a += area(g, near.dots[i]) * 2;
+      for (let i = 0; i < near.segs.length && a < enough; i++) {
+        const s = near.segs[i];
+        if (area(g, s.around)) a += lengthInside(s.a, s.b, { left: g.left - s.half, top: g.top - s.half, right: g.right + s.half, bottom: g.bottom + s.half }) * 6;
+      }
+      return a;
+    };
+    const put = function (it, c) {
+      taken.push(c);
+      const o = L.point(c.left - it.p.x - 6, c.top - it.p.y + it.half), tip = it.l.tip;       // 6: the margin of a tooltip that opens to the right
+      if (o.equals(L.point(tip.options.offset))) return;
+      tip.options.offset = o;
+      tip._updatePosition();       // the place alone: update() would write the content again, and measure it, for each label
+    };
+    /* a departure goes down, one label at a time, until it covers none */
+    const down = function (it, dx) {
+      let dy = -it.half, c, t;
+      while ((t = hitBox(taken, (c = boxAt(it, dx, dy)), LABEL_GAP - 1))) dy = Math.ceil(t.bottom + LABEL_GAP - it.p.y);
+      put(it, c);
+    };
+    const hide = function (it) { it.el.style.visibility = 'hidden'; };
+    ST.dep.leads.clearLayers();
+    items.forEach(function (it) { it.el.style.visibility = ''; });
+    /* a point out of the map keeps its label beside it, and the others keep clear of it */
+    items.filter(function (it) { return it.out; }).forEach(function (it) {
+      if (it.l.dep) { down(it, 14); return; }
+      const c = boxAt(it, 14, -it.half);
+      if (!it.l.mine && hitBox(taken, c, CLEAR)) hide(it); else put(it, c);
+    });
+    items.filter(function (it) { return !it.out; }).sort(function (a, b) { return a.rank - b.rank; }).forEach(function (it) {
+      const w = it.w, h = it.h, mid = Math.round(w / 2), D = it.l.next ? 18 : 12;
+      let best = null, least = Infinity, ring = 0;
+      /* only what its places can touch; its own point is at its distance. A label of mine that is not a departure compares the covers, for the others a place is free or not */
+      const far = D + 34 + CLEAR, reach = { left: it.p.x - far - w, top: it.p.y - far - h, right: it.p.x + far + w, bottom: it.p.y + far + h };
+      const touches = function (o) { return area(reach, o) > 0; };
+      const near = { taken: taken.filter(touches), dots: dots.filter(function (o) { return (o.x !== it.p.x || o.y !== it.p.y) && touches(o); }), segs: segs.filter(function (o) { return touches(o.around); }) };
+      const compares = it.l.mine && !it.l.dep;
+      [D, D + 16, D + 34].some(function (d, n) {
+        return [[d, -it.half], [-d - w, -it.half], [4, -d - h], [-4 - w, -d - h], [4, d], [-4 - w, d], [-mid, -d - h], [-mid, d]].some(function (o) {
+          const c = boxAt(it, o[0], o[1]), a = cost(c, near, compares ? least : 0.001);
+          if (a < least) { least = a; best = c; ring = n; }
+          return a === 0;
+        });
+      });
+      if (least > 0 && it.l.dep) { down(it, it.p.x + D + w > size.x && it.p.x - D - w >= 0 ? -D - w : D); return; }
+      if (least > 0 && !it.l.mine) { hide(it); return; }
+      put(it, best);
+      if (ring) {
+        const q = L.point(Math.min(Math.max(it.p.x, best.left), best.right), Math.min(Math.max(it.p.y, best.top), best.bottom));
+        L.polyline([it.l.ll, map.containerPointToLatLng(q)], { pane: 'mm-leads', renderer: ST.leadSvg, color: isNight() ? NIGHT.mine : DAY.lead, weight: 1, opacity: 0.75,
+          interactive: false, className: 'mm-lead' }).addTo(ST.dep.leads);
+      }
     });
   }
   function fitAll() {
@@ -26650,7 +26752,8 @@ window.MM_BRAND = Object.freeze({ picto: "data:image/svg+xml;base64,PHN2ZyB4bWxu
     });
     window.addEventListener('focus', onTheatre);
     coBubble();
-    RPMM.map().on('zoomend resize', layoutDepartures);
+    RPMM.map().on('zoomend moveend resize', onView);
+    if (document.fonts) document.fonts.addEventListener('loadingdone', layoutDepartures);       // the labels change size when their font arrives
     /* the mode is decided once, here, before restore(): a page that is not served by the Ready Room at its address, or asked to stay local, is local at once (no request at all);
        otherwise /api/me decides, and the panel shows neither package nor layer until it has */
     const cand = shareCandidate();

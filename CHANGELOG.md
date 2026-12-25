@@ -25,7 +25,8 @@ Between two releases, the hosted version shows its build number at the bottom of
 **The flights on the map**
 - Your flight is drawn in black ink on a cream outline. Each other flight has its own colour, line pattern and letter, on the map, in the legend and on the flight board; red and blue are left to the coalitions. In a shared mission, a flight has the same letter for everyone.
 - Your flight is always drawn above the others.
-- Flights that leave from the same airfield have their labels one under the other.
+- The labels of the points no longer cover each other, nor the routes: each one takes the first free place around its point, inside the screen, and a thin line ties it to its point when it stands further away. Your flight comes first, then the departures; the name of a point of another flight waits for a closer zoom when there is no room. Names are cut at 16 characters.
+- On a phone, the search opens under *Read*, *Draw* and *Ruler*, no longer behind them.
 
 **The threats**
 - The fire range of a threat is hatched, by day as at night. With Relief, only the ground where it sees you at the checked height is hatched, and the fire range keeps its outline. What only a radar sees, out of any fire range, is tinted without hatching. Detection stays a dashed circle, without hatching; a radar, which does not fire, is dashed too.

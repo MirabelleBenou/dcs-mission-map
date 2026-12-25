@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 import _banc
-from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, assert_centred, board, check_no_board, check_places, flights, free_area, on_screen, open_files, real_keys, record, reload,
+from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, assert_centred, board, check_no_board, check_places, flights, free_area, on_screen, open_files, press, real_keys, record, reload,
                    resized, rp_tplus, sample_flights, serve_relief, set_open, settle, tap, toast, traces, wait_idle, top_settled)
 
 # the marks of the Route Planner (routeMark) by rank: [colour, dash pattern]; test_marks_of_ten_flights compares them with the page's own routeMark
@@ -1213,6 +1213,78 @@ def test_marks_of_ten_flights(pages, size, tmp_path):
         assert got == {'n': 9, 'close': []}, (z, got)
         assert overlaps(pg, '.mk-sq, .mm-lbl.mk-dep', 2) == {'n': 10, 'close': []}, z
     record('marks_%dx%d' % (w, h), {'letters': letters, 'marks': want})
+
+
+# ---------------------------------------------------------------- the labels of the points, the search on a narrow screen
+
+# every label of a point: its text, whether it is shown, mine (it carries the times), its box in the map, whether its point is 60 px or more inside the map
+LABELS = """() => { const size = map.getSize(), box = map.getContainer().getBoundingClientRect(), out = [];
+  map.eachLayer(l => { const e = l instanceof L.Tooltip && l.getElement();
+    if (!e || !e.classList.contains('mm-lbl')) return;
+    const r = e.getBoundingClientRect(), p = map.latLngToContainerPoint(l.getLatLng());
+    out.push({ t: e.textContent, mine: !!e.querySelector('em'), shown: getComputedStyle(e).visibility !== 'hidden', r: [r.left - box.left, r.top - box.top, r.right - box.left, r.bottom - box.top],
+      far: p.x >= 60 && p.y >= 60 && p.x <= size.x - 60 && p.y <= size.y - 60 }); });
+  return { w: size.x, h: size.y, labels: out }; }"""
+
+
+def check_labels(pg, where):
+    """No shown label over another; whole in the map when its point is well inside; all of mine shown."""
+    got = pg.evaluate(LABELS)
+    w, h = got['w'], got['h']
+    seen = [a for a in got['labels'] if a['shown'] and a['r'][2] > 0 and a['r'][3] > 0 and a['r'][0] < w and a['r'][1] < h]
+    over = [(a['t'], b['t']) for i, a in enumerate(seen) for b in seen[i + 1:]
+            if a['r'][0] < b['r'][2] and b['r'][0] < a['r'][2] and a['r'][1] < b['r'][3] and b['r'][1] < a['r'][3]]
+    assert not over, (where, over)
+    out = [a for a in got['labels'] if a['shown'] and a['far'] and not (a['r'][0] >= 0 and a['r'][1] >= 0 and a['r'][2] <= w and a['r'][3] <= h)]
+    assert not out, (where, out, w, h)
+    assert [a for a in got['labels'] if a['mine']] and all(a['shown'] for a in got['labels'] if a['mine']), (where, got['labels'])
+    return got['labels']
+
+
+def test_the_labels_of_the_points_keep_clear_of_each_other(pages, size, tmp_path):
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    d = json.loads((SAMPLES / 'package_caesar.json').read_text(encoding='utf-8'))
+    points = d['flights'][0]['route']['points']
+    points[sorted(points, key=int)[1]]['name'] = 'ABCDEFGHIJKLMNOPQRST'
+    long_name = tmp_path / 'long.json'
+    long_name.write_text(json.dumps(d), encoding='utf-8')
+    open_files(pg, [long_name, 'package_sokol_grach.json'])
+    tap(pg, row('CAESAR') + ' [data-mm=star]')
+    counts = {}
+    for vol in (False, True):
+        if vol:
+            tap(pg, '#mm-vol')
+        settle(pg)
+        zoom, centre = pg.evaluate('map.getZoom()'), pg.evaluate('map.getCenter()')
+        for z in (zoom - 1, zoom, zoom + 2):
+            view = 'a => map.setView(a[0], a[1], { animate: false })'
+            pg.evaluate(view, [centre, z])
+            first = check_labels(pg, (vol, z))
+            pg.evaluate(view, [centre, z + 1])
+            pg.evaluate(view, [centre, z])
+            places = lambda labels: [(a['t'], a['shown'], a['r'] if a['shown'] else None) for a in labels]
+            assert places(pg.evaluate(LABELS)['labels']) == places(first), (vol, z)          # the same view, the same places
+            texts = [a['t'] for a in first]
+            assert any('ABCDEFGHIJKLMNO…' in t for t in texts) and not any('ABCDEFGHIJKLMNOP' in t for t in texts), texts
+            counts['%s %d' % ('flight' if vol else 'ground', z)] = [sum(a['shown'] for a in first), len(first)]
+        pg.evaluate('a => map.setView(a[0], a[1], { animate: false })', [centre, zoom])
+    record('labels_%dx%d' % (w, h), counts)
+
+
+def test_the_search_opens_clear_of_the_modes(pages, size):
+    w, h, touch = size
+    pg = pages(w, h, touch)
+    open_files(pg, ['package_caesar.json'])
+    press(pg, '.rp-search-btn')
+    pg.wait_for_selector('#sr-panel', state='visible')
+    pg.fill('#sr-in', 'pa')
+    settle(pg)
+    boxes = pg.evaluate("['#sr-in', '#sr-x', '#tapmode'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })")
+    tm = boxes[2]
+    for a in boxes[:2]:
+        assert a[2] > a[0] and a[0] >= 0 and a[2] <= w, boxes
+        assert not (a[0] < tm[2] and tm[0] < a[2] and a[1] < tm[3] and tm[1] < a[3]), boxes
 
 
 def my_look(pg):

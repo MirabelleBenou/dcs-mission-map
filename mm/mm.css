@@ -463,3 +463,6 @@ body.mm-vol:not(.mm-jour) #rp-thr .thr-sw.fire { border-color: var(--mm-n-draw);
 body.mm-vol:not(.mm-jour) .leaflet-container:has(.mm-thr-seen) #rp-thr .thr-sw.fire { background-image: none; }
 body.mm-vol:not(.mm-jour) #rp-thr .thr-sw.det { border-color: var(--mm-n-draw); }
 body.mm-vol:not(.mm-jour) #rp-thr .thr-sw.zone { background: repeating-linear-gradient(135deg, var(--mm-n-draw) 0 1.5px, transparent 1.5px 4.5px); }
+
+/* under 620 px the field of the search has no room beside Read, Draw and Ruler: it opens under them (flight mode has its own places, above) */
+@media (max-width: 619.98px) { body:not(.mm-vol) .sr-panel { top: 54px !important; } }
