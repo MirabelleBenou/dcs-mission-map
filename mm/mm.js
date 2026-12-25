@@ -21,6 +21,9 @@
   /* the sharing through the Squadron Ready Room: where the page is served, the timings, the theatre of a mission (map_name -> the Route Planner's theatre; a closed table) */
   const SHARE_PATH = '/outils/mission-map/';
   const DRAW_MS = 3000;                 // a drawing goes this long after its last change
+  const BG_MS = 300000;                 // the Battleground layer is asked for again this long after the end of the request before
+  const BG_WAIT_MS = 20000;             // and given up after this
+  const BG_URL = '/api/calques/battleground';
   const RETRY_MS = 15000;               // while the sharing is interrupted, a list this often
   const ME_MS = 8000;                   // /api/me must answer within this, or the page stays local
   const LAYERS_FORMAT = 'dcs-layers-v1';
@@ -41,6 +44,8 @@
       'th.n': 'N°', 'th.pt': 'Point', 'th.alt': 'Alt.', 'th.t': 'T+',
       'm': 'm', 'm.agl': 'm sol',
       'src.drawn': 'dessiné',
+      'bg.name': 'Battleground', 'bg.ro': 'Lecture seule', 'bg.ro.at': 'Lecture seule · à jour à {h}', 'bg.reload': 'Recharger',
+      'bg.ok': 'Battleground à jour ✓', 'bg.err': 'Battleground indisponible\u00a0: le dernier calque reçu reste affiché',
       'import': '+ Ouvrir un paquet ou un calque',
       'readonly': 'Lecture seule : les routes des paquets ne se modifient pas. Le dessin et la règle restent ceux du Route Planner.',
       'charts': 'Charts — {name}',
@@ -83,6 +88,8 @@
       'th.n': 'No.', 'th.pt': 'Point', 'th.alt': 'Alt.', 'th.t': 'T+',
       'm': 'm', 'm.agl': 'm AGL',
       'src.drawn': 'drawn',
+      'bg.name': 'Battleground', 'bg.ro': 'Read-only', 'bg.ro.at': 'Read-only · updated {h}', 'bg.reload': 'Reload',
+      'bg.ok': 'Battleground up to date ✓', 'bg.err': 'Battleground unavailable: the last layer received stays on the map',
       'import': '+ Open a package or a layer',
       'readonly': 'Read-only: the routes of the packages cannot be edited. Drawing and the ruler stay those of the Route Planner.',
       'charts': 'Charts — {name}',
@@ -915,7 +922,7 @@
   function layersSig() {
     return JSON.stringify(RPMM.layers().map(function (l) {
       const it = (l.items || []).find(function (x) { return typeof x.color === 'string'; });
-      return [l.id, l.name, !!l.visible, it ? it.color : null, l.source ? l.source.kind : null, l.source ? l.source.file : null];
+      return [l.id, l.name, !!l.visible, it ? it.color : null, l.source ? l.source.kind : null, l.source ? l.source.file : null, l.source ? l.source.updated : null, l === BG.layer && BG.busy];
     }));
   }
   function panel() {
@@ -965,18 +972,19 @@
     h += '<div class="mm-sec" id="mm-sec-ly"><div class="mm-sec-h">' + mmEsc(tr('sec.ly')) + '<small>' + RPMM.layers().length + '</small></div>';
     const mineL = shared && SH.dr.id && SH.present ? drawnLayers()[0] : null;       // the row of my drawing: the first of my layers
     RPMM.layers().forEach(function (l) {
-      const drawn = l.source && l.source.kind === 'drawn', mine = l === mineL, arm = armed((mine ? 'dr:' : 'ly:') + l.id);
+      const drawn = l.source && l.source.kind === 'drawn', bg = l === BG.layer, name = bg ? tr('bg.name') : l.name, mine = l === mineL, arm = armed((mine ? 'dr:' : 'ly:') + l.id);
       const it = l.items.find(function (x) { return typeof x.color === 'string'; });
       const dep = shared ? SH.layerDep.get(l.id) : null, ren = SH.ren && l === mineL;
-      const eye = ren ? '<span class="mm-no"></span>' : '<span class="mm-fl-b">' + boxHtml('lyeye', 'data-id', l.id, !!l.visible, l.name) + '</span>';
-      const rm = shared ? (mine || (!drawn && dep && dep.peut_retirer)) : !drawn;
-      h += '<div class="mm-pk" data-mm-ly="' + mmEsc(l.id) + '"><div class="mm-fl' + (l.visible ? '' : ' mm-off') + '">' + eye + '<span class="mm-sw" style="background:' + mmEsc(it ? it.color : '#8a1c12') + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(l.name) + '</span><br>' +
+      const eye = ren ? '<span class="mm-no"></span>' : '<span class="mm-fl-b">' + boxHtml('lyeye', 'data-id', l.id, !!l.visible, name) + '</span>';
+      const rm = !bg && (shared ? (mine || (!drawn && dep && dep.peut_retirer)) : !drawn);
+      h += '<div class="mm-pk" data-mm-ly="' + mmEsc(l.id) + '"><div class="mm-fl' + (l.visible ? '' : ' mm-off') + '">' + eye + '<span class="mm-sw" style="background:' + mmEsc(it ? it.color : '#8a1c12') + '"></span><span class="mm-fl-x"><span class="mm-fl-n">' + mmEsc(name) + '</span><br>' +
         (ren ? '<input type="text" id="mm-ren" class="mm-ren-in" maxlength="120" autocomplete="off" spellcheck="false" aria-label="' + mmEsc(tr('share.rename')) + '" value="' + mmEsc(SH.ren.value) + '">'
-          : '<span class="mm-fl-t">' + mmEsc(drawn ? (l === mineL ? SH.dr.nom : tr('src.drawn')) : l.source.file) + '</span>') +
+          : '<span class="mm-fl-t">' + mmEsc(bg ? bgLine(l) : drawn ? (l === mineL ? SH.dr.nom : tr('src.drawn')) : l.source.file) + '</span>') +
         '</span><span class="mm-fl-b">' +
         (ren ? '<button type="button" data-mm="ren-ok" title="OK" aria-label="OK">✓</button><button type="button" data-mm="ren-no" title="' + mmEsc(tr('f.close')) + '" aria-label="' + mmEsc(tr('f.close')) + '">✕</button>'
           : (l === mineL ? '<button type="button" class="mm-ren-bt mm-mg" data-mm="rename">' + mmEsc(tr('share.rename')) + '</button>' : '') +
             (rm ? '<button type="button" class="mm-ly-rm mm-mg ' + (arm ? 'arm' : '') + '" data-mm="' + (mine ? 'drrm' : 'lyrm') + '" data-id="' + mmEsc(l.id) + '">' + mmEsc(tr(arm ? 'act.confirm' : 'act.remove')) + '</button>' : '')) +
+        (bg ? '<button type="button" class="mm-bg-re" data-mm="bgre" title="' + mmEsc(tr('bg.reload')) + '" aria-label="' + mmEsc(tr('bg.reload')) + '" aria-disabled="' + BG.busy + '">⟳</button>' : '') +
         '</span></div></div>';
     });
     h += '</div>' + (shared && !SH.present ? '<p class="mm-note mm-maybe">' + mmEsc(tr('share.maybe')) + '</p>'
@@ -1619,6 +1627,61 @@
     } catch (e) { lost('net'); }
   }
 
+  /* -- the Battleground layer of the server: read-only, held here and in the list of layers, never written on the device nor deposited. Asked for only once the page knows it may (bgStart) -- */
+  const BG = { layer: null, sig: '', busy: false, on: false, started: false, at: 0, timer: 0 };
+  function bgList() { return BG.layer ? [BG.layer] : []; }
+  function bgLine(l) {
+    const d = parseIso(l.source.updated);
+    if (!d) return tr('bg.ro');
+    const day = d.toDateString() === new Date().toDateString() ? '' : d.getDate() + ' ' + (MONTHS[RPMM.lang()] || MONTHS.fr)[d.getMonth()] + ' ';
+    return tr('bg.ro.at', { h: day + timeTxt(d) });
+  }
+  function bgStart() {
+    if (BG.started) return;
+    BG.started = BG.on = true;
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - BG.at >= BG_MS) bgLoad(false); });
+    bgLoad(false);
+  }
+  function bgStop() { BG.on = false; clearTimeout(BG.timer); }
+  /* the layer received (null: the server has none) takes the place of the one before, at the head of the list; the same objects change the time of its line only, without drawing the map again */
+  function bgPut(l, sig) {
+    const ls = RPMM.layers(), old = BG.layer;
+    if (!l && !old) return;
+    if (l && old) {
+      l.visible = old.visible;
+      if (sig === BG.sig && ls.indexOf(old) >= 0 && ls.every(function (x) { return x === old || !x.source || x.source.kind !== 'battleground'; })) { old.source.updated = l.source.updated; return; }
+    }
+    /* the one of the server replaces any Battleground layer opened from a file */
+    for (let k = ls.length - 1; k >= 0; k--) if (ls[k] === old || (l && ls[k].source && ls[k].source.kind === 'battleground')) ls.splice(k, 1);
+    BG.layer = l; BG.sig = sig;
+    if (l) ls.unshift(l);
+    RPMM.layersChanged(); panel();
+  }
+  /* one request at a time; `said`: asked by its button, which tells the outcome */
+  async function bgLoad(said) {
+    if (!BG.on || BG.busy || (!said && document.visibilityState === 'hidden')) return;
+    BG.busy = true; clearTimeout(BG.timer);
+    if (BG.layer) panel();
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const wait = setTimeout(function () { if (ctl) ctl.abort(); }, BG_WAIT_MS);
+    let ok = false;
+    try {
+      const r = await fetch(BG_URL, { credentials: 'same-origin', signal: ctl ? ctl.signal : undefined });
+      if (r.status === 404) { ok = true; if (BG.on) bgPut(null, ''); }
+      else if (r.status === 401 || r.status === 403) { if (!BG.layer) bgStop(); }
+      else if (r.status === 200) {
+        const j = await r.json();
+        const raw = isObj(j) && j.format === LAYERS_FORMAT && Array.isArray(j.layers) ? j.layers.find(function (x) { return isObj(x) && isObj(x.source) && x.source.kind === 'battleground'; }) : null;
+        const l = raw ? RPMM.cfLayer(raw) : null;
+        if (l && BG.on) { ok = true; bgPut(l, JSON.stringify(raw.items)); }
+      }
+    } catch (e) { /* the last layer received stays; the sharing is not said to be interrupted for it */ } finally { clearTimeout(wait); }
+    BG.busy = false; BG.at = Date.now();
+    if (BG.on) BG.timer = setTimeout(function () { bgLoad(false); }, BG_MS);
+    if (BG.layer) panel();
+    if (said && !SH.denied) RPMM.showToast(tr(ok ? 'bg.ok' : 'bg.err'), { type: ok ? 'ok' : 'err' });
+  }
+
   /* -- the lists: one request at a time; a message that comes during one asks for one more after it, and only one -- */
   async function syncList() {
     if (SH.mode !== 'shared' || SH.denied) return;
@@ -1687,6 +1750,7 @@
     if (!isObj(j) || !Array.isArray(j.depots)) { lost('net'); return; }
     if (j.lecteur !== true) { deny(''); return; }
     openStream();                 // the stream is opened for a mission that shows its deposits only (never after a refusal)
+    bgStart();                    // the same for the Battleground layer
     const deps = j.depots.filter(function (d) { return isObj(d) && typeof d.id === 'string' && (d.kind === 'paquet' || d.kind === 'calque'); });
     /* the content of a deposit that is new, or whose sha256 has changed; the others are kept as they are */
     for (let i = 0; i < deps.length; i++) {
@@ -1730,7 +1794,7 @@
     clearTimeout(SH.dr.timer); SH.dr.timer = 0;
     if (SH.es) { try { SH.es.close(); } catch (e) { /* closed */ } SH.es = null; }
     ST.pk = []; SH.cache.clear(); SH.layerDep.clear(); SH.rawIds.clear(); SH.deps = []; SH.sig = '';
-    SH.others = []; SH.snap = [];
+    SH.others = []; SH.snap = []; BG.layer = null; bgStop();
     RPMM.layers().splice(0, RPMM.layers().length); SH.arr = RPMM.layers();
     RPMM.layersChanged();
     pillRender();
@@ -1820,7 +1884,7 @@
       if (gone) { drawn = []; cleared = true; }
     }
     SH.others = others; SH.snap = drawn.slice();
-    RPMM.layers().splice.apply(RPMM.layers(), [0, RPMM.layers().length].concat(others, drawn));
+    RPMM.layers().splice.apply(RPMM.layers(), [0, RPMM.layers().length].concat(bgList(), others, drawn));
     SH.arr = RPMM.layers();
     if (adopted || cleared) { D.fp = drawFp(); D.last = D.fp; }
     const sig = from.join('|');
@@ -1837,7 +1901,7 @@
     SH.guarding = true;
     try {
       const mine = fromPersist ? RPMM.layers().filter(function (l) { return l && l.source && l.source.kind === 'drawn' && SH.others.indexOf(l) < 0; }) : SH.snap;
-      const want = SH.others.concat(mine), have = new Set(RPMM.layers());
+      const want = bgList().concat(SH.others, mine), have = new Set(RPMM.layers());
       SH.arr = RPMM.layers();
       if (fromPersist) { SH.snap = mine; RPMM.layers().forEach(function (l) { if (l && l.id) SH.vis.set(l.id, !!l.visible); }); }       // the eye of the screen is kept from one list to the next
       if (want.length === RPMM.layers().length && want.every(function (l) { return have.has(l); })) return false;
@@ -2058,7 +2122,7 @@
     return [typeof m.titre === 'string' && m.titre ? m.titre : tr('share.title'), dateTxt(d), timeTxt(d)].filter(Boolean).join(' · ');
   }
   function bandHtml() {
-    return '<div class="mm-mission"><b>' + mmEsc(missionHead()) + '</b>' + mmEsc(tr('share.band', { p: ST.pk.length, c: RPMM.layers().length })) + '<br>' + mmEsc(tr('share.all')) +
+    return '<div class="mm-mission"><b>' + mmEsc(missionHead()) + '</b>' + mmEsc(tr('share.band', { p: ST.pk.length, c: RPMM.layers().filter(function (l) { return l !== BG.layer; }).length })) + '<br>' + mmEsc(tr('share.all')) +
       '<span class="mm-mission-bt mm-mg"><button type="button" data-mm="choose">' + mmEsc(tr('share.choose')) + '</button></span></div>';
   }
   function deniedHtml() {
@@ -2150,6 +2214,7 @@
       if (l) { l.visible = !l.visible; window.persistLayers(); window.drawLayers(); panel(); }
       return;
     }
+    if (act === 'bgre') { bgLoad(true); return; }
     if (act === 'vol') { setVol(!ST.vol, true); return; }
     if (act === 'th') { goTheatre(id); return; }
     if (act === 'day') { setDay(!ST.day); return; }
@@ -2351,7 +2416,7 @@
     /* the mode is decided once, here, before restore(): a page that is not served by the Ready Room at its address, or asked to stay local, is local at once (no request at all);
        otherwise /api/me decides, and the panel shows neither package nor layer until it has */
     const cand = shareCandidate();
-    if (!cand) { boot('local'); return; }
+    if (!cand) { boot('local'); if (atShare()) bgStart(); return; }
     installWrappers();       // until the mode is decided they are the Route Planner's own functions
     applyBrand();
     fetchMe().then(function (me) {
