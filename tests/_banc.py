@@ -461,10 +461,10 @@ def board(page):
 
 
 def pick_list(page):
-    """The list of the flights on the board, or None: title, open, rows [{key, name, meta, from}], none (the text when there is no flight)."""
+    """The list of the flights on the board ("Change flight"), or None: title, open, rows [{key, name, meta, from}]."""
     return page.evaluate("""() => { const b = document.getElementById('mm-band');
       if (!document.body.classList.contains('mm-vol') || !b.classList.contains('pick')) return null;
-      return { title: b.querySelector('.bd-t > b').textContent, open: document.body.classList.contains('mm-bopen'), none: (b.querySelector('.bd-no') || {}).textContent || '',
+      return { title: b.querySelector('.bd-t > b').textContent, open: document.body.classList.contains('mm-bopen'),
         rows: [...b.querySelectorAll('button.rw.fl')].map(e => ({ key: e.dataset.key, name: e.querySelector('b').textContent, meta: e.querySelector(':scope > span:not(.mk)').textContent, from: e.querySelector('em').textContent })) }; }""")
 
 
@@ -498,12 +498,21 @@ def check_places(page, side):
 
 
 def free_area(page):
-    """The free part of the map, on the screen: under what stands at the top, left of the two buttons."""
+    """The free part of the map, on the screen: under what stands at the top, the day button included, left of "Recentre" when it is there (the full screen button does not count)."""
     return page.evaluate("""() => { const m = map.getContainer().getBoundingClientRect();
       let top = m.top;
-      for (const id of ['mm-envol', 'mm-shst', 'fallback', 'mm-wake', 'tapmode']) { const e = document.getElementById(id), r = e && e.getBoundingClientRect();
+      for (const id of ['mm-envol', 'mm-shst', 'fallback', 'mm-wake', 'tapmode', 'mm-dayb']) { const e = document.getElementById(id), r = e && e.getBoundingClientRect();
         if (r && r.height && !(id === 'mm-wake' && (!e.textContent || e.classList.contains('gone')))) top = Math.max(top, r.bottom); }
-      return { left: m.left, top, right: Math.min(m.right, document.getElementById('mm-dayb').getBoundingClientRect().left), bottom: m.bottom }; }""")
+      const aim = document.getElementById('mm-aim').getBoundingClientRect();
+      return { left: m.left, top, right: aim.width ? Math.min(m.right, aim.left) : m.right, bottom: m.bottom }; }""")
+
+
+def check_no_board(page):
+    """Flight mode without a flight of my own and without a point touched: the board is neither seen, reached by the keyboard nor read, and the map takes the whole screen."""
+    got = page.evaluate("""() => { const b = document.getElementById('mm-band'), m = document.getElementById('map').getBoundingClientRect(), s = map.getSize();
+      return { vol: document.body.classList.contains('mm-vol'), display: getComputedStyle(b).display, inside: b.children.length, map: [m.left, m.top, m.right, m.bottom], size: [s.x, s.y], screen: [innerWidth, innerHeight] }; }""")
+    w, h = got['screen']
+    assert got['vol'] and got['display'] == 'none' and got['inside'] == 0 and got['size'] == [w, h] and all(abs(a - b) <= 1 for a, b in zip(got['map'], [0, 0, w, h])), got
 
 
 def on_screen(page, flight, i):

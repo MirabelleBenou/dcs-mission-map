@@ -43,10 +43,10 @@ Between two releases, the hosted version shows its build number at the bottom of
 **Flight mode**
 - One flight board takes the place of the strip and of the point card. It stands at the bottom of an upright screen and on the right of a wide one, follows the screen when you turn it, and never covers the map.
 - The board gives the next point, its heading, distance and T+, then MGRS, DISS-15, latitude and longitude, the magnetic variation, and all the points of the flight: touch one to read it, on the board or on the map.
-- *Fold* and *Open* are always at the same place. Folded, the board keeps the next point and its button; on an upright phone, it opens folded.
+- *Fold* and *Open* are always at the same place. Folded, the board keeps the next point and its button. It stays folded or open when you turn the screen; on an upright phone, it starts folded.
 - The ▶ button now says what it does: *POLIS passed*. At each point passed, the map moves to the current leg, on every screen; it zooms out only when the leg does not fit, and never zooms in by itself. The new target button frames the leg.
-- Without a flight of your own, the board asks *Which flight is yours?* and lists them; *Change flight* is behind the settings of the board.
-- Day and night have their button on the map.
+- Without a flight of your own, there is no board and the map takes the whole screen. Touch a point of a route to read it, and *This is my flight* makes that flight yours. *Change flight*, behind the settings of the board, lists them all.
+- Day and night have their button at the top left, under the search.
 - The bar goes away: the map takes the whole screen. An amber tag, *In flight*, shows that the mode is on; touch it to leave. *Open*, *Display*, the theatre, the theme and the language come back with the bar.
 - In a shared mission, a label under the tag says *Shared*, or *Sharing interrupted*. By day, it no longer turns red while sharing works.
 - The full screen button only shows when the browser has left the full screen, to ask for it again.

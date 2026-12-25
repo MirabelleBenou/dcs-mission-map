@@ -45,7 +45,7 @@
       'readonly': 'Lecture seule : les routes des paquets ne se modifient pas. Le dessin et la règle restent ceux du Route Planner.',
       'charts': 'Charts — {name}',
       'bd.name': 'Planchette de vol', 'bd.fold': 'Replier', 'bd.open': 'Ouvrir', 'bd.next': 'Prochain {i}/{n}', 'bd.point': 'Point {i}/{n}', 'bd.prev': 'Précédent', 'bd.passed': '{name} passé', 'bd.pass': 'Passé',
-      'bd.last': 'Dernier point', 'bd.to': 'Prochain : {name}', 'bd.which': 'Quel est ton vol ?', 'bd.none': 'Aucun vol sur ce théâtre', 'bd.change': 'Changer de vol', 'bd.aim': 'Recentrer',
+      'bd.last': 'Dernier point', 'bd.to': 'Prochain\u00a0: {name}', 'bd.which': 'Quel est ton vol\u00a0?', 'bd.mine': 'C\'est mon vol', 'bd.change': 'Changer de vol', 'bd.aim': 'Recentrer',
       'wake.on': 'ÉCRAN GARDÉ ALLUMÉ', 'wake.off': 'ÉCRAN : VEILLE DU SYSTÈME',
       'f.close': 'Fermer', 'f.geo': 'Géographiques', 'f.hdg.t': 'cap vrai', 'f.hdg.m': 'cap mag.', 'f.dist': 'Distance',
       'f.diss': 'DISS-15 · depuis {name}', 'f.north.m': ' · nord mag.', 'f.north.g': ' · nord grille', 'f.t': 'T+', 'f.var': 'Déclinaison',
@@ -87,7 +87,7 @@
       'readonly': 'Read-only: the routes of the packages cannot be edited. Drawing and the ruler stay those of the Route Planner.',
       'charts': 'Charts — {name}',
       'bd.name': 'Flight board', 'bd.fold': 'Fold', 'bd.open': 'Open', 'bd.next': 'Next {i}/{n}', 'bd.point': 'Point {i}/{n}', 'bd.prev': 'Previous', 'bd.passed': '{name} passed', 'bd.pass': 'Passed',
-      'bd.last': 'Last point', 'bd.to': 'Next: {name}', 'bd.which': 'Which flight is yours?', 'bd.none': 'No flight on this theatre', 'bd.change': 'Change flight', 'bd.aim': 'Recentre',
+      'bd.last': 'Last point', 'bd.to': 'Next: {name}', 'bd.which': 'Which flight is yours?', 'bd.mine': 'This is my flight', 'bd.change': 'Change flight', 'bd.aim': 'Recentre',
       'wake.on': 'SCREEN KEPT ON', 'wake.off': 'SCREEN: SYSTEM SLEEP',
       'f.close': 'Close', 'f.geo': 'Lat / long', 'f.hdg.t': 'true hdg', 'f.hdg.m': 'mag. hdg', 'f.dist': 'Distance',
       'f.diss': 'DISS-15 · from {name}', 'f.north.m': ' · mag. north', 'f.north.g': ' · grid north', 'f.t': 'T+', 'f.var': 'Variation',
@@ -167,8 +167,7 @@
     vol: false, next: 1, sel: null, cfg: false, day: false, fs: false,
     side: false, low: false, tall: false, w: 0,       // the shape of the screen as the flight board reads it, and the width it was read at
     sig: '', blurTimer: 0,  // what the content of the board was written for; the reading of the shape waiting after a field lost the focus
-    open2: {},              // the flight board open or folded: { side, up }, from the start of flight mode
-    open3: {},              // the same for the list of the flights, which always starts open
+    bopen: true,            // the flight board open or folded: one state, decided on entering flight mode; turning the screen keeps it
     picking: false,         // the list of the flights asked for by "Change flight", the star kept
     view: '', point: '',    // what the flight board last showed (to keep its scroll)
     see: false,             // the next point is to be brought into sight where the list scrolls by itself
@@ -689,7 +688,7 @@
         const k = q.x + ',' + q.y, first = f.points.findIndex(function (z) { return z.x === q.x && z.y === q.y; }) === i;
         const isSel = ST.vol && ST.sel && ST.sel.key === f.key && ST.sel.i === i;
         const cm = L.circleMarker(f.ll[i], { radius: isSel ? 10 : (mine ? 6 : 4), color: isSel ? (night ? NIGHT.mine : DAY.leg) : m.edge, weight: isSel ? 4 : 1.5, fillColor: m.color, fillOpacity: 1, bubblingMouseEvents: false, interactive: ST.vol, className: 'mm-pt' });
-        cm.on('click', function (ev) { if (!ST.vol) return; L.DomEvent.stop(ev); ST.sel = { key: f.key, i: i }; ST.cfg = false; ST.picking = false; ST.open2[formKey()] = true; renderVol('seen'); });
+        cm.on('click', function (ev) { if (!ST.vol) return; L.DomEvent.stop(ev); ST.sel = { key: f.key, i: i }; ST.cfg = false; ST.picking = false; ST.bopen = true; renderVol('seen'); });
         cm.addTo(g);
         tagged.push([cm, i]);
         if (!first || !(!ST.vol || mine)) return;
@@ -895,7 +894,7 @@
     sun: IC('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'), moon: IC('<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'),
     lines: IC('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'), aim: IC('<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/>'),
     left: IC('<path d="M15 5l-7 7 7 7"/>'), right: IC('<path d="M9 5l7 7-7 7"/>'), up: IC('<path d="M5 15l7-7 7 7"/>'), down: IC('<path d="M5 9l7 7 7-7"/>'),
-    ok: IC('<path d="M4 12.5l5.5 5.5L20 7"/>'), back: IC('<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10"/>')
+    ok: IC('<path d="M4 12.5l5.5 5.5L20 7"/>'), star: IC('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8-5.3-2.8-5.3 2.8 1.1-5.8-4.3-4.1 5.9-.8z"/>'), back: IC('<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10"/>')
   };
   /* the shape of the screen: wider than high puts the board on the right; under 500 px high it is a low one; from 640 px high a column is a tall one. While a text field has the focus and
      the width stays the same, the shape does not change: the virtual keyboard takes height away, and would turn an upright screen into a wide one. A width that changes is a turned screen */
@@ -913,17 +912,6 @@
   }
   /* what the content of the board depends on: while it stays the same, a resize does not write the board anew */
   function formSig() { return [ST.side, ST.low, ST.tall, window.innerWidth >= 400, window.innerWidth >= 720].join(); }
-  /* open or folded, remembered for each shape as long as flight mode lasts; at the start it is open, except upright under 720 px wide.
-     The list of the flights starts open at every size; folding it says nothing of the board of a flight */
-  function states(pick) { return pick ? ST.open3 : ST.open2; }
-  function formKey() { return ST.side ? 'side' : 'up'; }
-  function isOpen(pick) {
-    const k = formKey(), o = states(pick);
-    if (o[k] == null) o[k] = pick || ST.side || window.innerWidth >= 720;
-    return o[k];
-  }
-  /* the board shows the list of the flights: no flight chosen and no point touched, or "Change flight" */
-  function isPick() { return ST.picking || !shown(); }
   /* the point the board shows: the one touched (on the board or on the map), otherwise the next point of my flight */
   function shown() {
     let f = ST.sel ? flightOf(ST.sel.key) : null, i = f ? ST.sel.i : 0;
@@ -945,16 +933,14 @@
     const chevron = ST.side ? (open ? ICON.right : ICON.left) : (open ? ICON.down : ICON.up);
     return btn('fo', 'fo', chevron + '<span>' + mmEsc(tr(open ? 'bd.fold' : 'bd.open')) + '</span>', ' aria-expanded="' + open + '"');
   }
-  /* the flights of the theatre shown that have a route, in the order of the legend; touching one makes it mine (my own again: the point where I was is kept) */
-  function pickHtml(open) {
-    let h = '<div class="bd-h"><div class="bd-t"><b>' + mmEsc(tr('bd.which')) + '</b></div>' + foldButton(open) + '</div>';
-    if (!open) return h;
+  /* "Change flight": the flights of the theatre shown that have a route, in the order of the legend, always open; touching one makes it mine (my own again: the point where I was is kept) */
+  function pickHtml() {
+    let h = '<div class="bd-h"><div class="bd-t"><b>' + mmEsc(tr('bd.which')) + '</b></div>' + foldButton(true) + '</div>';
     const list = shownFlights().filter(function (g) { return !g.noRoute; });
     h += '<div class="bd-b"><div class="bd-r">';
     list.forEach(function (g) {
       h += btn('pick', 'rw fl', sampleHtml(g, isNight(), 'mk') + '<b>' + mmEsc(g.name) + '</b><span>' + mmEsc(g.type ? g.n + '× ' + g.type : g.n + '×') + '</span><em>' + mmEsc(g.points[0].name) + '</em>', ' data-key="' + mmEsc(g.key) + '"');
     });
-    if (!list.length) h += '<p class="bd-no">' + mmEsc(tr('bd.none')) + '</p>';
     return h + '</div></div>';
   }
   /* MGRS, DISS-15, latitude and longitude, variation; the settings replace them by their boxes and by the way back to the list of flights */
@@ -984,14 +970,15 @@
         ' data-i="' + k + '" data-key="' + mmEsc(f.key) + '"' + (k === i ? ' aria-current="true"' : ''));
     }).join('');
   }
-  /* "Previous" and "passed" for the next point; for another point, the way back to it (without a flight of my own: to the list of flights) */
-  function footHtml(isNext, open) {
-    const my = ST.mine ? flightOf(ST.mine) : null;
+  /* "Previous" and "passed" for the next point; for another point, the way back to it. Without a flight of my own: "Close", and "This is my flight", which a folded column leaves out */
+  function footHtml(f, isNext, open) {
+    const my = ST.mine ? flightOf(ST.mine) : null, folded = ST.side && !open;
     if (!isNext) {
-      return my ? btn('nx', 'go', ICON.back + withName('bd.to', my.points[ST.next].name), named(tr('bd.to', { name: my.points[ST.next].name })))
-        : btn('nx', 'go', mmEsc(tr('f.close')));
+      if (my) return btn('nx', 'go', ICON.back + withName('bd.to', my.points[ST.next].name), named(tr('bd.to', { name: my.points[ST.next].name })));
+      if (folded || f.noRoute) return btn('nx', 'go', mmEsc(tr('f.close')));
+      return btn('nx', 'cl', mmEsc(tr('f.close'))) + btn('pick', 'go', ICON.star + '<span class="mm-lb"><span class="w">' + mmEsc(tr('bd.mine')) + '</span></span>', ' data-key="' + mmEsc(f.key) + '"');
     }
-    const name = my.points[ST.next].name, last = ST.next >= my.ll.length - 1, folded = ST.side && !open;
+    const name = my.points[ST.next].name, last = ST.next >= my.ll.length - 1;
     const go = last ? '<span class="mm-lb"><span class="w">' + mmEsc(tr('bd.last')) + '</span></span>' : ICON.ok + (folded ? '<span class="mm-lb"><span class="w">' + mmEsc(tr('bd.pass')) + '</span></span>' : withName('bd.passed', name));
     return btn('prev', 'pv', ICON.left + '<span>' + mmEsc(tr('bd.prev')) + '</span>', named(tr('bd.prev')) + (ST.next <= 1 ? ' disabled' : '')) +
       btn('pass', 'go', go, named(last ? tr('bd.last') : tr('bd.passed', { name: name })) + (last ? ' disabled' : ''));
@@ -1017,7 +1004,7 @@
       h += btn('fg', 'act gear', ICON.lines + '<span>' + mmEsc(tr('f.cfg')) + '</span>', ' aria-pressed="' + ST.cfg + '"');
     }
     h += '</div>' + (open ? '<div class="bd-r">' + routeHtml(f, i) + '</div>' : '') + '</div>';
-    return h + '<div class="bd-f">' + footHtml(isNext, open) + '</div>';
+    return h + '<div class="bd-f">' + footHtml(f, isNext, open) + '</div>';
   }
   /* the two buttons on the map: day or night, and back to the leg in progress (with a chosen flight) */
   function mapButtons() {
@@ -1029,22 +1016,24 @@
   /* the board is written anew at each change; where the inside was scrolled is kept as long as it shows the same thing */
   function band() {
     const b = $('mm-band'), c = document.body.classList;
-    const pick = ST.vol && isPick(), open = ST.vol && isOpen(pick);
-    if (!pick) ST.open3 = {};       // the next list starts open again
+    /* without a flight of my own and without a point touched, flight mode has no board: the map takes the whole screen */
+    if (!ST.mine) ST.picking = false;
+    const pick = ST.vol && ST.picking, sh = ST.vol && !pick ? shown() : null, open = pick || (!!sh && ST.bopen);
+    b.hidden = ST.vol && !pick && !sh;
     c.toggle('mm-side', ST.vol && ST.side); c.toggle('mm-low', ST.vol && ST.low); c.toggle('mm-tall', ST.vol && ST.tall); c.toggle('mm-bopen', open);
     ST.sig = formSig();
     b.setAttribute('aria-label', tr('bd.name'));
     mapButtons();
-    if (!ST.vol) { b.innerHTML = ''; ST.view = ''; return; }
-    const sh = pick ? null : shown(), view = [sh ? sh.f.key : '', ST.cfg, ST.side, open].join('|'), point = sh ? sh.i : '';
+    if (!ST.vol || b.hidden) { b.innerHTML = ''; ST.view = ''; ST.chartAt = null; return; }
+    const view = [sh ? sh.f.key : '', ST.cfg, ST.side, open].join('|'), point = sh ? sh.i : '';
     const scroll = function (s) { const e = b.querySelector(s); return e ? e.scrollTop : 0; };
     /* the list keeps its place; what holds the data comes back to its top when the point shown changes */
     const kept = view !== ST.view ? [] : point === ST.point ? ['.bd-b', '.bd-d', '.bd-r'] : ['.bd-r'];
     const at = kept.map(scroll);
     ST.view = view; ST.point = point;
-    b.classList.toggle('pick', !sh);
-    if (!sh) ST.chartAt = null;
-    b.innerHTML = sh ? pointHtml(sh, open) : pickHtml(open);
+    b.classList.toggle('pick', pick);
+    if (pick) ST.chartAt = null;
+    b.innerHTML = pick ? pickHtml() : pointHtml(sh, open);
     kept.forEach(function (s, k) { const e = b.querySelector(s); if (e) e.scrollTop = at[k]; });
   }
   /* where the list scrolls by itself (a tall column, upright from 720 px), the next point is brought into sight when asked (ST.see): entering flight mode, a point passed, a flight
@@ -1081,16 +1070,16 @@
     });
     return best;
   }
-  /* the free part of the map, in its own pixels: under what stands at the top, left of the two buttons */
+  /* the free part of the map, in its own pixels: under what stands at the top, the day button included, left of "Recentre" when it is there */
   function freeArea() {
     const box = RPMM.map().getContainer().getBoundingClientRect(), wake = $('mm-wake');
     let top = box.top, right = box.right;
-    ['mm-envol', 'mm-shst', 'fallback', 'mm-wake', 'tapmode'].forEach(function (id) {
+    ['mm-envol', 'mm-shst', 'fallback', 'mm-wake', 'tapmode', 'mm-dayb'].forEach(function (id) {
       const e = $(id), r = e ? e.getBoundingClientRect() : null;
       if (!r || !r.height || (e === wake && (!wake.textContent || wake.classList.contains('gone')))) return;
       top = Math.max(top, r.bottom);
     });
-    const b = $('mm-dayb').getBoundingClientRect();
+    const b = $('mm-aim').getBoundingClientRect();
     if (b.width) right = Math.min(right, b.left);
     return { left: 0, top: top - box.top, right: right - box.left, bottom: box.height };
   }
@@ -1139,8 +1128,8 @@
      The map keeps its centre when its size changes, or (keep === false) stays where it is on the screen */
   function bandSize(keep) {
     if (!ST.vol) return;
-    const r = $('mm-band').getBoundingClientRect(), root = document.documentElement.style;
-    if (!r.height) return;       // 0: the board is not shown
+    const b = $('mm-band'), r = b.getBoundingClientRect(), root = document.documentElement.style;
+    if (!r.height && !b.hidden) return;       // not measured yet; hidden (no board), both are 0 and the map takes the screen
     root.setProperty('--mm-band', (ST.side ? 0 : r.height) + 'px');
     root.setProperty('--mm-col', (ST.side ? r.width : 0) + 'px');
     RPMM.map().invalidateSize({ animate: false, pan: keep !== false });
@@ -1338,7 +1327,11 @@
     btn.setAttribute('aria-pressed', String(on));
     fsMark();
     coBarPlace(on);
-    if (on) { ST.sel = null; ST.open2 = {}; ST.open3 = {}; ST.picking = false; ST.see = true; ST.w = 0; shape(); wakeRequest(); }
+    if (on) {
+      ST.sel = null; ST.picking = false; ST.see = true; ST.w = 0; shape();
+      ST.bopen = ST.side || window.innerWidth >= 720;       // folded on an upright screen under 720 px wide, open elsewhere
+      wakeRequest();
+    }
     else wakeRelease();
     RPMM.map().invalidateSize({ animate: false });
     /* after the map has taken its new size about its centre: a change of focus makes the Route Planner resize it from its corner, and the view would creep at each round trip */
@@ -2065,16 +2058,19 @@
     ST.from = t.closest('#mm-band') ? t : null;
     const f = ST.mine ? flightOf(ST.mine) : null;
     if (act === 'fg') { ST.cfg = !ST.cfg; if (!ST.cfg) ST.see = true; renderVol('cfg'); return; }
-    if (act === 'chg') { ST.picking = true; ST.sel = null; ST.cfg = false; ST.open3 = {}; renderVol(null); return; }
+    if (act === 'chg') { ST.picking = true; ST.sel = null; ST.cfg = false; renderVol(null); return; }
     if (act === 'pick') {
       if (ST.mine !== key) { ST.mine = key; ST.hidden.delete(key); ST.next = 1; }
       ST.picking = false; ST.sel = null;
       ST.cfg = false; ST.see = true;
       persist(); panel(); renderVol('fit'); return;
     }
-    if (act === 'fo') { const pick = isPick(); states(pick)[formKey()] = !isOpen(pick); ST.see = true; renderVol('leg'); return; }
+    if (act === 'fo') {
+      /* "Fold" on the list of flights gives up the change: the board of my flight, folded */
+      ST.bopen = !ST.picking && !ST.bopen; ST.picking = false; ST.see = true; renderVol('leg'); return;
+    }
     if (act === 'pt') { ST.sel = { key: key, i: Number(t.dataset.i) }; ST.cfg = false; renderVol('step'); return; }
-    if (act === 'nx') { ST.sel = null; ST.cfg = false; ST.see = true; renderVol('step'); return; }
+    if (act === 'nx') { ST.sel = null; ST.cfg = false; ST.see = true; renderVol(f ? 'step' : 'seen'); return; }       // without a flight the board goes, the map stays where it is
     if (act === 'aim' && f) { ST.sel = null; ST.picking = false; ST.see = true; renderVol('fit'); return; }
     if (act === 'pass' && f) { ST.sel = null; if (ST.next < f.ll.length - 1) ST.next++; ST.see = true; renderVol('step'); return; }
     if (act === 'prev' && f) { ST.sel = null; if (ST.next > 1) ST.next--; ST.see = true; renderVol('step'); return; }
