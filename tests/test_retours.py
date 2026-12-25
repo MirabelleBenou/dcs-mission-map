@@ -1,4 +1,4 @@
-"""The changes of the first try-out (build 2): the theatre of the Route Planner, the themes, the day mode, the lines of the point card, the real full screen.
+"""The changes of the first try-out (build 2): the theatre of the Route Planner, the themes, the day mode, the lines of the flight board, the real full screen.
 
 Same rules as test_mission_map.py: the DOM and what Leaflet drew, never a screenshot; external requests blocked; two sizes (1280 x 800 and 412 x 915 with a finger)
 where a size matters. Every test ends with no console error and no page error (the `pages` fixture). What each test measured goes to MM_BANC (`record`)."""
