@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 import _banc
-from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, assert_centred, board, check_places, flights, free_area, on_screen, open_files, pick_list, real_keys, record, reload,
+from _banc import (DIST, FIVE, PACKAGES, SAMPLES, SIZE_IDS, SIZES, assert_centred, board, check_no_board, check_places, flights, free_area, on_screen, open_files, real_keys, record, reload,
                    resized, rp_tplus, sample_flights, serve_relief, set_open, settle, tap, toast, traces, wait_idle, top_settled)
 
 # the marks of the Route Planner (routeMark) by rank: [colour, dash pattern]; test_marks_of_ten_flights compares them with the page's own routeMark
@@ -595,10 +595,11 @@ def test_flight_mode(pages, size):
     w, h, touch = size
     pg = pages(w, h, touch, init=WAKE)
     open_files(pg, ['package_caesar.json', 'package_sokol_grach.json'])
-    # without my flight: flight mode opens all the same (its board asks which flight is mine), and closes
+    # without my flight: flight mode opens all the same (no board, the map takes the screen), and closes
     tap(pg, '#mm-vol')
     pg.wait_for_function('() => __wake.requests === 1')
-    assert pg.evaluate('document.body.classList.contains("mm-vol")') and pick_list(pg)['title'] == 'Quel est ton vol ?'
+    settle(pg)
+    check_no_board(pg)
     tap(pg, '#mm-vol')
     assert not pg.evaluate('document.body.classList.contains("mm-vol")')
     theatre, cf = sample_flights('package_caesar.json')
@@ -664,7 +665,7 @@ def test_flight_mode(pages, size):
     settle(pg)
     b = board(pg)
     assert b['open'] and b['name'] == 'CAP OUEST' and b['label'][0].startswith('Point 2/') and 'diss' not in b['lines']
-    assert [(x['act'], x['name']) for x in b['foot']] == [('nx', 'Prochain : WP1')]
+    assert [(x['act'], x['name']) for x in b['foot']] == [('nx', 'Prochain\xa0: WP1')]
     theatre2, sg = sample_flights('package_sokol_grach.json')
     assert b['lines']['mgrs'] == 'MGRS' + point_expect(pg, theatre2, sg[0]['points'][2])['mgrs']
     ring = pg.evaluate("[...document.querySelectorAll('.mm-pt')].filter(e => e.getAttribute('stroke') === '#ff3a1a').map(e => [e.getAttribute('data-mm-flight').split('|')[1], e.getAttribute('data-mm-i')])")
@@ -769,7 +770,8 @@ def test_no_flight_left_flight_mode_opens_without_one(pages):
     assert not pg.evaluate('document.body.classList.contains("mm-vol")')
     tap(pg, '#mm-vol')                                                  # no package, no star: the mode opens all the same
     assert pg.evaluate('document.body.classList.contains("mm-vol")')
-    assert pick_list(pg) == {'title': 'Quel est ton vol ?', 'open': True, 'none': 'Aucun vol sur ce théâtre', 'rows': []}
+    settle(pg)
+    check_no_board(pg)
 
 
 # ---------------------------------------------------------------- the two languages
@@ -865,7 +867,8 @@ def test_the_map_ends_at_the_strip_and_my_flight_is_on_top(pages, size):
 
     open_files(pg, PACKAGES)
     tap(pg, '#mm-vol')
-    meets()                                                               # no flight chosen
+    settle(pg)
+    check_no_board(pg)                                                    # no flight chosen: no board, the whole screen
     tap(pg, '#mm-vol')
     tap(pg, row('CAESAR') + ' [data-mm=star]')                            # CAESAR is opened before SOKOL
     tap(pg, '#mm-vol')

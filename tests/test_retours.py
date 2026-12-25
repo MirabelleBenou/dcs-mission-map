@@ -7,7 +7,7 @@ import json
 import pytest
 
 import _banc
-from _banc import (PACKAGES, SIZE_IDS, SIZES, assert_centred, board, check_places, flights, free_area, on_screen, open_files, pick_list, real_keys, record, reload, set_open, settle, tap,
+from _banc import (PACKAGES, SIZE_IDS, SIZES, assert_centred, board, check_no_board, check_places, flights, free_area, on_screen, open_files, pick_list, real_keys, record, reload, set_open, settle, tap,
                    toast, traces, top_settled)
 from test_mission_map import GOOD, WAKE, fl_json, pkg, row
 
@@ -201,8 +201,9 @@ def test_one_star_per_theatre(pages, size):
     tap(pg, row('CAESAR') + ' [data-mm=star]')                              # off: no star left in Syria
     tap(pg, '#mm-vol')
     assert pg.evaluate('document.body.classList.contains("mm-vol")')
-    got = pick_list(pg)
-    assert got['title'] == 'Quel est ton vol ?' and [r['name'] for r in got['rows']] == SYRIA_FLIGHTS, got
+    settle(pg)
+    check_no_board(pg)
+    assert not [f for f in flights(pg) if f['mine']]
     tap(pg, '#mm-vol')
     assert sorted(json.loads(pg.evaluate("localStorage.getItem('mm_mine_v2')"))) == ['Caucasus']
     record('stars_%dx%d' % size[:2], {'stored': stored})
@@ -581,13 +582,11 @@ def in_vol(pg):
 
 
 def no_flight(pg):
-    """Flight mode without a chosen flight: the list of the flights on the board, and what stands on the map."""
-    got = pick_list(pg)
-    assert got is not None, 'the board does not show the list of the flights'
-    got.update(pg.evaluate("""() => { const vis = e => !!e && e.getClientRects().length > 0, day = document.getElementById('mm-dayb');
-      return { day: vis(day), dayAria: day.getAttribute('aria-label'), aim: vis(document.getElementById('mm-aim')), prev: !!document.querySelector('#mm-band [data-mm=prev]'),
-        pass: !!document.querySelector('#mm-band [data-mm=pass]'), fits: [...document.querySelectorAll('#mm-band .bd-t > b, #mm-band .bd-no, #mm-band .rw.fl')].every(c => c.scrollWidth <= c.clientWidth + 1) }; }"""))
-    return got
+    """Flight mode without a chosen flight and without a point touched: no board, the whole screen; what stands on the map."""
+    settle(pg)
+    check_no_board(pg)
+    return pg.evaluate("""() => { const vis = e => !!e && e.getClientRects().length > 0, day = document.getElementById('mm-dayb');
+      return { day: vis(day), dayAria: day.getAttribute('aria-label'), aim: vis(document.getElementById('mm-aim')) }; }""")
 
 
 def point(pg, name, i):
@@ -603,30 +602,26 @@ def test_flight_mode_opens_without_a_star(pages, size):
     pg.wait_for_function('() => __wake.requests === 1')
     empty = no_flight(pg)
     assert in_vol(pg) and not toast(pg) and fs(pg) == [1, 0, True]              # red night, the full screen asked in the touch, the screen kept on
-    assert empty['day'] and empty['dayAria'] == 'Mode jour' and empty['title'] == 'Quel est ton vol ?' and empty['none'] == 'Aucun vol sur ce théâtre' and empty['rows'] == []
-    assert empty['open'] and empty['fits'] and not (empty['prev'] or empty['pass'] or empty['aim'])          # open at every size, so that the question has its answer
+    assert empty['day'] and empty['dayAria'] == 'Mode jour' and not empty['aim']
     assert pg.evaluate("getComputedStyle(document.getElementById('mm-envol')).backgroundColor") == 'rgb(36, 16, 11)'
-    settle(pg)
-    check_places(pg, w > h)
     assert pg.evaluate('document.querySelectorAll(".mm-leg, .mm-next-ring").length') == 0
     tap(pg, '#mm-dayb')                                                         # the day button: day mode, then night again
     assert pg.evaluate('document.body.classList.contains("mm-jour")') and no_flight(pg)['dayAria'] == 'Mode nuit'
     tap(pg, '#mm-dayb')
     pg = reload(pg)                                                             # reloaded in flight mode with no star: it opens again, still without one
-    assert in_vol(pg) and no_flight(pg)['rows'] == []
-    # packages opened, no star: the list of the flights; touching a point opens it on the board
+    assert in_vol(pg) and no_flight(pg)['day']
+    # packages opened, no star: still no board; touching a point opens the board on it
     tap(pg, '#mm-vol')
     assert not in_vol(pg)
     open_files(pg, ['package_caesar.json', 'package_sokol_grach.json'])
     tap(pg, '#mm-vol')
     got = no_flight(pg)
-    assert in_vol(pg) and [r['name'] for r in got['rows']] == ['CAESAR', 'SOKOL', 'GRACH'] and got['none'] == '' and got['day'] and got['fits'] and not (got['prev'] or got['pass'])
-    assert board(pg) is None and len(traces(pg)) == 3
+    assert in_vol(pg) and got['day'] and not got['aim'] and board(pg) is None and len(traces(pg)) == 3
     point(pg, 'CAESAR', 2)
     b = board(pg)
-    assert b['name'] == 'POLIS' and b['label'][0] == 'Point 2/5' and [(x['act'], x['text']) for x in b['foot']] == [('nx', 'Fermer')]
+    assert b['name'] == 'POLIS' and b['label'][0] == 'Point 2/5' and [(x['act'], x['text']) for x in b['foot']] == [('nx', 'Fermer'), ('pick', "C'est mon vol")]
     pg = reload(pg)
-    assert in_vol(pg) and no_flight(pg)['title'] == 'Quel est ton vol ?' and len(traces(pg)) == 3
+    assert in_vol(pg) and no_flight(pg)['day'] and len(traces(pg)) == 3
     # out of flight mode, a star: the board of my next point
     tap(pg, '#mm-vol')
     assert not in_vol(pg)
@@ -640,11 +635,24 @@ def test_flight_mode_opens_without_a_star(pages, size):
 def test_flight_mode_without_a_star_in_english(pages):
     pg = pages(412, 915, True, lang='en-US')
     tap(pg, '#mm-vol')
-    got = no_flight(pg)
-    assert (got['title'], got['none'], got['dayAria']) == ('Which flight is yours?', 'No flight on this theatre', 'Day mode')
+    assert no_flight(pg)['dayAria'] == 'Day mode'
+    tap(pg, '#mm-vol')
+    open_files(pg, ['package_caesar.json'])
+    tap(pg, '#mm-vol')
+    assert no_flight(pg)['dayAria'] == 'Day mode'
+    point(pg, 'CAESAR', 2)
+
+    def feet():
+        return [x['text'] for x in board(pg)['foot']]
+    assert feet() == ['Close', 'This is my flight']
     pg.evaluate("setLang('fr')")
-    got = no_flight(pg)
-    assert (got['title'], got['none']) == ('Quel est ton vol ?', 'Aucun vol sur ce théâtre')
+    assert feet() == ['Fermer', "C'est mon vol"]
+    tap(pg, '#mm-band [data-mm=pick]')
+    tap(pg, '#mm-band [data-mm=fg]')
+    tap(pg, '#mm-band [data-mm=chg]')
+    assert pick_list(pg)['title'] == 'Quel est ton vol\xa0?'
+    pg.evaluate("setLang('en')")
+    assert pick_list(pg)['title'] == 'Which flight is yours?'
 
 
 # ---------------------------------------------------------------- 2 · the full-screen button in flight mode

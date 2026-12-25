@@ -1,11 +1,12 @@
-"""The flight board of flight mode: it follows the screen (on the right of a wide one, at the bottom of an upright one), folds and opens, asks which flight is mine, shows another point.
+"""The flight board of flight mode: it follows the screen (on the right of a wide one, at the bottom of an upright one), folds and opens, is absent without a flight, shows another point; the
+place of the day button and of the full screen button.
 
 Same rules as test_mission_map.py: the DOM and what Leaflet drew, never a screenshot; external requests blocked. The window is resized to turn the screen."""
 import json
 
 import pytest
 
-from _banc import (PACKAGES, SIZE_IDS, SIZES, assert_centred, board, check_places, free_area, on_screen, open_files, pick_list, press, reload, resized, set_open, settle, tap, top_settled)
+from _banc import (PACKAGES, SIZE_IDS, SIZES, assert_centred, board, check_no_board, check_places, free_area, on_screen, open_files, pick_list, press, reload, resized, set_open, settle, tap, top_settled)
 
 
 @pytest.fixture(params=SIZES, ids=SIZE_IDS)
@@ -34,7 +35,8 @@ def focused(pg):
 
 @pytest.mark.parametrize('upright,wide', [((820, 1180), (1180, 820)), ((412, 915), (915, 412))], ids=['820x1180', '412x915'])
 def test_the_board_follows_the_screen(pages, upright, wide):
-    """Turned one way then the other: the form changes at once, open or folded, settings open, with or without a flight; the map takes its new place and goes to the leg, at its zoom.
+    """Turned one way then the other: the form changes at once, settings open, with or without a flight, and open or folded never changes; the map takes its new place and goes to the leg,
+    at its zoom. Without a flight and without a point touched, no board appears.
     While a text field has the focus, the height that the virtual keyboard takes does not turn the board, a width that changes does; the field left, the shape is read at the next resize or
     half a second later, never at once. A resize that changes nothing leaves the content of the board alone."""
     pg = flight(pages, *upright, True)
@@ -47,23 +49,24 @@ def test_the_board_follows_the_screen(pages, upright, wide):
         return got
 
     def turn(open_, leg=True):
+        forms = [(wide, True), (upright, False)]
+        if pg.evaluate('innerWidth') == wide[0]:
+            forms.reverse()                                               # the first turn is a change
         for _ in range(2):
-            for shape, side in ((wide, True), (upright, False)):
+            for shape, side in forms:
                 pg.evaluate("map.panBy([260, 190], { animate: false })")          # the map moved by hand: turning brings the leg back
                 resized(pg, *shape)
                 look(side, open_)
                 if leg:
                     assert_centred(pg, 'CAESAR', 1)
                     assert pg.evaluate('map.getZoom()') == 9
-    for open_ in (True, False):              # open, then folded: told to each form, which keeps it
-        for shape, side in ((wide, True), (upright, False)):
+    for shape, side in ((upright, False), (wide, True)):          # one state for both forms: told in one, it is found in the other
+        for open_ in (False, True):
             resized(pg, *shape)
             set_open(pg, open_)
             look(side, open_)
-        turn(open_)
-    for shape in (wide, upright):
-        resized(pg, *shape)
-        set_open(pg, True)
+            turn(open_)
+    resized(pg, *upright)
     press(pg, '#mm-band [data-mm=fg]')       # the settings open, turned too
     turn(True)
     assert pg.evaluate("document.querySelectorAll('#mm-band input[type=checkbox]').length") == 4
@@ -74,14 +77,6 @@ def test_the_board_follows_the_screen(pages, upright, wide):
     assert pg.evaluate("window.__head === document.querySelector('#mm-band .bd-h')")
     look(False, True)
     resized(pg, *upright)
-    # without a flight: the list of the flights, turned too
-    tap(pg, '#mm-vol')
-    tap(pg, '[data-mm-fl$="|CAESAR"] [data-mm=star]')
-    tap(pg, '#mm-vol')
-    settle(pg)
-    assert pick_list(pg)
-    turn(True, leg=False)
-    assert pick_list(pg)
     side_now = 'document.body.classList.contains("mm-side")'
     # the search field has the focus: a width that changes is a turned screen, the board follows at once; the keyboard then takes height away and nothing turns
     press(pg, '.rp-search-btn')
@@ -112,6 +107,20 @@ def test_the_board_follows_the_screen(pages, upright, wide):
     pg.wait_for_function(side_now, timeout=3000)
     settle(pg)
     check_places(pg, True)
+    # without a flight: no board, however the screen turns; a point touched brings it, and its state is kept the same way
+    resized(pg, *upright)
+    tap(pg, '#mm-vol')
+    tap(pg, '[data-mm-fl$="|CAESAR"] [data-mm=star]')
+    tap(pg, '#mm-vol')
+    settle(pg)
+    for shape in (wide, upright, wide, upright):
+        resized(pg, *shape)
+        check_no_board(pg)
+    pg.locator('.mm-pt[data-mm-flight$="|CAESAR"][data-mm-i="2"]').dispatch_event('click')
+    settle(pg)
+    for open_ in (True, False):
+        set_open(pg, open_)
+        turn(open_, leg=False)
 
 
 def test_fold_and_open(pages, size):
@@ -145,7 +154,7 @@ def test_fold_and_open(pages, size):
     pg.keyboard.press('Escape')
     assert pg.evaluate(fabs) == ['visible', 'visible']
     pg.evaluate("document.getElementById('dr-sheet').hidden = false")          # and the sheet of a drawing, when Route Planner shows it
-    assert pg.evaluate(fabs) == ['hidden', 'hidden']
+    assert pg.evaluate(fabs) == ['visible', 'hidden']          # "Recentre" alone gives its room: the day button stands at the top
     pg.evaluate("document.getElementById('dr-sheet').hidden = true")
     assert pg.evaluate(fabs) == ['visible', 'visible']
     press(pg, '#mm-band [data-mm=fo]')
@@ -163,23 +172,36 @@ def test_fold_and_open(pages, size):
 
 
 def test_which_flight_is_mine(pages, size):
-    """Without a chosen flight the board asks which one is mine, open at every size; touching a flight does what its star does. "Change flight" shows the list again without taking the
-    star off: the same flight comes back at the point where I was, another one at its first point."""
+    """Without a chosen flight there is no board; a point touched brings it, with "Close" and "This is my flight" (left out by a folded column), which does what the star does. "Change
+    flight" shows the list without taking the star off: the same flight comes back at the point where I was, another one at its first point, and "Fold" gives the change up."""
     w, h, touch = size
+    side = w > h
     pg = flight(pages, w, h, touch, star=None)
     top_settled(pg)
-    got = pick_list(pg)
-    assert got['title'] == 'Quel est ton vol ?' and got['open'] and [r['name'] for r in got['rows']] == ['CAESAR', 'SOKOL', 'GRACH', 'BERKUT'], got
-    assert got['rows'][1]['meta'].endswith('× MiG-21Bis') and got['rows'][0]['from'] == 'AKROTIRI'
+    check_no_board(pg)
+
+    def touch_point():
+        pg.locator('.mm-pt[data-mm-flight$="|SOKOL"][data-mm-i="2"]').dispatch_event('click')
+        settle(pg)
+    feet = lambda: [(x['act'], x['text']) for x in board(pg)['foot']]        # noqa: E731
+    both = [('nx', 'Fermer'), ('pick', "C'est mon vol")]
+    touch_point()
+    b = board(pg)
+    assert b['open'] and b['label'][0].startswith('Point 2/') and feet() == both and {r['key'].split('|')[-1] for r in b['rows']} == {'SOKOL'}, b
+    centre = "[map.getCenter().lat, map.getCenter().lng, map.getZoom()]"
+    press(pg, '#mm-band [data-mm=nx]')                                  # "Close": the map alone comes back
+    settle(pg)
+    check_no_board(pg)
+    touch_point()
     press(pg, '#mm-band [data-mm=fo]')
-    assert pick_list(pg)['open'] is False and pick_list(pg)['rows'] == [] and pick_list(pg)['title'] == 'Quel est ton vol ?'
+    assert feet() == (both[:1] if side else both)
     press(pg, '#mm-band [data-mm=fo]')
-    zoom = pg.evaluate('map.getZoom()')
-    press(pg, '#mm-band .rw.fl[data-key$="|SOKOL"]')
+    zoom = pg.evaluate(centre)[2]
+    press(pg, '#mm-band [data-mm=pick]')
     settle(pg)
     b = board(pg)
-    assert mine(pg) == 'SOKOL' and b['label'][0].startswith('Prochain 1/') and b['open'] is (w >= 720), b
-    assert pg.evaluate('map.getZoom()') != zoom
+    assert mine(pg) == 'SOKOL' and b['label'][0].startswith('Prochain 1/') and b['open'], b
+    assert focused(pg) == 'pass' and pg.evaluate('map.getZoom()') != zoom
     area = free_area(pg)
     for i in (0, 1):                                                    # the current leg is framed
         x, y = on_screen(pg, 'SOKOL', i)
@@ -192,8 +214,13 @@ def test_which_flight_is_mine(pages, size):
         press(pg, '#mm-band [data-mm=fg]')
         press(pg, '#mm-band [data-mm=chg]')
         got = pick_list(pg)
-        assert got['open'] and len(got['rows']) == 4, got
+        assert got['title'] == 'Quel est ton vol\xa0?' and got['open'] and [r['name'] for r in got['rows']] == ['CAESAR', 'SOKOL', 'GRACH', 'BERKUT'], got
+        assert got['rows'][1]['meta'].endswith('× MiG-21Bis') and got['rows'][0]['from'] == 'AKROTIRI'
         assert mine(pg) != ''                                           # the star stays while the list shows
+    change()
+    press(pg, '#mm-band [data-mm=fo]')                                  # "Fold" on the list: the change is given up, the board of my flight, folded
+    b = board(pg)
+    assert pick_list(pg) is None and b['open'] is False and b['name'] == there and mine(pg) == 'SOKOL', b
     change()
     press(pg, '#mm-band .rw.fl[data-key$="|SOKOL"]')
     assert mine(pg) == 'SOKOL' and board(pg)['name'] == there and board(pg)['label'][0].startswith('Prochain 2/') and board(pg)['open'] is True
@@ -226,7 +253,7 @@ def test_another_point_and_the_ends(pages, size, tmp_path):
     press(pg, '#mm-band button.rw[data-i="3"]')
     settle(pg)
     b = board(pg)
-    assert b['name'] == 'IP' and b['label'][0] == 'Point 3/5' and [(x['act'], x['name']) for x in b['foot']] == [('nx', 'Prochain : WP1')]
+    assert b['name'] == 'IP' and b['label'][0] == 'Point 3/5' and [(x['act'], x['name']) for x in b['foot']] == [('nx', 'Prochain\xa0: WP1')]
     assert pg.get_attribute('#mm-band button.rw[data-i="3"]', 'aria-current') == 'true'
     area, (x, y) = free_area(pg), on_screen(pg, 'CAESAR', 3)
     assert area['left'] <= x <= area['right'] and area['top'] <= y <= area['bottom']
@@ -300,3 +327,28 @@ def test_another_point_and_the_ends(pages, size, tmp_path):
         set_open(pg, open_)
         settle(pg)
         assert board(pg)['foot'][1]['off'] and pg.evaluate(whole), open_
+
+
+@pytest.mark.parametrize('w,h,touch', [(412, 915, True), (1280, 800, False)], ids=SIZE_IDS[::-1])
+def test_the_day_button_under_the_search(pages, w, h, touch):
+    """Day or night stands at the top left, under the search, with a flight and without; the full screen button, when it shows in flight mode, goes under it. Outside flight mode it stays."""
+    pg = pages(w, h, touch)
+    open_files(pg, PACKAGES)
+    rect = "s => { const e = document.querySelector(s); if (!e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, r.width, r.height]; }"
+    outside = pg.evaluate(rect, '.rp-full-btn')
+    for star in (False, True):
+        if star:
+            tap(pg, '#mm-vol')
+            tap(pg, '[data-mm-fl$="|CAESAR"] [data-mm=star]')
+        tap(pg, '#mm-vol')
+        settle(pg)
+        day, search = pg.evaluate(rect, '#mm-dayb'), pg.evaluate(rect, '.rp-search-btn')
+        assert day == [10, 66, 58, 114, 48, 48] and search[3] <= day[1], (day, search)
+        assert pg.evaluate(rect, '.rp-full-btn') is None
+        pg.evaluate("document.body.classList.add('mm-fsoff')")          # the browser has left the full screen
+        full = pg.evaluate(rect, '.leaflet-control.rp-full')        # the control as it is seen, its border included
+        assert full[0] == 10 and full[1] == day[3] + 8 and pg.evaluate(rect, '#mm-dayb') == day, (full, day)
+        assert free_area(pg)['top'] >= day[3]
+        pg.evaluate("document.body.classList.remove('mm-fsoff')")
+    tap(pg, '#mm-vol')
+    assert pg.evaluate(rect, '.rp-full-btn') == outside
