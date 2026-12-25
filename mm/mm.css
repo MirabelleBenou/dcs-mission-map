@@ -153,7 +153,7 @@ body.mm-vol .mm-envol { display: flex; align-items: stretch; position: fixed; z-
 .mm-envol > span { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; padding: 0 12px; }
 .mm-envol-on b { font-size: 18px; }
 .mm-envol-x { border-left: 2px solid var(--mm-amber-ink); }
-.mm-envol.noplane .mm-envol-on b { display: none; }
+.mm-envol.noplane .mm-envol-on b, .mm-envol.noword .mm-envol-x > span { display: none; }
 body.mm-vol .mm-envol.tight { font-size: 12px; letter-spacing: 0; }
 .mm-envol.tight > span { min-width: 24px; padding: 0 5px; }
 /* the state of the sharing, under the tag: a label, the touch goes to the map through it */
