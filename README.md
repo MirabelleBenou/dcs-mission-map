@@ -12,7 +12,7 @@
 
 🌐 **[Use it online »](https://mirabellebenou.github.io/dcs-mission-map/)** · 💾 **[Download the offline file »](https://github.com/MirabelleBenou/dcs-mission-map/releases)**
 
-> ☕ **These tools are free and open source, and will stay that way.** If they help your squadron, you can [support the project on Ko-fi](https://ko-fi.com/mirabellebenou).
+> ☕ **These tools are free and open source, and will stay that way.** If they help your squadron, you can [support the project on Ko-fi](https://ko-fi.com/mirabellebenou). A big thank you for your support!
 
 > 🗺️ **Thanks to the [DCS Olympus](https://github.com/Pax1601/DCSOlympus) team!** The **DCS map** layer uses the DCS map tiles they kindly share with the community — come and say hi on their **[Discord](https://discord.gg/kNAQkhUHnQ)**.
 >
