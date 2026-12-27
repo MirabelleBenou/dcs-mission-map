@@ -346,7 +346,7 @@ def test_tracked_files_are_the_expected_ones():
     files = git('ls-files', cwd=ROOT).split('\n')
     files = [f for f in files if f]
     top = {'.gitignore', 'CHANGELOG.md', 'LICENSE', 'README.md', 'build_mission_map.py', 'mission_plan_base.json', 'version_block.py', 'dist/dcs_mission_map.html',
-           '.github/workflows/tests.yml',
+           '.github/FUNDING.yml', '.github/workflows/tests.yml',
            '.github/workflows/release.yml', '.github/workflows/menage-branches.yml', 'tools/release.py', 'tools/menage_branches.py',
            'assets/brand/pictogramme.svg', 'assets/brand/banniere-mission-map.png', 'assets/brand/apercu-github-mission-map.png', 'assets/brand/OFL-Oswald.txt',
            'docs/index.html', 'docs/screenshots/landing.jpg',
